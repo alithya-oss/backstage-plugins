@@ -20,7 +20,6 @@ import {
   DEFAULT_NAMESPACE,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
-import { BackstageIdentityResponse } from '@backstage/plugin-auth-node';
 import {
   catalogConditions,
   createCatalogConditionalDecision,
@@ -39,6 +38,7 @@ import {
 import {
   PermissionPolicy,
   PolicyQuery,
+  PolicyQueryUser,
 } from '@backstage/plugin-permission-node';
 
 // The Group entity ref constants below are based on group identifiers created from the auth IdP or manually created
@@ -71,13 +71,13 @@ const DEVELOPERS_GROUP = stringifyEntityRef({
 class OpaSamplePermissionPolicy implements PermissionPolicy {
   async handle(
     request: PolicyQuery,
-    user?: BackstageIdentityResponse,
+    user?: PolicyQueryUser,
   ): Promise<PolicyDecision> {
     // The example permission decision checks follow a "first found" strategy.
     // The order of the checks is very important!!
 
     // store the array of entityRefs which allow this user to claim ownership of an entity
-    const ownershipGroups = user?.identity.ownershipEntityRefs || [];
+    const ownershipGroups = user?.info.ownershipEntityRefs || [];
 
     // Example permission decision:
     //   ALLOW admin and devops group members to perform any action
@@ -109,7 +109,7 @@ class OpaSamplePermissionPolicy implements PermissionPolicy {
         return createCatalogConditionalDecision(
           request.permission,
           catalogConditions.isEntityOwner({
-            claims: user?.identity.ownershipEntityRefs ?? [],
+            claims: user?.info.ownershipEntityRefs ?? [],
           }),
         );
       }

@@ -40,7 +40,11 @@ backend.add(import('@backstage/plugin-catalog-backend-module-gitlab'));
 backend.add(import('@backstage/plugin-catalog-backend-module-gitlab-org'));
 backend.add(import('@backstage/plugin-catalog-backend-module-github'));
 backend.add(import('@backstage/plugin-catalog-backend-module-github-org'));
-backend.add(import('./extensions/catalogAnnotateScmSlugEntityProcessor'));
+backend.add(
+  import(
+    '@backstage-community/plugin-catalog-backend-module-annotate-scm-slug'
+  ),
+);
 
 // See https://backstage.io/docs/features/software-catalog/configuration#subscribing-to-catalog-errors
 backend.add(import('@backstage/plugin-catalog-backend-module-logs'));
