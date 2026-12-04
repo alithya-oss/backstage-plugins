@@ -1,5 +1,13 @@
 # @alithya-oss/backstage-plugin-aws-apps
 
+## 0.4.10
+
+### Patch Changes
+
+- eafefee: Updated the Backstage dependencies to release 1.57.4.
+- Updated dependencies [eafefee]
+  - @alithya-oss/backstage-plugin-aws-apps-common@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes

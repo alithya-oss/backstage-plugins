@@ -1,5 +1,14 @@
 # @alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps
 
+## 0.4.4
+
+### Patch Changes
+
+- eafefee: Updated the Backstage dependencies to release 1.57.4.
+- Updated dependencies [eafefee]
+  - @alithya-oss/backstage-plugin-aws-apps-backend@0.4.10
+  - @alithya-oss/backstage-plugin-aws-apps-common@0.4.10
+
 ## 0.4.3
 
 ### Patch Changes
