@@ -202,6 +202,58 @@ describe('DefaultAgentService', () => {
     });
   });
 
+  describe('search index scope', () => {
+    const indexes = [
+      { type: 'techdocs', title: 'TechDocs', actions: ['search-techdocs'] },
+    ];
+
+    beforeEach(() => {
+      service = new DefaultAgentService(
+        loggerMock,
+        userInfoMock,
+        new Map([['testAgent', agentMock]]),
+        sessionStoreMock,
+        indexes,
+      );
+      agentMock.stream.mockResolvedValue({} as ReadableStream<ChatEvent>);
+    });
+
+    it('forwards the enabled indexes with the configured ones', async () => {
+      await service.stream('Hi', {
+        agentName: 'testAgent',
+        credentials,
+        enabledSearchIndexes: [],
+      });
+
+      expect(agentMock.stream.mock.calls[0][4]).toEqual(
+        expect.objectContaining({
+          searchScope: { indexes, enabledIndexes: [] },
+        }),
+      );
+    });
+
+    it('forwards no scope when the field is absent', async () => {
+      await service.stream('Hi', { agentName: 'testAgent', credentials });
+
+      expect(agentMock.stream.mock.calls[0][4]).not.toHaveProperty(
+        'searchScope',
+      );
+    });
+
+    it('reports which indexes the agent allowlist covers', () => {
+      (agentMock as any).getActionAllowlist = jest
+        .fn()
+        .mockReturnValue(['search-techdocs']);
+
+      expect(service.getSearchIndexes('testAgent')).toEqual([
+        { type: 'techdocs', title: 'TechDocs', covered: true },
+      ]);
+      expect(() => service.getSearchIndexes('nope')).toThrow(
+        'Agent nope not found',
+      );
+    });
+  });
+
   describe('getAgent', () => {
     it('should return the correct agent', () => {
       const result = service.getAgent('testAgent');
