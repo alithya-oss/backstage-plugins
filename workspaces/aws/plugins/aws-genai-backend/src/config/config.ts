@@ -20,6 +20,32 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { Config } from '@backstage/config';
 
+/**
+ * A Backstage search index and the registry actions that read it.
+ */
+export interface SearchIndexConfig {
+  type: string;
+  title: string;
+  actions: string[];
+}
+
+/**
+ * The indexes the built-in search actions cover, used when
+ * `genai.search.indexes` is not configured.
+ */
+export const DEFAULT_SEARCH_INDEXES: readonly SearchIndexConfig[] = [
+  {
+    type: 'software-catalog',
+    title: 'Software Catalog',
+    actions: ['search-catalog'],
+  },
+  {
+    type: 'techdocs',
+    title: 'TechDocs',
+    actions: ['search-techdocs', 'read-techdocs'],
+  },
+];
+
 function getRootConfig(config: Config) {
   return config.getOptionalConfig('genai');
 }
@@ -75,4 +101,26 @@ export function readAgentConfig(
     peerAgents: config.getOptionalStringArray('peerAgents') || [],
     config,
   };
+}
+
+export function readSearchIndexes(rootConfig: Config): SearchIndexConfig[] {
+  const indexes =
+    getRootConfig(rootConfig)?.getOptionalConfigArray('search.indexes');
+
+  if (!indexes) {
+    return DEFAULT_SEARCH_INDEXES.map(index => ({
+      ...index,
+      actions: [...index.actions],
+    }));
+  }
+
+  return indexes.map(index => {
+    const type = index.getString('type');
+
+    return {
+      type,
+      title: index.getOptionalString('title') ?? type,
+      actions: index.getOptionalStringArray('actions') ?? [],
+    };
+  });
 }

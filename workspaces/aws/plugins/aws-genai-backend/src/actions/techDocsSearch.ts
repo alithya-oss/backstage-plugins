@@ -18,6 +18,10 @@ import { DiscoveryService, AuthService } from '@backstage/backend-plugin-api';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
 import { SearchResultSet } from '@backstage/plugin-search-common';
 
+import { buildTypesQuery } from './searchQuery';
+
+const TECHDOCS_INDEX = 'techdocs';
+
 export const createTechDocsSearchAction = ({
   discovery,
   auth,
@@ -41,6 +45,11 @@ export const createTechDocsSearchAction = ({
       input: z =>
         z.object({
           query: z.string().describe('Search query'),
+          types: z
+            .array(z.string())
+            .describe('Search index types to search')
+            .optional()
+            .default([TECHDOCS_INDEX]),
           pageLimit: z
             .number()
             .describe('Number of results to return per page')
@@ -54,9 +63,11 @@ export const createTechDocsSearchAction = ({
       output: z => z.object({}).passthrough(),
     },
     action: async ({ input, credentials }) => {
-      const { pageCursor, query, pageLimit } = input;
+      const { pageCursor, query, pageLimit, types } = input;
 
-      let fullQuery = `types[0]=techdocs&term=${query}&pageLimit=${pageLimit}`;
+      let fullQuery = `${buildTypesQuery(
+        types,
+      )}&term=${query}&pageLimit=${pageLimit}`;
 
       if (pageCursor) {
         fullQuery += `&pageCursor=${pageCursor}`;

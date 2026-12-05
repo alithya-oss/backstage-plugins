@@ -1,0 +1,33 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { SearchIndexDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { SearchIndexConfig } from '../config/config';
+
+/**
+ * Describes the configured search indexes for an agent, reporting for each
+ * whether any action in the agent's allowlist reads it.
+ */
+export function describeSearchIndexes(
+  indexes: SearchIndexConfig[],
+  actionAllowlist: string[],
+): SearchIndexDescriptor[] {
+  return indexes.map(index => ({
+    type: index.type,
+    title: index.title,
+    covered: index.actions.some(action => actionAllowlist.includes(action)),
+  }));
+}

@@ -18,6 +18,7 @@ import {
   ChatEvent,
   ChatSession,
   GenerateResponse,
+  SearchIndexDescriptor,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
@@ -28,11 +29,17 @@ export interface AgentService {
 
   getAgent(agentName: string): Agent | undefined;
 
+  /**
+   * The search indexes the named agent's tools may reach.
+   */
+  getSearchIndexes(agentName: string): SearchIndexDescriptor[];
+
   stream(
     userMessage: string,
     options: {
       agentName: string;
       sessionId?: string;
+      enabledSearchIndexes?: string[];
       credentials: BackstageCredentials;
       signal?: AbortSignal;
     },

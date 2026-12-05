@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { SearchIndexConfig } from '../config/config';
+import { applySearchIndexScope } from '../search';
 import { Toolkit } from '../tools/Toolkit';
 import {
   BackstageCredentials,
@@ -35,6 +37,15 @@ import {
   PeerAgentTool,
   PeerAgentToolInstance,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
+
+/**
+ * The search indexes a run may read: the configured indexes, and the types
+ * among them the run enabled.
+ */
+export interface SearchScope {
+  indexes: SearchIndexConfig[];
+  enabledIndexes: string[] | undefined;
+}
 
 export class Agent {
   constructor(
@@ -80,6 +91,13 @@ export class Agent {
     return this.agentConfig.name;
   }
 
+  /**
+   * Names of the registry actions the agent's configuration grants.
+   */
+  public getActionAllowlist(): string[] {
+    return [...this.agentConfig.actions];
+  }
+
   public getDescription() {
     return this.agentConfig.description;
   }
@@ -93,18 +111,24 @@ export class Agent {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      searchScope?: SearchScope;
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { credentials, signal } = options;
+    const { searchScope, ...agentOptions } = options;
+    const { credentials, signal } = agentOptions;
 
     return this.agentType.stream(
       userMessage,
       sessionId,
       newSession,
-      await this.getAgentActions(credentials),
+      applySearchIndexScope(
+        await this.getAgentActions(credentials),
+        searchScope?.indexes ?? [],
+        searchScope?.enabledIndexes,
+      ),
       this.getPeerAgentTools(peerAgentTools, credentials, signal),
       this.logger,
-      options,
+      agentOptions,
     );
   }
 
