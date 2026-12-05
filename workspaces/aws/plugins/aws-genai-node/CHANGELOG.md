@@ -1,5 +1,13 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.2.1
+
+### Patch Changes
+
+- eafefee: Updated the Backstage dependencies to release 1.57.4.
+- Updated dependencies [eafefee]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

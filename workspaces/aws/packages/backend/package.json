@@ -27,6 +27,7 @@
     "@alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^",
+    "@backstage-community/plugin-catalog-backend-module-annotate-scm-slug": "^0.9.0",
     "@backstage/backend-defaults": "backstage:^",
     "@backstage/backend-plugin-api": "backstage:^",
     "@backstage/catalog-model": "backstage:^",
