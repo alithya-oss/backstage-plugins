@@ -27,6 +27,7 @@ import {
   AgentTypeFactory,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   GenerateResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -93,18 +94,30 @@ export class Agent {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      /**
+       * Names of the allowlisted actions this run may use. Absent means every
+       * granted action, empty means none.
+       */
+      enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { credentials, signal } = options;
+    // The selection is applied here, so the agent type never sees the field.
+    const { enabledActions, ...agentOptions } = options;
+    const { credentials, signal } = agentOptions;
+
+    const granted = await this.getGrantedActions(credentials);
+    const actions = enabledActions
+      ? granted.filter(action => enabledActions.includes(action.name))
+      : granted;
 
     return this.agentType.stream(
       userMessage,
       sessionId,
       newSession,
-      await this.getAgentActions(credentials),
+      actions,
       this.getPeerAgentTools(peerAgentTools, credentials, signal),
       this.logger,
-      options,
+      agentOptions,
     );
   }
 
@@ -125,14 +138,34 @@ export class Agent {
     return this.agentType.generate(
       prompt,
       sessionId,
-      await this.getAgentActions(credentials),
+      await this.getGrantedActions(credentials),
       this.getPeerAgentTools(peerAgentTools, credentials, signal),
       this.logger,
       options,
     );
   }
 
-  private async getAgentActions(credentials: BackstageCredentials) {
+  /**
+   * The tools this agent may offer a run: the registered actions its
+   * configured allowlist names.
+   */
+  public async listTools(
+    credentials: BackstageCredentials,
+  ): Promise<AgentToolDescriptor[]> {
+    const actions = await this.getGrantedActions(credentials);
+
+    return actions.map(action => ({
+      name: action.name,
+      title: action.title,
+      description: action.description,
+    }));
+  }
+
+  /**
+   * Intersects the registered actions with the agent's allowlist. Shared by
+   * runs and by the tool catalogue, so both always agree.
+   */
+  private async getGrantedActions(credentials: BackstageCredentials) {
     const actionList = await this.actions.list({ credentials });
     const actionNames = [...this.agentConfig.actions];
 
