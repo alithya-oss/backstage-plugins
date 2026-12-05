@@ -1,5 +1,12 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [3b0af82]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes
