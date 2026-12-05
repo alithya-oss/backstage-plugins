@@ -109,30 +109,30 @@ Covers _Advertising search indexes_, _Per-run search index scoping_.
 
 Covers every requirement of `conversation-history`.
 
-- [ ] 5.1 Add an additive Knex migration under
+- [x] 5.1 Add an additive Knex migration under
       `plugins/aws-genai-backend/migrations`: a nullable title on `chat_sessions`
       and a turn table keyed by session id with an ordering column, the role, the
       text, the recorded invocations and the interrupted marker. Verify the
       migration runs and rolls back on SQLite and Postgres.
-- [ ] 5.2 Extend `DatabaseSessionStore` with turn append, turn read ordered by the
+- [x] 5.2 Extend `DatabaseSessionStore` with turn append, turn read ordered by the
       ordering column, a recent-conversation query scoped to the principal and the
       agent and bounded in size, and title-once semantics. Verify with store tests
       — scenarios _Conversations are listed newest first_, _Another user's
       conversations are excluded_, _The list is bounded_, _A title is derived_,
       _The title is stable_, _A long or multi-line prompt_.
-- [ ] 5.3 Persist a run's turns as the stream terminates: prompt plus reply with
+- [x] 5.3 Persist a run's turns as the stream terminates: prompt plus reply with
       the invocations observed, nothing for a run cancelled before any text, and
       an interrupted marker for a run that failed after partial output. Verify with
       tests — scenarios _A completed run is stored_, _A cancelled run stores
       nothing_, _An interrupted run is stored as interrupted_.
-- [ ] 5.4 Keep a persistence failure from failing the run, and store nothing for a
+- [x] 5.4 Keep a persistence failure from failing the run, and store nothing for a
       caller that is not an authenticated end user. Verify with tests — scenarios
       _Storing fails_ and _The caller is not an end user_.
-- [ ] 5.5 Add the conversation list and conversation read routes, both scoped to
+- [x] 5.5 Add the conversation list and conversation read routes, both scoped to
       the calling user. Verify with tests — scenarios _A conversation is read
       back_, _An interrupted reply is marked_, _Another user's conversation_, _An
       unknown conversation_, _The user has no conversation_.
-- [ ] 5.6 Refuse a run naming a conversation the user does not own, and keep an
+- [x] 5.6 Refuse a run naming a conversation the user does not own, and keep an
       ended conversation readable but not continuable. Verify with tests —
       scenarios _A conversation is continued_, _A conversation is ended_, _A
       conversation of another user is named_.

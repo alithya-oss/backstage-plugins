@@ -103,7 +103,9 @@ describe('DefaultAgentService', () => {
         sessionId: 'test-session',
         credentials,
       };
-      const mockStream = {} as ReadableStream<ChatEvent>;
+      const mockStream = new ReadableStream<ChatEvent>({
+        start: c => c.close(),
+      });
 
       agentMock.stream.mockResolvedValue(mockStream);
 
@@ -124,14 +126,19 @@ describe('DefaultAgentService', () => {
           userEntityRef: { kind: 'user', name: 'guest', namespace: 'default' },
         },
       );
-      expect(result).toBe(mockStream);
+      expect(await result.getReader().read()).toEqual({
+        done: true,
+        value: undefined,
+      });
     });
 
     it('should generate a new session ID if not provided', async () => {
       const userMessage = 'Hello';
       const options = { agentName: 'testAgent', credentials };
 
-      agentMock.stream.mockResolvedValue({} as ReadableStream<ChatEvent>);
+      agentMock.stream.mockResolvedValue(
+        new ReadableStream<ChatEvent>({ start: c => c.close() }),
+      );
 
       await service.stream(userMessage, options);
 
@@ -211,6 +218,165 @@ describe('DefaultAgentService', () => {
     it('should return undefined for non-existent agent', () => {
       const result = service.getAgent('nonExistentAgent');
       expect(result).toBeUndefined();
+    });
+  });
+
+  describe('conversation history', () => {
+    const owner = 'user:default/guest';
+
+    function eventStream(events: ChatEvent[]) {
+      return new ReadableStream<ChatEvent>({
+        start(controller) {
+          events.forEach(e => controller.enqueue(e));
+          controller.close();
+        },
+      });
+    }
+
+    async function drain(stream: ReadableStream<ChatEvent>) {
+      const reader = stream.getReader();
+      const out: ChatEvent[] = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return out;
+        out.push(value);
+      }
+    }
+
+    function build(store: Partial<jest.Mocked<SessionStore>>) {
+      return new DefaultAgentService(
+        loggerMock,
+        userInfoMock,
+        new Map<string, Agent>([['testAgent', agentMock]]),
+        store as SessionStore,
+      );
+    }
+
+    const replyEvents: ChatEvent[] = [
+      { type: 'ChunkEvent', token: 'hi' },
+      { type: 'ResponseEvent', sessionId: 's1' },
+    ];
+
+    it('stores the turns of a run for an end user, continuing an owned session', async () => {
+      const appendTurns = jest.fn().mockResolvedValue(undefined);
+      const svc = build({
+        getSession: jest.fn().mockResolvedValue({
+          sessionId: 's1',
+          principal: owner,
+        } as ChatSession),
+        appendTurns,
+      });
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+
+      const result = await svc.stream('hello', {
+        agentName: 'testAgent',
+        sessionId: 's1',
+        credentials,
+      });
+      expect(await drain(result)).toEqual(replyEvents);
+      expect(appendTurns).toHaveBeenCalledWith(
+        'testAgent',
+        's1',
+        'user:default/guest',
+        [
+          { role: 'user', content: 'hello' },
+          { role: 'assistant', content: 'hi' },
+        ],
+      );
+    });
+
+    it('still delivers the reply when storing fails', async () => {
+      const svc = build({
+        getSession: jest
+          .fn()
+          .mockResolvedValue({ sessionId: 's1' } as ChatSession),
+        appendTurns: jest.fn().mockRejectedValue(new Error('db down')),
+      });
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+
+      const result = await svc.stream('hello', {
+        agentName: 'testAgent',
+        sessionId: 's1',
+        credentials,
+      });
+      expect(await drain(result)).toEqual(replyEvents);
+      expect(loggerMock.error).toHaveBeenCalled();
+    });
+
+    it('stores nothing for a caller that is not an end user', async () => {
+      const appendTurns = jest.fn();
+      const svc = build({
+        createSession: jest
+          .fn()
+          .mockResolvedValue({ sessionId: 's1' } as ChatSession),
+        appendTurns,
+      });
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+
+      const result = await svc.stream('hello', {
+        agentName: 'testAgent',
+        credentials: mockCredentials.service('plugin:other'),
+      });
+      expect(await drain(result)).toEqual(replyEvents);
+      expect(appendTurns).not.toHaveBeenCalled();
+    });
+
+    it('refuses a run naming a conversation the user does not own', async () => {
+      const svc = build({ getSession: jest.fn().mockResolvedValue(undefined) });
+      await expect(
+        svc.stream('hello', {
+          agentName: 'testAgent',
+          sessionId: 'foreign',
+          credentials,
+        }),
+      ).rejects.toThrow(/not found/);
+      expect(agentMock.stream).not.toHaveBeenCalled();
+    });
+
+    it('refuses to continue an ended conversation but still reads it', async () => {
+      const ended = { sessionId: 's1', ended: new Date() } as ChatSession;
+      const turns = [{ role: 'user', content: 'q' }] as const;
+      const svc = build({
+        getSession: jest.fn().mockResolvedValue(ended),
+        getTurns: jest.fn().mockResolvedValue(turns),
+      });
+      await expect(
+        svc.stream('hello', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      ).rejects.toThrow(/has ended/);
+      expect(
+        await svc.getConversationTurns({
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      ).toBe(turns);
+    });
+
+    it('scopes list and read to the calling principal', async () => {
+      const getRecentConversations = jest.fn().mockResolvedValue([]);
+      const getTurns = jest.fn().mockResolvedValue(undefined);
+      const svc = build({ getRecentConversations, getTurns });
+
+      await svc.getConversations({
+        agentName: 'testAgent',
+        credentials,
+        limit: 5,
+      });
+      await svc.getConversationTurns({
+        agentName: 'testAgent',
+        sessionId: 'x',
+        credentials,
+      });
+      expect(getRecentConversations).toHaveBeenCalledWith(
+        'testAgent',
+        owner,
+        5,
+      );
+      expect(getTurns).toHaveBeenCalledWith('testAgent', 'x', owner);
     });
   });
 });

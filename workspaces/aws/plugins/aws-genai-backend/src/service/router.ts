@@ -57,22 +57,24 @@ export async function createRouter(
 
     const credentials = await httpAuth.credentials(request);
 
-    response.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      Connection: 'keep-alive',
-      'Cache-Control': 'no-cache',
-    });
-
     const abortController = new AbortController();
 
     request.on('close', () => {
       abortController.abort();
     });
 
+    // Resolved before the stream starts, so a refused run (unknown, foreign
+    // or ended conversation) is answered with an error status.
     const stream = await agentService.stream(payload.userMessage, {
       ...payload,
       credentials,
       signal: abortController.signal,
+    });
+
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      Connection: 'keep-alive',
+      'Cache-Control': 'no-cache',
     });
 
     const reader = stream.getReader();
@@ -151,6 +153,42 @@ export async function createRouter(
 
     response.json(session);
   });
+
+  router.get('/v1/conversations/:agent', async (request, response) => {
+    const { agent } = request.params;
+    const credentials = await httpAuth.credentials(request);
+
+    const limit = Number(request.query.limit);
+
+    const conversations = await agentService.getConversations({
+      agentName: agent,
+      credentials,
+      limit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
+    });
+
+    response.json({ conversations });
+  });
+
+  router.get(
+    '/v1/conversations/:agent/:sessionId',
+    async (request, response) => {
+      const { agent, sessionId } = request.params;
+      const credentials = await httpAuth.credentials(request);
+
+      const turns = await agentService.getConversationTurns({
+        agentName: agent,
+        sessionId,
+        credentials,
+      });
+
+      if (!turns) {
+        response.status(404).send();
+        return;
+      }
+
+      response.json({ sessionId, turns });
+    },
+  );
 
   router.post('/v1/endSession', async (request, response) => {
     const payload = request.body as EndSessionRequest;

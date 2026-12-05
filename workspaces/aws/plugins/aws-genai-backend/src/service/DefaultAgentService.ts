@@ -35,10 +35,14 @@ import {
 import {
   ChatEvent,
   ChatSession,
+  ConversationSummary,
+  ConversationTurn,
   GenerateResponse,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
+import { ConflictError, NotFoundError } from '@backstage/errors';
+import { recordTurns } from './recordTurns';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
 
@@ -151,15 +155,19 @@ export class DefaultAgentService implements AgentService {
       );
 
       if (!sessionResult) {
-        throw new Error(
+        throw new NotFoundError(
           `Session ${sessionId} not found for agent ${agentName}`,
         );
+      }
+
+      if (sessionResult.ended) {
+        throw new ConflictError(`Session ${sessionId} has ended`);
       }
 
       session = sessionResult;
     }
 
-    return agent.stream(
+    const stream = await agent.stream(
       userMessage,
       session.sessionId,
       newSession,
@@ -170,6 +178,59 @@ export class DefaultAgentService implements AgentService {
         signal,
       },
     );
+
+    // Only an authenticated end user's conversations are kept.
+    if (credentials.principal.type !== 'user') {
+      return stream;
+    }
+
+    return recordTurns(
+      stream,
+      userMessage,
+      turns =>
+        this.sessionStore.appendTurns(
+          agentName,
+          session.sessionId,
+          principal,
+          turns,
+        ),
+      error =>
+        this.logger.error(
+          `Failed to store turns of session ${session.sessionId}: ${error}`,
+        ),
+    );
+  }
+
+  async getConversations(options: {
+    agentName: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+    limit?: number;
+  }): Promise<ConversationSummary[]> {
+    const { agentName, credentials, limit } = options;
+
+    const { principal } = await this.getUserEntityRef(credentials);
+
+    return this.sessionStore.getRecentConversations(
+      agentName,
+      principal,
+      limit,
+    );
+  }
+
+  async getConversationTurns(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<ConversationTurn[] | undefined> {
+    const { agentName, sessionId, credentials } = options;
+
+    const { principal } = await this.getUserEntityRef(credentials);
+
+    return this.sessionStore.getTurns(agentName, sessionId, principal);
   }
 
   async getUserSession(options: {

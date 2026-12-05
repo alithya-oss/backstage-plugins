@@ -1,0 +1,187 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  ChatEvent,
+  ConversationTurn,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { recordTurns } from './recordTurns';
+
+function source(events: ChatEvent[], then?: () => never) {
+  let i = 0;
+  return new ReadableStream<ChatEvent>({
+    pull(controller) {
+      if (i < events.length) {
+        controller.enqueue(events[i++]);
+      } else if (then) {
+        then();
+      } else {
+        controller.close();
+      }
+    },
+  });
+}
+
+async function drain(stream: ReadableStream<ChatEvent>) {
+  const out: ChatEvent[] = [];
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      out.push(value);
+    }
+  } catch (e) {
+    return { out, error: e };
+  }
+  return { out };
+}
+
+describe('recordTurns', () => {
+  const chunk = (token: string): ChatEvent => ({ type: 'ChunkEvent', token });
+
+  it('stores prompt and reply with invocations for a completed run', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const events: ChatEvent[] = [
+      { type: 'ToolEvent', name: 'search', input: '{}', id: 't1' },
+      { type: 'ToolResultEvent', id: 't1', output: 'found', isError: false },
+      chunk('Hel'),
+      chunk('lo'),
+      { type: 'ResponseEvent', sessionId: 's' },
+    ];
+    const { out } = await drain(
+      recordTurns(source(events), 'hi', persist, jest.fn()),
+    );
+
+    expect(out).toEqual(events);
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist).toHaveBeenCalledWith([
+      { role: 'user', content: 'hi' },
+      {
+        role: 'assistant',
+        content: 'Hello',
+        toolInvocations: [
+          {
+            id: 't1',
+            name: 'search',
+            input: '{}',
+            output: 'found',
+            isError: false,
+          },
+        ],
+      },
+    ] as ConversationTurn[]);
+  });
+
+  it('gives an invocation an id when the run did not opt into tool results', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    await drain(
+      recordTurns(
+        source([{ type: 'ToolEvent', name: 'a', input: '1' }, chunk('x')]),
+        'p',
+        persist,
+        jest.fn(),
+      ),
+    );
+    expect(persist.mock.calls[0][0][1].toolInvocations).toEqual([
+      { id: 'tool-1', name: 'a', input: '1' },
+    ]);
+  });
+
+  it('stores nothing for a run cancelled before any text', async () => {
+    const persist = jest.fn();
+    const stream = recordTurns(source([]), 'p', persist, jest.fn());
+    await stream.cancel();
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it('stores nothing for a run that failed before any text', async () => {
+    const persist = jest.fn();
+    await drain(
+      recordTurns(
+        source([{ type: 'ErrorEvent', message: 'x' }]),
+        'p',
+        persist,
+        jest.fn(),
+      ),
+    );
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it('marks a reply interrupted when the run fails after some text', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    await drain(
+      recordTurns(
+        source([chunk('par'), { type: 'ErrorEvent', message: 'boom' }]),
+        'p',
+        persist,
+        jest.fn(),
+      ),
+    );
+    expect(persist.mock.calls[0][0][1]).toMatchObject({
+      content: 'par',
+      interrupted: true,
+    });
+  });
+
+  it('marks a reply interrupted when the stream throws after some text', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const { error } = await drain(
+      recordTurns(
+        source([chunk('par')], () => {
+          throw new Error('broken');
+        }),
+        'p',
+        persist,
+        jest.fn(),
+      ),
+    );
+    expect((error as Error).message).toBe('broken');
+    expect(persist.mock.calls[0][0][1].interrupted).toBe(true);
+  });
+
+  it('marks a reply interrupted when the consumer cancels after some text', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const stream = recordTurns(
+      source([chunk('par'), chunk('tial')]),
+      'p',
+      persist,
+      jest.fn(),
+    );
+    const reader = stream.getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(persist.mock.calls[0][0][1]).toMatchObject({
+      content: 'par',
+      interrupted: true,
+    });
+  });
+
+  it('still delivers the whole reply when storing fails', async () => {
+    const persist = jest.fn().mockRejectedValue(new Error('db down'));
+    const onError = jest.fn();
+    const events: ChatEvent[] = [
+      chunk('all'),
+      { type: 'ResponseEvent', sessionId: 's' },
+    ];
+    const { out, error } = await drain(
+      recordTurns(source(events), 'p', persist, onError),
+    );
+    expect(error).toBeUndefined();
+    expect(out).toEqual(events);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
