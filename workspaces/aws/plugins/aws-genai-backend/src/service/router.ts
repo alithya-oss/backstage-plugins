@@ -133,6 +133,17 @@ export async function createRouter(
     response.json({ ...answer });
   });
 
+  router.get('/v1/agents/:agent/tools', async (request, response) => {
+    const credentials = await httpAuth.credentials(request);
+
+    const tools = await agentService.listAgentTools({
+      agentName: request.params.agent,
+      credentials,
+    });
+
+    response.json({ tools });
+  });
+
   router.get('/v1/session/:agent/:sessionId', async (request, response) => {
     const { agent, sessionId } = request.params;
 
