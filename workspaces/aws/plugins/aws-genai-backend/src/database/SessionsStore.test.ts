@@ -1,0 +1,274 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { TestDatabases } from '@backstage/backend-test-utils';
+import { Knex } from 'knex';
+import { resolvePackagePath } from '@backstage/backend-plugin-api';
+import {
+  DatabaseSessionStore,
+  MAX_RECENT_CONVERSATIONS,
+  MAX_TITLE_LENGTH,
+  deriveTitle,
+} from './SessionsStore';
+
+/* eslint-disable jest/no-standalone-expect */
+
+jest.setTimeout(60_000);
+
+const migrationsDir = resolvePackagePath(
+  '@alithya-oss/backstage-plugins-aws-genai-backend',
+  'migrations',
+);
+
+describe('deriveTitle', () => {
+  it('reduces a multi-line prompt to one line', () => {
+    expect(deriveTitle('  first\n\n second\tline ')).toBe('first second line');
+  });
+
+  it('clips a long prompt within the bounded length', () => {
+    const title = deriveTitle('x'.repeat(500))!;
+    expect(Array.from(title)).toHaveLength(MAX_TITLE_LENGTH);
+    expect(title.endsWith('…')).toBe(true);
+  });
+
+  it('gives no title for a blank prompt', () => {
+    expect(deriveTitle(' \n ')).toBeUndefined();
+  });
+});
+
+describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
+  'DatabaseSessionStore on %s',
+  databaseId => {
+    const databases = TestDatabases.create({ ids: [databaseId] });
+    const supported = databases.supports(databaseId);
+    const itDb = supported ? it : it.skip;
+
+    async function setup() {
+      const knex = await databases.init(databaseId);
+      const store = await DatabaseSessionStore.create({
+        database: { getClient: async () => knex } as any,
+      });
+      return { knex, store };
+    }
+
+    async function session(
+      store: DatabaseSessionStore,
+      id: string,
+      principal = 'user:default/alice',
+      agent = 'agent',
+    ) {
+      await store.createSession({
+        agent,
+        sessionId: id,
+        principal,
+        ended: false,
+      });
+    }
+
+    itDb('applies and rolls back the migration', async () => {
+      const knex: Knex = await databases.init(databaseId);
+      await knex.migrate.up({ directory: migrationsDir });
+      await knex.migrate.up({ directory: migrationsDir });
+      expect(await knex.schema.hasColumn('chat_sessions', 'title')).toBe(true);
+      expect(await knex.schema.hasTable('chat_session_messages')).toBe(true);
+
+      await knex.migrate.down({ directory: migrationsDir });
+      expect(await knex.schema.hasColumn('chat_sessions', 'title')).toBe(false);
+      expect(await knex.schema.hasTable('chat_session_messages')).toBe(false);
+      expect(await knex.schema.hasTable('chat_sessions')).toBe(true);
+
+      await knex.migrate.up({ directory: migrationsDir });
+      expect(await knex.schema.hasColumn('chat_sessions', 'title')).toBe(true);
+    });
+
+    itDb('reads turns back in stored order with invocations', async () => {
+      const { store } = await setup();
+      await session(store, 's1');
+      await store.appendTurns('agent', 's1', 'user:default/alice', [
+        { role: 'user', content: 'q1' },
+        {
+          role: 'assistant',
+          content: 'a1',
+          toolInvocations: [
+            { id: 't1', name: 'tool', input: '{}', output: 'ok' },
+          ],
+        },
+      ]);
+      await store.appendTurns('agent', 's1', 'user:default/alice', [
+        { role: 'user', content: 'q2' },
+        { role: 'assistant', content: 'a2 partial', interrupted: true },
+      ]);
+
+      const turns = await store.getTurns('agent', 's1', 'user:default/alice');
+      expect(turns!.map(t => t.content)).toEqual([
+        'q1',
+        'a1',
+        'q2',
+        'a2 partial',
+      ]);
+      expect(turns![1].toolInvocations).toEqual([
+        { id: 't1', name: 'tool', input: '{}', output: 'ok' },
+      ]);
+      expect(turns![1].interrupted).toBeUndefined();
+      expect(turns![3].interrupted).toBe(true);
+    });
+
+    itDb(
+      'does not disclose turns to another principal or for an unknown id',
+      async () => {
+        const { store } = await setup();
+        await session(store, 's1');
+        await store.appendTurns('agent', 's1', 'user:default/alice', [
+          { role: 'user', content: 'secret' },
+        ]);
+        expect(
+          await store.getTurns('agent', 's1', 'user:default/bob'),
+        ).toBeUndefined();
+        expect(
+          await store.getTurns('agent', 'nope', 'user:default/alice'),
+        ).toBeUndefined();
+        await expect(
+          store.appendTurns('agent', 's1', 'user:default/bob', [
+            { role: 'user', content: 'x' },
+          ]),
+        ).rejects.toThrow();
+      },
+    );
+
+    itDb('titles once from the first prompt and keeps the title', async () => {
+      const { store } = await setup();
+      await session(store, 's1');
+      await store.appendTurns('agent', 's1', 'user:default/alice', [
+        { role: 'user', content: 'first\n prompt' },
+        { role: 'assistant', content: 'a' },
+      ]);
+      await store.appendTurns('agent', 's1', 'user:default/alice', [
+        { role: 'user', content: 'second prompt' },
+        { role: 'assistant', content: 'b' },
+      ]);
+      const [summary] = await store.getRecentConversations(
+        'agent',
+        'user:default/alice',
+      );
+      expect(summary.title).toBe('first prompt');
+    });
+
+    itDb(
+      'lists newest first, scoped to principal and agent, without empty sessions',
+      async () => {
+        const { store, knex } = await setup();
+        await session(store, 'old');
+        await session(store, 'new');
+        await session(store, 'bobs', 'user:default/bob');
+        await session(store, 'other-agent', 'user:default/alice', 'other');
+        await session(store, 'untouched');
+        for (const [id, principal, agent] of [
+          ['old', 'user:default/alice', 'agent'],
+          ['new', 'user:default/alice', 'agent'],
+          ['bobs', 'user:default/bob', 'agent'],
+          ['other-agent', 'user:default/alice', 'other'],
+        ]) {
+          await store.appendTurns(agent, id, principal, [
+            { role: 'user', content: `prompt ${id}` },
+          ]);
+        }
+        await knex('chat_sessions')
+          .where({ session_id: 'old' })
+          .update({ last_activity: new Date('2020-01-01T00:00:00Z') });
+
+        const list = await store.getRecentConversations(
+          'agent',
+          'user:default/alice',
+        );
+        expect(list.map(c => c.sessionId)).toEqual(['new', 'old']);
+        expect(list[0]).toEqual({
+          sessionId: 'new',
+          title: 'prompt new',
+          lastActivity: expect.any(String),
+          ended: undefined,
+        });
+        expect(
+          await store.getRecentConversations('agent', 'user:default/nobody'),
+        ).toEqual([]);
+      },
+    );
+
+    itDb('advances activity when a conversation continues', async () => {
+      const { store, knex } = await setup();
+      await session(store, 'a');
+      await session(store, 'b');
+      await store.appendTurns('agent', 'a', 'user:default/alice', [
+        { role: 'user', content: 'a' },
+      ]);
+      await store.appendTurns('agent', 'b', 'user:default/alice', [
+        { role: 'user', content: 'b' },
+      ]);
+      await knex('chat_sessions').update({
+        last_activity: new Date('2020-01-01T00:00:00Z'),
+      });
+      await store.appendTurns('agent', 'a', 'user:default/alice', [
+        { role: 'user', content: 'again' },
+      ]);
+      const list = await store.getRecentConversations(
+        'agent',
+        'user:default/alice',
+      );
+      expect(list.map(c => c.sessionId)).toEqual(['a', 'b']);
+    });
+
+    itDb('bounds the list and keeps ended conversations readable', async () => {
+      const { store } = await setup();
+      for (let i = 0; i < MAX_RECENT_CONVERSATIONS + 5; i++) {
+        await session(store, `s${i}`);
+        await store.appendTurns('agent', `s${i}`, 'user:default/alice', [
+          { role: 'user', content: `p${i}` },
+        ]);
+      }
+      expect(
+        await store.getRecentConversations(
+          'agent',
+          'user:default/alice',
+          10_000,
+        ),
+      ).toHaveLength(MAX_RECENT_CONVERSATIONS);
+      expect(
+        await store.getRecentConversations('agent', 'user:default/alice', 3),
+      ).toHaveLength(3);
+
+      await store.endSession(
+        'agent',
+        `s${MAX_RECENT_CONVERSATIONS + 4}`,
+        'user:default/alice',
+      );
+      expect(
+        await store.getTurns(
+          'agent',
+          `s${MAX_RECENT_CONVERSATIONS + 4}`,
+          'user:default/alice',
+        ),
+      ).toHaveLength(1);
+      const all = await store.getRecentConversations(
+        'agent',
+        'user:default/alice',
+        50,
+      );
+      expect(
+        all.find(c => c.sessionId === `s${MAX_RECENT_CONVERSATIONS + 4}`)
+          ?.ended,
+      ).toEqual(expect.any(String));
+    });
+  },
+);

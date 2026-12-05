@@ -17,6 +17,8 @@
 import {
   ChatEvent,
   ChatSession,
+  ConversationSummary,
+  ConversationTurn,
   GenerateResponse,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -74,4 +76,16 @@ export interface AgentService {
     sessionId: string;
     credentials: BackstageCredentials;
   }): Promise<ChatSession | undefined>;
+
+  getConversations(options: {
+    agentName: string;
+    credentials: BackstageCredentials;
+    limit?: number;
+  }): Promise<ConversationSummary[]>;
+
+  getConversationTurns(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials;
+  }): Promise<ConversationTurn[] | undefined>;
 }
