@@ -29,6 +29,7 @@ import {
   AgentTypeFactory,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   GenerateResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -112,20 +113,32 @@ export class Agent {
       credentials: BackstageCredentials;
       signal?: AbortSignal;
       searchScope?: SearchScope;
+      /**
+       * Names of the allowlisted actions this run may use. Absent means every
+       * granted action, empty means none.
+       */
+      enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { searchScope, ...agentOptions } = options;
+    // The selections are applied here, so the agent type never sees the fields.
+    const { enabledActions, searchScope, ...agentOptions } = options;
     const { credentials, signal } = agentOptions;
+
+    const granted = await this.getGrantedActions(credentials);
+    const selected = enabledActions
+      ? granted.filter(action => enabledActions.includes(action.name))
+      : granted;
+    const actions = applySearchIndexScope(
+      selected,
+      searchScope?.indexes ?? [],
+      searchScope?.enabledIndexes,
+    );
 
     return this.agentType.stream(
       userMessage,
       sessionId,
       newSession,
-      applySearchIndexScope(
-        await this.getAgentActions(credentials),
-        searchScope?.indexes ?? [],
-        searchScope?.enabledIndexes,
-      ),
+      actions,
       this.getPeerAgentTools(peerAgentTools, credentials, signal),
       this.logger,
       agentOptions,
@@ -149,14 +162,34 @@ export class Agent {
     return this.agentType.generate(
       prompt,
       sessionId,
-      await this.getAgentActions(credentials),
+      await this.getGrantedActions(credentials),
       this.getPeerAgentTools(peerAgentTools, credentials, signal),
       this.logger,
       options,
     );
   }
 
-  private async getAgentActions(credentials: BackstageCredentials) {
+  /**
+   * The tools this agent may offer a run: the registered actions its
+   * configured allowlist names.
+   */
+  public async listTools(
+    credentials: BackstageCredentials,
+  ): Promise<AgentToolDescriptor[]> {
+    const actions = await this.getGrantedActions(credentials);
+
+    return actions.map(action => ({
+      name: action.name,
+      title: action.title,
+      description: action.description,
+    }));
+  }
+
+  /**
+   * Intersects the registered actions with the agent's allowlist. Shared by
+   * runs and by the tool catalogue, so both always agree.
+   */
+  private async getGrantedActions(credentials: BackstageCredentials) {
     const actionList = await this.actions.list({ credentials });
     const actionNames = [...this.agentConfig.actions];
 

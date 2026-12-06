@@ -49,6 +49,7 @@ describe('DefaultAgentService', () => {
       generate: jest.fn(),
       getName: jest.fn().mockReturnValue('testAgent'),
       getDescription: jest.fn().mockReturnValue('Test Agent'),
+      listTools: jest.fn(),
     } as unknown as jest.Mocked<Agent>;
 
     sessionStoreMock = {
@@ -152,6 +153,24 @@ describe('DefaultAgentService', () => {
       );
     });
 
+    it('should pass the enabled actions down to the agent', async () => {
+      agentMock.stream.mockResolvedValue({} as ReadableStream<ChatEvent>);
+
+      await service.stream('Hello', {
+        agentName: 'testAgent',
+        credentials,
+        enabledActions: ['search-catalog'],
+      });
+
+      expect(agentMock.stream).toHaveBeenCalledWith(
+        'Hello',
+        expect.any(String),
+        true,
+        expect.any(Array),
+        expect.objectContaining({ enabledActions: ['search-catalog'] }),
+      );
+    });
+
     it('should throw an error if specified agent is not found', async () => {
       const userMessage = 'Hello';
       const options = { agentName: 'nonExistentAgent', credentials };
@@ -159,6 +178,24 @@ describe('DefaultAgentService', () => {
       await expect(service.stream(userMessage, options)).rejects.toThrow(
         'Agent nonExistentAgent not found',
       );
+    });
+  });
+
+  describe('listAgentTools', () => {
+    it('should delegate to the agent', async () => {
+      const tools = [{ name: 'a', title: 'A', description: 'd' }];
+      agentMock.listTools.mockResolvedValue(tools);
+
+      await expect(
+        service.listAgentTools({ agentName: 'testAgent', credentials }),
+      ).resolves.toBe(tools);
+      expect(agentMock.listTools).toHaveBeenCalledWith(credentials);
+    });
+
+    it('should reject an unknown agent', async () => {
+      await expect(
+        service.listAgentTools({ agentName: 'nope', credentials }),
+      ).rejects.toThrow('Agent nope not found');
     });
   });
 

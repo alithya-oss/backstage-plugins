@@ -63,21 +63,21 @@ Covers _Page availability alongside the historical chat page_.
 
 Covers _Advertising an agent's tools_, _Per-run tool selection_.
 
-- [ ] 3.1 Add an agent tool catalogue route to
+- [x] 3.1 Add an agent tool catalogue route to
       `plugins/aws-genai-backend/src/service/router.ts` resolving credentials the
       way `POST /v1/chat` does, delegating to the agent service. Verify with tests
       — scenarios _An agent's tools are listed_, _A configured action is not
       registered_, _The agent is unknown_.
-- [ ] 3.2 Extract the allowlist intersection now inlined in
+- [x] 3.2 Extract the allowlist intersection now inlined in
       `Agent.getAgentActions` so the catalogue route and a run share one
       implementation, keeping the existing warning for an unregistered action.
       Verify existing `Agent.test.ts` passes unchanged.
-- [ ] 3.3 Thread the run's enabled tool names from the chat request through
+- [x] 3.3 Thread the run's enabled tool names from the chat request through
       `DefaultAgentService.stream` to `Agent.stream`, and intersect them with the
       allowlist when building the run's actions. Verify with tests — scenarios _A
       subset of tools is enabled_, _An ungranted tool is requested_, _The field is
       absent_, _No tool is enabled_.
-- [ ] 3.4 Confirm no `AgentType` signature changed, so
+- [x] 3.4 Confirm no `AgentType` signature changed, so
       `plugins/aws-genai-agent-langgraph` compiles untouched. Verify with
       `yarn tsc:full` and a `git diff` showing no change under
       `plugins/aws-genai-agent-langgraph/src`.
