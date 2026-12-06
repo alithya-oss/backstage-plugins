@@ -15,13 +15,12 @@
  */
 
 import useAsync from 'react-use/lib/useAsync';
-import { LinearProgress } from '@material-ui/core';
+import { Alert, Skeleton } from '@backstage/ui';
 import { useEntity } from '@backstage/plugin-catalog-react';
 import { EntityChangelogProps, ChangelogProps } from '../util/types';
 import { defaultParser } from '../util';
 import { useApi } from '@backstage/core-plugin-api';
 import { changelogApiRef } from '../api';
-import { Alert } from '@material-ui/lab';
 import { ChangelogFullTable } from './ChangelogFullTable';
 import { isChangelogAvailable } from '../util/constants';
 import { ChangelogAnnotationsEmptyState } from './ChangelogAnnotationsEmptyState';
@@ -36,10 +35,16 @@ const ChangelogContentWithTable = (props: EntityChangelogProps) => {
   });
 
   if (loading) {
-    return <LinearProgress />;
+    return <Skeleton width="100%" height={120} />;
   }
   if (error) {
-    return <Alert severity="error">{JSON.stringify(error)}</Alert>;
+    return (
+      <Alert
+        status="danger"
+        title="Failed to load changelog"
+        description={error.message}
+      />
+    );
   }
 
   if (value) {

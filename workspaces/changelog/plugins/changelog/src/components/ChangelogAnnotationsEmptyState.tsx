@@ -14,14 +14,11 @@
  * limitations under the License.
  */
 
-import { Box, Typography } from '@material-ui/core';
-import {
-  CodeSnippet,
-  EmptyState,
-  LinkButton,
-} from '@backstage/core-components';
+import { CodeSnippet } from '@backstage/core-components';
+import { ButtonLink, Flex, Text } from '@backstage/ui';
 import { CHANGELOG_ANNOTATION_NAME, CHANGELOG_ANNOTATION_REF } from '../util';
 import { ANNOTATION_SOURCE_LOCATION } from '@backstage/catalog-model';
+import styles from './ChangelogAnnotationsEmptyState.module.css';
 
 const missingSourceLocation = `
   annotations:
@@ -39,44 +36,34 @@ const missingChangelogFileRef = `
 
 export const ChangelogAnnotationsEmptyState = () => {
   return (
-    <EmptyState
-      missing="field"
-      title="Changelog plugin"
-      description="Missing Annotations"
-      action={
-        <>
-          <Typography variant="body1">
-            You need to properly configure your annotations. One of below
-            configuration is needed:
-          </Typography>
-          <Box>
-            <CodeSnippet
-              text={missingSourceLocation}
-              language="yaml"
-              showLineNumbers
-              customStyle={{ background: 'inherit', fontSize: '115%' }}
-            />
-            <CodeSnippet
-              text={missingSourceLocationAndName}
-              language="yaml"
-              showLineNumbers
-              customStyle={{ background: 'inherit', fontSize: '115%' }}
-            />
-            <CodeSnippet
-              text={missingChangelogFileRef}
-              language="yaml"
-              showLineNumbers
-              customStyle={{ background: 'inherit', fontSize: '115%' }}
-            />
-          </Box>
-          <LinkButton
-            color="primary"
-            to="https://github.com/RSC-Labs/backstage-changelog-plugin#backend-plugin"
-          >
-            Read more
-          </LinkButton>
-        </>
-      }
-    />
+    <Flex direction="column" gap="4" className={styles.root}>
+      <Text variant="title-small" as="h3">
+        Changelog plugin: missing annotations
+      </Text>
+      <Text variant="body-medium">
+        You need to properly configure your annotations. One of below
+        configuration is needed:
+      </Text>
+      <CodeSnippet
+        text={missingSourceLocation}
+        language="yaml"
+        showLineNumbers
+      />
+      <CodeSnippet
+        text={missingSourceLocationAndName}
+        language="yaml"
+        showLineNumbers
+      />
+      <CodeSnippet
+        text={missingChangelogFileRef}
+        language="yaml"
+        showLineNumbers
+      />
+      <div>
+        <ButtonLink href="https://github.com/RSC-Labs/backstage-changelog-plugin#backend-plugin">
+          Read more
+        </ButtonLink>
+      </div>
+    </Flex>
   );
 };
