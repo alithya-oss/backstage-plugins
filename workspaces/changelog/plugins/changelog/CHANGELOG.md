@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugin-changelog
 
+## 2.0.0
+
+### Major Changes
+
+- 55c6467: Updated to Backstage 1.57.4.
+
+  **BREAKING** (`@alithya-oss/backstage-plugin-changelog`): the `react` peer dependency is now `^18`. Apps still on React 16 or 17 must upgrade React before updating this package.
+
+### Minor Changes
+
+- 3aa92cf: Migrated the entity card and content from Material UI to Backstage UI, and replaced the `@material-ui/*` dependencies with `@backstage/ui` and `@remixicon/react`. The app must load the Backstage UI styles (`@backstage/ui/css/styles.css`), which apps on a recent Backstage release already do.
+- a712209: Added New Frontend System support. The package's default export is now the frontend plugin, providing the changelog API, an entity card and a `Changelog` entity tab, shown only for entities with a changelog annotation. The old frontend system exports (`EntityChangelogCard`, `EntityChangelogContent` and the helpers) are still exported by name from the same entry point, so apps on the old frontend system need no changes.
+
 ## 1.0.4
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @alithya-oss/backstage-plugin-changelog-backend
 
+## 1.0.5
+
+### Patch Changes
+
+- 55c6467: Updated to Backstage 1.57.4.
+
+  **BREAKING** (`@alithya-oss/backstage-plugin-changelog`): the `react` peer dependency is now `^18`. Apps still on React 16 or 17 must upgrade React before updating this package.
+
 ## 1.0.4
 
 ### Patch Changes
