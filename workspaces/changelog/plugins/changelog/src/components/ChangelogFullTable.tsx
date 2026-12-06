@@ -14,80 +14,80 @@
  * limitations under the License.
  */
 
-import { Table, TableColumn } from '@backstage/core-components';
+import { useMemo } from 'react';
 import { MarkdownContent } from '@backstage/core-components';
-import { ChangelogAction, ChangelogProps } from '../util/types';
+import {
+  Cell,
+  ColumnConfig,
+  Table,
+  TableItem,
+  Text,
+  useTable,
+} from '@backstage/ui';
+import { ChangelogProps } from '../util/types';
+import styles from './ChangelogTable.module.css';
 
-const generateActionColumns = (changelogInfos: ChangelogProps[]) => {
-  const actionColumns: TableColumn[] = [];
-  if (changelogInfos.length) {
-    for (let j = 0; j < changelogInfos.length; j++) {
-      for (let i = 0; i < changelogInfos[j].actions.length; i++) {
-        if (
-          !actionColumns.some(
-            actionColumn =>
-              actionColumn.title === changelogInfos[j].actions[i].name,
-          )
-        ) {
-          actionColumns.push({
-            title: changelogInfos[j].actions[i].name,
-            render: (changelogInfo: any) => {
-              const columnAction: ChangelogAction | undefined =
-                changelogInfo.actions.find(
-                  (action: { name: string }) =>
-                    action.name === changelogInfos[j].actions[i].name,
-                );
-              return (
-                <>
-                  {columnAction !== undefined && (
-                    <MarkdownContent content={columnAction.content} />
-                  )}
-                </>
-              );
-            },
-            customFilterAndSearch(filter: string, rowData: any, _) {
-              if (rowData.actions.length) {
-                return (
-                  rowData.actions.find((action: { content: string }) =>
-                    action.content.toLowerCase().includes(filter.toLowerCase()),
-                  ) !== undefined
-                );
-              }
-              return false;
-            },
-          });
-        }
-      }
-    }
-  }
-  return actionColumns;
-};
+type Row = TableItem & ChangelogProps;
 
 export const ChangelogFullTable = ({
   changelogInfos,
 }: {
   changelogInfos: ChangelogProps[];
 }) => {
-  const actionColumns: TableColumn[] = generateActionColumns(changelogInfos);
-  const columns: TableColumn[] = [
-    {
-      title: 'Version',
-      highlight: true,
-      render: (changelogInfo: any) => (
-        <MarkdownContent content={changelogInfo.versionNumber} />
-      ),
-    },
-    ...actionColumns,
-  ];
+  const rows: Row[] = useMemo(
+    () => changelogInfos.map(info => ({ ...info, id: info.versionNumber })),
+    [changelogInfos],
+  );
+
+  const columnConfig: ColumnConfig<Row>[] = useMemo(() => {
+    const actionNames: string[] = [];
+    for (const info of changelogInfos) {
+      for (const action of info.actions) {
+        if (!actionNames.includes(action.name)) {
+          actionNames.push(action.name);
+        }
+      }
+    }
+    return [
+      {
+        id: 'version',
+        label: 'Version',
+        isRowHeader: true,
+        cell: row => (
+          <Cell>
+            <MarkdownContent content={row.versionNumber} />
+          </Cell>
+        ),
+      },
+      ...actionNames.map(name => ({
+        id: `action-${name}`,
+        label: name,
+        cell: (row: Row) => {
+          const action = row.actions.find(a => a.name === name);
+          return (
+            <Cell>
+              {action !== undefined && (
+                <MarkdownContent content={action.content} />
+              )}
+            </Cell>
+          );
+        },
+      })),
+    ];
+  }, [changelogInfos]);
+
+  const { tableProps } = useTable<Row>({
+    mode: 'complete',
+    data: rows,
+    paginationOptions: { pageSize: 5 },
+  });
 
   return (
-    <Table
-      options={{
-        pageSize: 5,
-      }}
-      data={changelogInfos}
-      columns={columns}
-      title="Changelog"
-    />
+    <div className={styles.root}>
+      <Text variant="title-small" as="h3">
+        Changelog
+      </Text>
+      <Table columnConfig={columnConfig} {...tableProps} />
+    </div>
   );
 };

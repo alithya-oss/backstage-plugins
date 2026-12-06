@@ -14,12 +14,24 @@
  * limitations under the License.
  */
 
-import { useState } from 'react';
-import { Button, Dialog, DialogContent, Grid } from '@material-ui/core';
-import { Table, TableColumn } from '@backstage/core-components';
+import { ElementType, useMemo } from 'react';
 import { MarkdownContent } from '@backstage/core-components';
-import { OverridableComponent } from '@mui/material/OverridableComponent';
+import {
+  Button,
+  Cell,
+  ColumnConfig,
+  Dialog,
+  DialogBody,
+  DialogTrigger,
+  Table,
+  TableItem,
+  Text,
+  useTable,
+} from '@backstage/ui';
 import { ChangelogAction, ChangelogProps } from '../util/types';
+import styles from './ChangelogTable.module.css';
+
+type Row = TableItem & ChangelogProps;
 
 const ActionCounter = ({
   actionName,
@@ -28,19 +40,15 @@ const ActionCounter = ({
 }: {
   actionName: string;
   counter: number;
-  Icon?: OverridableComponent<any>;
+  Icon?: ElementType;
 }) => {
   return (
-    <Grid container alignItems="center">
-      {Icon && (
-        <Grid item>
-          <Icon />
-        </Grid>
-      )}
-      <Grid item>
+    <div className={styles.counter}>
+      {Icon && <Icon />}
+      <Text variant="body-medium">
         {counter} {actionName}
-      </Grid>
-    </Grid>
+      </Text>
+    </div>
   );
 };
 
@@ -68,89 +76,72 @@ const ChangelogActionsCounters = ({
   );
 };
 
-const SeeChangesButton = ({ contentMd }: { contentMd: string }) => {
-  const [open, setOpen] = useState(false);
+const SeeChangesButton = ({ contentMd }: { contentMd: string }) => (
+  <DialogTrigger>
+    <Button variant="primary">See changes</Button>
+    <Dialog>
+      <DialogBody>
+        <MarkdownContent content={contentMd} />
+      </DialogBody>
+    </Dialog>
+  </DialogTrigger>
+);
 
-  const openDialog = () => {
-    setOpen(true);
-  };
-
-  const closeDialog = () => {
-    setOpen(false);
-  };
-
-  const dialogContent = () => {
-    return <MarkdownContent content={contentMd} />;
-  };
-
-  return (
-    <>
-      <Button color="primary" variant="contained" onClick={openDialog}>
-        See changes
-      </Button>
-      <Dialog
-        open={open}
-        onClose={closeDialog}
-        aria-labelledby="dialog-title"
-        aria-describedby="dialog-description"
-      >
-        <DialogContent>{dialogContent()}</DialogContent>
-      </Dialog>
-    </>
-  );
-};
+const columnConfig: ColumnConfig<Row>[] = [
+  {
+    id: 'version',
+    label: 'Version',
+    isRowHeader: true,
+    cell: row => (
+      <Cell>
+        <MarkdownContent content={row.versionNumber} />
+      </Cell>
+    ),
+  },
+  {
+    id: 'actions',
+    label: 'Actions',
+    cell: row => (
+      <Cell>
+        <ChangelogActionsCounters changelogActions={row.actions} />
+      </Cell>
+    ),
+  },
+  {
+    id: 'changes',
+    label: 'Changes',
+    cell: row => (
+      <Cell>
+        {row.versionContent && (
+          <SeeChangesButton contentMd={row.versionContent} />
+        )}
+      </Cell>
+    ),
+  },
+];
 
 export const ChangelogSmallTable = ({
   changelogInfos,
 }: {
   changelogInfos: ChangelogProps[];
 }) => {
-  const columns: TableColumn[] = [
-    {
-      title: 'Version',
-      highlight: true,
-      render: (changelogInfo: any) => (
-        <MarkdownContent content={changelogInfo.versionNumber} />
-      ),
-    },
-    {
-      title: 'Actions',
-      render: (changelogInfo: any) => (
-        <ChangelogActionsCounters changelogActions={changelogInfo.actions} />
-      ),
-      customFilterAndSearch: (filter: string, rowData: any, _) => {
-        if (rowData.actions.length) {
-          return (
-            rowData.actions.find((action: { name: string }) =>
-              action.name.toLowerCase().includes(filter.toLowerCase()),
-            ) !== undefined
-          );
-        }
-        return false;
-      },
-    },
-    {
-      title: 'Changes',
-      render: (changelogInfo: any) => {
-        return (
-          <>
-            {changelogInfo.versionContent && (
-              <SeeChangesButton contentMd={changelogInfo.versionContent} />
-            )}
-          </>
-        );
-      },
-    },
-  ];
+  const rows: Row[] = useMemo(
+    () => changelogInfos.map(info => ({ ...info, id: info.versionNumber })),
+    [changelogInfos],
+  );
+
+  const { tableProps } = useTable<Row>({
+    mode: 'complete',
+    data: rows,
+    paginationOptions: { pageSize: 5 },
+  });
 
   return (
-    <Table
-      options={{
-        pageSize: 5,
-      }}
-      data={changelogInfos}
-      columns={columns}
-      title="Changelog"
-    />
+    <div className={styles.root}>
+      <Text variant="title-small" as="h3">
+        Changelog
+      </Text>
+      <Table columnConfig={columnConfig} {...tableProps} />
+    </div>
   );
 };

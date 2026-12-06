@@ -39,10 +39,8 @@
     "@backstage/errors": "backstage:^",
     "@backstage/plugin-catalog-react": "backstage:^",
     "@backstage/theme": "backstage:^",
-    "@material-ui/core": "^4.12.2",
-    "@material-ui/icons": "^4.9.1",
-    "@material-ui/lab": "4.0.0-alpha.61",
-    "@types/fs-extra": "^9.0.1",
+    "@backstage/ui": "backstage:^",
+    "@remixicon/react": "^4.9.0",
     "react-use": "^17.2.4"
   },
   "peerDependencies": {
