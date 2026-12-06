@@ -1,5 +1,51 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.3.0
+
+### Minor Changes
+
+- 49dd752: Added `GET /v1/agents/:agent/tools`, which lists the registered actions an agent's `genai.agents.<name>.actions` allowlist grants. `POST /v1/chat` now honours the optional `enabledActions` field: omitted keeps every granted action, an empty array runs without tools, and names the allowlist does not grant are ignored.
+- 1d2eb1b: Conversation history for the Assistant page.
+
+  - New routes, both scoped to the calling user: `GET /v1/conversations/:agent`
+    lists the user's most recent conversations with the agent (newest first, titled,
+    bounded at 50, optional `?limit=`), and `GET /v1/conversations/:agent/:sessionId`
+    returns the stored turns in order with their tool invocations and an
+    `interrupted` marker. A conversation the caller does not own answers 404.
+  - New migration `20260901_conversation_history`: a nullable `title` on
+    `chat_sessions` and a `chat_session_messages` table. It is additive and rolls
+    back cleanly.
+  - `POST /v1/chat` now stores the prompt and reply of a run for an authenticated
+    end user. A run cancelled before any text stores nothing, a run that fails after
+    some text is stored as interrupted, and a storage failure is logged without
+    failing the run. The title comes from the first prompt and is never rewritten.
+  - `POST /v1/chat` naming a conversation the caller does not own is refused with
+    404, and an ended conversation with 409 (both stay readable). The refusal is now
+    returned before the event stream starts instead of inside a 200 response.
+
+- 5e2bb90: A chat run can now be restricted to a subset of the Backstage search indexes.
+
+  The new `genai.search.indexes` block declares the indexes (`type`, `title` and
+  the registry `actions` that read it). Unset, it defaults to the indexes the
+  built-in actions cover: `software-catalog` and `techdocs`. The new
+  `GET /v1/agents/:agent/search-indexes` route lists them and reports whether any
+  action of the agent's allowlist covers each one.
+
+  `POST /v1/chat` accepts `enabledSearchIndexes`. The restriction is applied to
+  the tools handed to the agent: a tool whose indexes are all disabled is
+  withheld, and the `types` argument of a tool that takes one is narrowed to the
+  enabled indexes and made required. A request without the field behaves as
+  before.
+
+  `search-catalog` and `search-techdocs` now take an optional `types` input that
+  defaults to the index each one searched before.
+
+### Patch Changes
+
+- Updated dependencies [3b0af82]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.3.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes
