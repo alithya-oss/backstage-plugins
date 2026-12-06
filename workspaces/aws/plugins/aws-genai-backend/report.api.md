@@ -14,6 +14,8 @@ import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatSession } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { Config } from '@backstage/config';
+import { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { ConversationTurn } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import express from 'express';
 import { GenerateResponse } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { HttpAuthService } from '@backstage/backend-plugin-api';

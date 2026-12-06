@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { ChatSession } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import {
+  ChatSession,
+  ConversationSummary,
+  ConversationTurn,
+  ToolInvocation,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
 import {
   DatabaseService,
   resolvePackagePath,
@@ -29,7 +34,41 @@ export type RawDbEntityResultRow = {
   created: Date;
   ended?: Date;
   last_activity: Date;
+  title?: string | null;
 };
+
+type RawTurnRow = {
+  session_id: string;
+  sequence: number;
+  role: string;
+  content: string;
+  tool_invocations?: string | null;
+  interrupted: boolean | number;
+  created: Date;
+};
+
+/** Longest title stored for a conversation, in characters. */
+export const MAX_TITLE_LENGTH = 80;
+
+/** Most conversations a single list call may return. */
+export const MAX_RECENT_CONVERSATIONS = 50;
+
+/**
+ * Reduces a prompt to a single line within {@link MAX_TITLE_LENGTH}.
+ */
+export function deriveTitle(prompt: string): string | undefined {
+  const line = prompt.replace(/\s+/g, ' ').trim();
+  if (!line) {
+    return undefined;
+  }
+  const chars = Array.from(line);
+  return chars.length <= MAX_TITLE_LENGTH
+    ? line
+    : `${chars
+        .slice(0, MAX_TITLE_LENGTH - 1)
+        .join('')
+        .trimEnd()}…`;
+}
 
 export interface SessionStore {
   createSession({
@@ -54,6 +93,28 @@ export interface SessionStore {
     sessionId: string,
     principal: string,
   ): Promise<void>;
+  /**
+   * Appends turns to a session the principal owns, in order, advances its
+   * activity timestamp and titles it from its first prompt if untitled.
+   */
+  appendTurns(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    turns: ConversationTurn[],
+  ): Promise<void>;
+  /** Stored turns in order, or undefined if the principal owns no such session. */
+  getTurns(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<ConversationTurn[] | undefined>;
+  /** Titled conversations of the principal with the agent, newest first. */
+  getRecentConversations(
+    agent: string,
+    principal: string,
+    limit?: number,
+  ): Promise<ConversationSummary[]>;
 }
 
 const migrationsDir = resolvePackagePath(
@@ -168,5 +229,115 @@ export class DatabaseSessionStore implements SessionStore {
       ended: result.ended,
       lastActivity: result.last_activity,
     };
+  }
+
+  async appendTurns(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    turns: ConversationTurn[],
+  ): Promise<void> {
+    if (turns.length === 0) {
+      return;
+    }
+
+    await this.db.transaction(async trx => {
+      const owned = await trx<RawDbEntityResultRow>('chat_sessions')
+        .where({ session_id: sessionId, agent, principal })
+        .first();
+      if (isNil(owned)) {
+        throw new Error(`Session ${sessionId} not found for agent ${agent}`);
+      }
+
+      const last = await trx<RawTurnRow>('chat_session_messages')
+        .where({ session_id: sessionId })
+        .orderBy('sequence', 'desc')
+        .first();
+      const start = isNil(last) ? 0 : Number(last.sequence) + 1;
+
+      await trx('chat_session_messages').insert(
+        turns.map((turn, index) => ({
+          session_id: sessionId,
+          sequence: start + index,
+          role: turn.role,
+          content: turn.content,
+          tool_invocations: turn.toolInvocations?.length
+            ? JSON.stringify(turn.toolInvocations)
+            : null,
+          interrupted: Boolean(turn.interrupted),
+        })),
+      );
+
+      await trx('chat_sessions')
+        .where({ session_id: sessionId })
+        .update({ last_activity: new Date() });
+
+      const firstPrompt = turns.find(t => t.role === 'user');
+      const title = firstPrompt && deriveTitle(firstPrompt.content);
+      if (title) {
+        await trx('chat_sessions')
+          .where({ session_id: sessionId })
+          .whereNull('title')
+          .update({ title });
+      }
+    });
+  }
+
+  async getTurns(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<ConversationTurn[] | undefined> {
+    const session = await this.getSession(agent, sessionId, principal);
+    if (!session) {
+      return undefined;
+    }
+
+    const rows = await this.db<RawTurnRow>('chat_session_messages')
+      .where({ session_id: sessionId })
+      .orderBy('sequence', 'asc');
+
+    return rows.map(row => {
+      const turn: ConversationTurn = {
+        role: row.role as ConversationTurn['role'],
+        content: row.content,
+      };
+      if (row.tool_invocations) {
+        turn.toolInvocations = JSON.parse(
+          row.tool_invocations,
+        ) as ToolInvocation[];
+      }
+      if (row.interrupted) {
+        turn.interrupted = true;
+      }
+      return turn;
+    });
+  }
+
+  async getRecentConversations(
+    agent: string,
+    principal: string,
+    limit: number = MAX_RECENT_CONVERSATIONS,
+  ): Promise<ConversationSummary[]> {
+    const bounded = Math.max(
+      1,
+      Math.min(
+        Math.floor(limit) || MAX_RECENT_CONVERSATIONS,
+        MAX_RECENT_CONVERSATIONS,
+      ),
+    );
+
+    const rows = await this.db<RawDbEntityResultRow>('chat_sessions')
+      .where({ agent, principal })
+      .whereNotNull('title')
+      .orderBy('last_activity', 'desc')
+      .limit(bounded);
+
+    return rows.map(row => ({
+      sessionId: row.session_id,
+      title: row.title ?? undefined,
+      lastActivity: new Date(row.last_activity).toISOString(),
+      ended: row.ended ? new Date(row.ended).toISOString() : undefined,
+    }));
   }
 }

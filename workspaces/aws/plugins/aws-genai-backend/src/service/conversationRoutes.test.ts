@@ -1,0 +1,108 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import express from 'express';
+import request from 'supertest';
+import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
+import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
+import { ConflictError, NotFoundError } from '@backstage/errors';
+import { createRouter } from './router';
+import { AgentService } from './types';
+
+describe('conversation history routes', () => {
+  const agentService = {
+    stream: jest.fn(),
+    getConversations: jest.fn(),
+    getConversationTurns: jest.fn(),
+  } as unknown as jest.Mocked<AgentService>;
+
+  async function app() {
+    const logger = mockServices.logger.mock();
+    const config = mockServices.rootConfig();
+    const router = await createRouter({
+      config,
+      logger,
+      agentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth(),
+    });
+    const server = express();
+    server.use(router);
+    server.use(MiddlewareFactory.create({ logger, config }).error());
+    return server;
+  }
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('lists conversations, bounded by the requested limit', async () => {
+    const conversations = [
+      { sessionId: 's1', title: 't', lastActivity: '2026-01-01T00:00:00.000Z' },
+    ];
+    agentService.getConversations.mockResolvedValue(conversations);
+
+    const res = await request(await app()).get(
+      '/v1/conversations/agent?limit=7',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ conversations });
+    expect(agentService.getConversations).toHaveBeenCalledWith({
+      agentName: 'agent',
+      credentials: expect.objectContaining({ principal: expect.anything() }),
+      limit: 7,
+    });
+  });
+
+  it('answers an empty list when the user has no conversation', async () => {
+    agentService.getConversations.mockResolvedValue([]);
+    const res = await request(await app()).get('/v1/conversations/agent');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ conversations: [] });
+  });
+
+  it('reads a conversation with its interrupted marker', async () => {
+    const turns = [
+      { role: 'user' as const, content: 'q' },
+      { role: 'assistant' as const, content: 'par', interrupted: true },
+    ];
+    agentService.getConversationTurns.mockResolvedValue(turns);
+
+    const res = await request(await app())
+      .get('/v1/conversations/agent/s1')
+      .set('Authorization', mockCredentials.user.header());
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ sessionId: 's1', turns });
+  });
+
+  it('answers 404 for an unknown or foreign conversation', async () => {
+    agentService.getConversationTurns.mockResolvedValue(undefined);
+    const res = await request(await app()).get('/v1/conversations/agent/nope');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({});
+  });
+
+  it.each([
+    [new NotFoundError('no'), 404],
+    [new ConflictError('ended'), 409],
+  ])('refuses a chat run with an error status (%s)', async (error, status) => {
+    agentService.stream.mockRejectedValue(error);
+    const res = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'hi', agentName: 'agent', sessionId: 's1' });
+    expect(res.status).toBe(status);
+  });
+});
