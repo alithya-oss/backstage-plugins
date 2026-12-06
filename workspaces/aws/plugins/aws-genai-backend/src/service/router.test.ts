@@ -116,3 +116,97 @@ describe('GET /v1/agents/:agent/search-indexes', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('older clients', () => {
+  const credentials = mockCredentials.user();
+  const stream = jest.fn();
+  const generate = jest.fn();
+  const getUserSession = jest.fn();
+
+  async function app() {
+    const router = await createRouter({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService: {
+        stream,
+        generate,
+        getUserSession,
+      } as unknown as AgentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth.mock({
+        credentials: jest.fn().mockResolvedValue(credentials),
+      }),
+    });
+    return express()
+      .use((_req, res, next) => {
+        // The production app compresses responses, which provides flush().
+        (res as any).flush = () => {};
+        next();
+      })
+      .use(router);
+  }
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('chats with only the historical fields and receives only historical events', async () => {
+    stream.mockResolvedValue(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: 'ToolEvent', name: 'a', input: '{}' });
+          controller.enqueue({ type: 'ChunkEvent', token: 'Hi' });
+          controller.enqueue({ type: 'ResponseEvent', sessionId: 's1' });
+          controller.close();
+        },
+      }),
+    );
+
+    const response = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'hello', agentName: 'general', sessionId: 's1' });
+
+    expect(response.status).toBe(200);
+    // No run-scope field reaches the service, so the run is unscoped.
+    const [message, options] = stream.mock.calls[0];
+    expect(message).toBe('hello');
+    expect(options).toEqual({
+      userMessage: 'hello',
+      agentName: 'general',
+      sessionId: 's1',
+      credentials,
+      signal: expect.any(AbortSignal),
+    });
+    const events = response.text
+      .split('\n')
+      .filter(line => line.startsWith('data:'))
+      .map(line => JSON.parse(line.slice('data:'.length)));
+    expect(events.map(e => e.type)).toEqual([
+      'ToolEvent',
+      'ChunkEvent',
+      'ResponseEvent',
+    ]);
+    for (const event of events) {
+      expect([
+        'ChunkEvent',
+        'ResponseEvent',
+        'ToolEvent',
+        'ErrorEvent',
+      ]).toContain(event.type);
+      expect(event).not.toHaveProperty('id');
+    }
+  });
+
+  it('leaves generate and session reads as they were', async () => {
+    generate.mockResolvedValue({ answer: 'x' });
+    getUserSession.mockResolvedValue({ sessionId: 's1' });
+
+    const generated = await request(await app())
+      .post('/v1/generate')
+      .send({ userMessage: 'hi', agentName: 'general' });
+    const session = await request(await app()).get('/v1/session/general/s1');
+
+    expect(generated.status).toBe(200);
+    expect(generated.body).toEqual({ answer: 'x' });
+    expect(session.status).toBe(200);
+    expect(session.body).toEqual({ sessionId: 's1' });
+  });
+});
