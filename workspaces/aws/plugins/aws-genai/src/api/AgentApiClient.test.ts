@@ -1,0 +1,159 @@
+/**
+ * @jest-environment node
+ */
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { AgentApiClient } from './AgentApiClient';
+import { ChatServiceUnavailableError } from './AgentApi';
+
+const encoder = new TextEncoder();
+
+function sse(...events: object[]): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      for (const event of events) {
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+        );
+      }
+      controller.close();
+    },
+  });
+}
+
+function createClient(fetch: jest.Mock) {
+  return new AgentApiClient({
+    discoveryApi: { getBaseUrl: async () => 'http://backend/api/aws-genai' },
+    fetchApi: { fetch },
+  });
+}
+
+const request = {
+  userMessage: 'hi',
+  sessionId: undefined,
+  agentName: 'general',
+  enabledActions: ['search-catalog'],
+  enabledSearchIndexes: [],
+  toolResults: true,
+};
+
+async function collect(stream: AsyncGenerator<unknown>) {
+  const events: unknown[] = [];
+  for await (const event of stream) events.push(event);
+  return events;
+}
+
+describe('AgentApiClient', () => {
+  it('streams a well-formed run and sends the run scope in the body', async () => {
+    const events = [
+      { type: 'ResponseEvent', sessionId: 's1' },
+      { type: 'ToolEvent', id: 't1', name: 'search-catalog', input: '{}' },
+      { type: 'ToolResultEvent', id: 't1', output: 'ok', isError: false },
+      { type: 'ChunkEvent', token: 'Hi' },
+    ];
+    const fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, body: sse(...events) });
+
+    expect(await collect(createClient(fetch).chatStream(request))).toEqual(
+      events,
+    );
+    expect(fetch.mock.calls[0][0]).toBe('http://backend/api/aws-genai/v1/chat');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      userMessage: 'hi',
+      agentName: 'general',
+      enabledActions: ['search-catalog'],
+      enabledSearchIndexes: [],
+      toolResults: true,
+    });
+  });
+
+  it('passes through a stream ending in an ErrorEvent', async () => {
+    const events = [
+      { type: 'ChunkEvent', token: 'Hi' },
+      { type: 'ErrorEvent', message: 'agent failed' },
+    ];
+    const fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, body: sse(...events) });
+
+    expect(await collect(createClient(fetch).chatStream(request))).toEqual(
+      events,
+    );
+  });
+
+  it('throws ChatServiceUnavailableError when the service is unreachable, while chatSync still folds it into an ErrorEvent', async () => {
+    const fetch = jest.fn().mockRejectedValue(new Error('Failed to fetch'));
+    const client = createClient(fetch);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(collect(client.chatStream(request))).rejects.toBeInstanceOf(
+      ChatServiceUnavailableError,
+    );
+    expect(await collect(client.chatSync(request))).toEqual([
+      { type: 'ErrorEvent', message: 'Failed to fetch' },
+    ]);
+  });
+
+  it('rethrows the abort rather than reporting it as an outage', async () => {
+    const controller = new AbortController();
+    const abort = new DOMException('Aborted', 'AbortError');
+    const fetch = jest.fn().mockImplementation(async () => {
+      controller.abort();
+      throw abort;
+    });
+
+    await expect(
+      collect(createClient(fetch).chatStream(request, controller.signal)),
+    ).rejects.toBe(abort);
+  });
+
+  it('reads the catalogues and the conversation history', async () => {
+    const json = (body: unknown, status = 200) => ({
+      ok: status === 200,
+      status,
+      statusText: 'x',
+      json: async () => body,
+    });
+    const fetch = jest.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/agents/general/tools'))
+        return json({ tools: [{ name: 'a', title: 'A' }] });
+      if (url.endsWith('/search-indexes'))
+        return json({ indexes: [{ type: 't', title: 'T', covered: true }] });
+      if (url.endsWith('/conversations/general?limit=5'))
+        return json({
+          conversations: [{ sessionId: 's', lastActivity: 'now' }],
+        });
+      if (url.endsWith('/conversations/general/s'))
+        return json({ turns: [{ role: 'user', content: 'q' }] });
+      return json({}, 404);
+    });
+    const client = createClient(fetch);
+
+    expect(await client.getAgentTools('general')).toEqual([
+      { name: 'a', title: 'A' },
+    ]);
+    expect(await client.getSearchIndexes('general')).toHaveLength(1);
+    expect(await client.getConversations('general', { limit: 5 })).toHaveLength(
+      1,
+    );
+    expect(await client.getConversationTurns('general', 's')).toHaveLength(1);
+    expect(
+      await client.getConversationTurns('general', 'gone'),
+    ).toBeUndefined();
+  });
+});

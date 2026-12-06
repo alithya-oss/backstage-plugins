@@ -16,14 +16,18 @@
 
 import { DiscoveryApi, FetchApi } from '@backstage/core-plugin-api';
 
-import { AgentApi } from './AgentApi';
+import { AgentApi, ChatServiceUnavailableError } from './AgentApi';
 import type { ParsedEvent } from 'eventsource-parser/stream';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   ChatRequest,
   ChatSession,
+  ConversationSummary,
+  ConversationTurn,
   EndSessionRequest,
   EventSchema,
+  SearchIndexDescriptor,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 
 export class AgentApiClient implements AgentApi {
@@ -43,40 +47,7 @@ export class AgentApiClient implements AgentApi {
     signal?: AbortSignal,
   ): AsyncGenerator<ChatEvent> {
     try {
-      // Imported lazily: the module body of `eventsource-parser/stream`
-      // subclasses `TransformStream` as it evaluates, so a static import would
-      // require every consuming app to polyfill that global before it can even
-      // render this plugin in a jsdom test.
-      const { EventSourceParserStream } = await import(
-        'eventsource-parser/stream'
-      );
-
-      const stream = await this.fetch('v1/chat', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify(request),
-        signal,
-      });
-
-      const reader = stream
-        .pipeThrough(new TextDecoderStream())
-        .pipeThrough(new EventSourceParserStream())
-        .pipeThrough(
-          new TransformStream<ParsedEvent, ChatEvent>({
-            transform(parsedEvent, controller) {
-              // eslint-disable-next-line no-console
-              const data = JSON.parse(parsedEvent.data);
-              controller.enqueue(EventSchema.parse(data));
-            },
-          }),
-        )
-        .getReader();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        yield value;
-      }
+      yield* this.chatStream(request, signal);
     } catch (e: any) {
       // eslint-disable-next-line no-console
       console.error(e.message);
@@ -86,6 +57,109 @@ export class AgentApiClient implements AgentApi {
         message: e.message,
       };
     }
+  }
+
+  async *chatStream(
+    request: ChatRequest,
+    signal?: AbortSignal,
+  ): AsyncGenerator<ChatEvent> {
+    // Imported lazily: the module body of `eventsource-parser/stream`
+    // subclasses `TransformStream` as it evaluates, so a static import would
+    // require every consuming app to polyfill that global before it can even
+    // render this plugin in a jsdom test.
+    const { EventSourceParserStream } = await import(
+      'eventsource-parser/stream'
+    );
+
+    let stream: ReadableStream<Uint8Array>;
+    try {
+      stream = await this.fetch('v1/chat', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify(request),
+        signal,
+      });
+    } catch (e: any) {
+      if (signal?.aborted) {
+        throw e;
+      }
+      throw new ChatServiceUnavailableError(e.message, { cause: e });
+    }
+
+    const reader = stream
+      .pipeThrough(new TextDecoderStream())
+      .pipeThrough(new EventSourceParserStream())
+      .pipeThrough(
+        new TransformStream<ParsedEvent, ChatEvent>({
+          transform(parsedEvent, controller) {
+            const data = JSON.parse(parsedEvent.data);
+            controller.enqueue(EventSchema.parse(data));
+          },
+        }),
+      )
+      .getReader();
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        yield value;
+      }
+    } catch (e: any) {
+      if (signal?.aborted) {
+        throw e;
+      }
+      if (e instanceof SyntaxError || e?.name === 'ZodError') {
+        // The service answered, but not with an event this client knows.
+        yield { type: 'ErrorEvent', message: e.message };
+        return;
+      }
+      // The connection broke while the reply was streaming.
+      throw new ChatServiceUnavailableError(e.message, { cause: e });
+    }
+  }
+
+  public async getAgentTools(agent: string): Promise<AgentToolDescriptor[]> {
+    const body = await this.get<{ tools: AgentToolDescriptor[] }>(
+      `v1/agents/${encodeURIComponent(agent)}/tools`,
+      false,
+    );
+    return body?.tools ?? [];
+  }
+
+  public async getSearchIndexes(
+    agent: string,
+  ): Promise<SearchIndexDescriptor[]> {
+    const body = await this.get<{ indexes: SearchIndexDescriptor[] }>(
+      `v1/agents/${encodeURIComponent(agent)}/search-indexes`,
+      false,
+    );
+    return body?.indexes ?? [];
+  }
+
+  public async getConversations(
+    agent: string,
+    options?: { limit?: number },
+  ): Promise<ConversationSummary[]> {
+    const query = options?.limit ? `?limit=${options.limit}` : '';
+    const body = await this.get<{ conversations: ConversationSummary[] }>(
+      `v1/conversations/${encodeURIComponent(agent)}${query}`,
+      false,
+    );
+    return body?.conversations ?? [];
+  }
+
+  public async getConversationTurns(
+    agent: string,
+    sessionId: string,
+  ): Promise<ConversationTurn[] | undefined> {
+    const body = await this.get<{ turns: ConversationTurn[] }>(
+      `v1/conversations/${encodeURIComponent(agent)}/${encodeURIComponent(
+        sessionId,
+      )}`,
+      true,
+    );
+    return body?.turns;
   }
 
   public async getUserSession(
