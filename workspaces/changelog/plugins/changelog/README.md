@@ -1,4 +1,4 @@
-# @rsc-labs/changelog-plugin
+# @alithya-oss/backstage-plugin-changelog
 
 Backstage Changelog Plugin is configurable and customizable plugin for viewing a changelog.
 You can write your own parser or use default one, which follows [Keep the changelog](https://keepachangelog.com/) notation.
@@ -31,9 +31,48 @@ cd packages/app
 yarn add @alithya-oss/backstage-plugin-changelog
 ```
 
-You have two options how you can use Changelog functionality.
+Requirements:
 
-### Card in Overview page:
+- React 18 (`react@^18` peer dependency).
+- The Backstage UI styles must be loaded by your app (`@backstage/ui/css/styles.css`). Apps on a recent Backstage release already do this.
+
+The plugin shows a changelog for entities that have the `changelog-file-ref` annotation, or the `changelog-name` annotation together with `backstage.io/source-location`. Entities without them show nothing.
+
+### New frontend system
+
+The package default export is the frontend plugin. Add it to your app features:
+
+```ts
+// packages/app/src/App.tsx
+import { createApp } from '@backstage/frontend-defaults';
+import changelogPlugin from '@alithya-oss/backstage-plugin-changelog';
+
+export default createApp({
+  features: [changelogPlugin],
+});
+```
+
+If your app uses feature discovery, installing the package is enough. The plugin provides:
+
+- the changelog API,
+- an entity card for the overview page,
+- a `Changelog` entity tab.
+
+Both the card and the tab are filtered to entities with a changelog annotation. You can enable, disable or reorder them in `app-config.yaml` like any other extension, for example:
+
+```yaml
+app:
+  extensions:
+    - entity-card:changelog: false
+```
+
+> **Limitation:** the custom `parser` option is not available in the new frontend system. The plugin always uses the default Keep a Changelog parser. If you need a custom parser, use the old frontend system exports below.
+
+### Old frontend system
+
+The old frontend system exports are still available from the same entry point, so existing apps need no changes.
+
+#### Card in Overview page
 
 Add the card to `packages/app/src/components/catalog/EntityPage.tsx`:
 
@@ -54,7 +93,7 @@ const overviewContent = (
 
 <img src='https://raw.githubusercontent.com/RSC-Labs/backstage-changelog-plugin/main/docs/changelog_entity_card.png' alt='Changelog card screenshot'>
 
-### Table in separated tab
+#### Table in separated tab
 
 Add content to `packages/app/src/components/catalog/EntityPage.tsx`:
 
@@ -74,7 +113,7 @@ const serviceEntityPage = (
 
 <img src='https://raw.githubusercontent.com/RSC-Labs/backstage-changelog-plugin/main/docs/changelog_entity_content.png' alt='Changelog content screenshot'>
 
-### Frontend configuration
+### Frontend configuration (old frontend system only)
 
 We have created parser, which shall be able to parse English version of [Keep the changelog](https://keepachangelog.com/).
 If you have different notation in your organization, you can define your own parser and pass it to the plugin.
@@ -149,13 +188,13 @@ actions = [
     name: "Added",
     counter: 1 // because there is only one change - Polish translation added
     content: "- Polish translation",
-    icon: <some react component, for instance from MUI icons>
+    icon: <some react component, for example from @remixicon/react>
   },
   {
     name: "Removed",
     counter: 1 // because there is only one change - Foreign translation removed
     content: "- Foreign translation",
-    icon: <some react component, for instance from MUI icons>
+    icon: <some react component, for example from @remixicon/react>
   }
 ]
 versionContent = "
