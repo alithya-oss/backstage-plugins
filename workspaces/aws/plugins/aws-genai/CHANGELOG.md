@@ -1,5 +1,13 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.3.1
+
+### Patch Changes
+
+- 6808b64: Add the streaming client reads (tools, search indexes, conversations) and the Assistant UI `ExternalStoreAdapter` state layer behind the new assistant page. Existing `AgentApi` methods are unchanged.
+- Updated dependencies [3b0af82]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes
