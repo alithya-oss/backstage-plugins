@@ -16,10 +16,14 @@
 
 import { createApiRef } from '@backstage/core-plugin-api';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   ChatRequest,
   ChatSession,
+  ConversationSummary,
+  ConversationTurn,
   EndSessionRequest,
+  SearchIndexDescriptor,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 
 export const agentApiRef = createApiRef<AgentApi>({
@@ -38,4 +42,47 @@ export interface AgentApi {
     agent: string,
     sessionId: string,
   ): Promise<ChatSession | undefined>;
+
+  /**
+   * Opens a chat run like {@link AgentApi.chatSync}, but reports a failure to
+   * reach the chat service by throwing a {@link ChatServiceUnavailableError}
+   * instead of folding it into an `ErrorEvent`. An `ErrorEvent` therefore
+   * always means the agent reported the failure.
+   */
+  chatStream(
+    request: ChatRequest,
+    signal?: AbortSignal,
+  ): AsyncGenerator<ChatEvent>;
+
+  /** The tools the agent may use, as reported by the backend. */
+  getAgentTools(agent: string): Promise<AgentToolDescriptor[]>;
+
+  /** The search indexes a run of the agent may reach. */
+  getSearchIndexes(agent: string): Promise<SearchIndexDescriptor[]>;
+
+  /** The signed-in user's conversations with the agent, newest first. */
+  getConversations(
+    agent: string,
+    options?: { limit?: number },
+  ): Promise<ConversationSummary[]>;
+
+  /** The stored turns of a conversation, or `undefined` when it is unknown. */
+  getConversationTurns(
+    agent: string,
+    sessionId: string,
+  ): Promise<ConversationTurn[] | undefined>;
+}
+
+/**
+ * The chat service could not be reached, or refused the request before any
+ * event was streamed.
+ */
+export class ChatServiceUnavailableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'ChatServiceUnavailableError';
+    if (options?.cause !== undefined) {
+      (this as { cause?: unknown }).cause = options.cause;
+    }
+  }
 }

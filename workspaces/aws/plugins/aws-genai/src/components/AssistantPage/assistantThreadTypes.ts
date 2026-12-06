@@ -1,0 +1,60 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/**
+ * One tool invocation belonging to an assistant turn. `output` and `isError`
+ * stay absent until the matching `ToolResultEvent` arrives; that absence is
+ * what the tool rendering reads as "still running".
+ */
+export interface AssistantToolInvocation {
+  id: string;
+  name: string;
+  /** The arguments exactly as the backend reported them (a JSON string). */
+  input: string;
+  output?: string;
+  isError?: boolean;
+}
+
+/**
+ * Lifecycle of an assistant turn. `error` and `cancelled` keep whatever text
+ * had arrived: the turn is marked interrupted, never presented as complete.
+ */
+export type AssistantTurnStatus =
+  | { type: 'running' }
+  | { type: 'complete' }
+  | { type: 'cancelled' }
+  | { type: 'error'; message: string };
+
+/** One turn of the conversation as the page holds it. */
+export interface AssistantTurn {
+  id: string;
+  role: 'user' | 'assistant';
+  /** The concatenation of the fragments received so far. */
+  text: string;
+  invocations?: AssistantToolInvocation[];
+  /** Absent on a user turn. */
+  status?: AssistantTurnStatus;
+}
+
+/**
+ * Why a run failed. `agent` is a failure the agent reported through the
+ * stream; `transport` is a failure to reach the chat service. The page words
+ * the two differently.
+ */
+export interface AssistantThreadError {
+  kind: 'agent' | 'transport';
+  message: string;
+}

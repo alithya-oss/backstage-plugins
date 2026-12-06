@@ -144,37 +144,37 @@ Covers every requirement of `conversation-history`.
 Covers _Prompt submission_, _Run lifecycle and streamed completion_, _Run failure
 handling_ (state layer).
 
-- [ ] 6.1 Extend `plugins/aws-genai/src/api/AgentApiClient.ts` with the run-scope
+- [x] 6.1 Extend `plugins/aws-genai/src/api/AgentApiClient.ts` with the run-scope
       fields and the tool-outcome opt-in on its chat call, and with the catalogue
       and history reads. Leave `chatSync`, `getUserSession` and `endSession`
       signatures untouched. Verify with tests over a well-formed stream, a stream
       ending in `ErrorEvent`, and an aborted stream.
-- [ ] 6.2 Add a `useAssistantThread` hook holding the turn list, the active
+- [x] 6.2 Add a `useAssistantThread` hook holding the turn list, the active
       session id, the in-flight `AbortController` and the running flag. Verify with
       tests asserting a submitted prompt is appended and a blank prompt is not —
       scenarios _A prompt is submitted_ and _An empty prompt is rejected_.
-- [ ] 6.3 Map a turn to `ThreadMessageLike`: accumulated text as a `text` part,
+- [x] 6.3 Map a turn to `ThreadMessageLike`: accumulated text as a `text` part,
       each invocation as a `tool-call` part keyed by its id, `status` `running`
       while fragments arrive, `complete` at end of stream, `incomplete` with reason
       `error` or `cancelled` otherwise. Verify with unit tests over each state —
       scenario _A run completes_.
-- [ ] 6.4 Implement `onNew`: open the stream with the prompt, the active session
+- [x] 6.4 Implement `onNew`: open the stream with the prompt, the active session
       id, the enabled tools, the enabled indexes and the outcome opt-in, then apply
       each event — appending fragments, inserting an invocation on `ToolEvent`,
       filling it in place on `ToolResultEvent`, and taking the session id from
       `ResponseEvent`. Verify with tests — scenarios _A reply renders
       incrementally_, _An invocation is shown before its outcome is known_, _A
       running invocation receives its outcome_.
-- [ ] 6.5 Implement `onCancel` — abort, drop the partial turn, hand the trimmed
+- [x] 6.5 Implement `onCancel` — abort, drop the partial turn, hand the trimmed
       list back through `setMessages` so the removal survives the runtime's resync.
       Verify with a test — scenario _A run is cancelled_.
-- [ ] 6.6 Guard against concurrent runs. Verify with a test — scenario _A prompt is
+- [x] 6.6 Guard against concurrent runs. Verify with a test — scenario _A prompt is
       submitted while a run is active_.
-- [ ] 6.7 Map failures to page state rather than assistant content, keeping partial
+- [x] 6.7 Map failures to page state rather than assistant content, keeping partial
       text and marking it interrupted, and distinguishing an agent failure from an
       unreachable backend. Verify with tests — scenarios _The agent reports a
       failure_, _The backend is unreachable_, _A run fails after partial output_.
-- [ ] 6.8 Assemble the `ExternalStoreAdapter` with exactly the handler set
+- [x] 6.8 Assemble the `ExternalStoreAdapter` with exactly the handler set
       `design.md` fixes — `messages`, `convertMessage`, `isRunning`, `isLoading`,
       `onNew`, `setMessages`, `onCancel` — omitting `onEdit`, `onReload`,
       `onAddToolResult` and `adapters.threadList`, and leaving

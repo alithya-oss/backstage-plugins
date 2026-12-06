@@ -15,3 +15,11 @@
  */
 
 export { AssistantPageContent } from './AssistantPage';
+export {
+  useAssistantThread,
+  toAssistantTurns,
+  type UseAssistantThreadOptions,
+  type UseAssistantThreadResult,
+} from './useAssistantThread';
+export { convertMessage } from './convertMessage';
+export type * from './assistantThreadTypes';

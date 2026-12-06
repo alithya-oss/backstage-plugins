@@ -1,0 +1,360 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { FC, ReactNode } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import type { AppendMessage } from '@assistant-ui/react';
+import { useExternalStoreRuntime } from '@assistant-ui/react';
+import type { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { agentApiRef, ChatServiceUnavailableError } from '../../api';
+import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
+
+/** A stream the test drives event by event. */
+function createStream() {
+  const queue: ChatEvent[] = [];
+  const waiters: Array<() => void> = [];
+  let closed = false;
+  let failure: unknown;
+  const nudge = () => {
+    while (waiters.length) (waiters.shift() as () => void)();
+  };
+  return {
+    push(event: ChatEvent) {
+      queue.push(event);
+      nudge();
+    },
+    close() {
+      closed = true;
+      nudge();
+    },
+    fail(error: unknown) {
+      failure = error;
+      closed = true;
+      nudge();
+    },
+    iterable: {
+      async *[Symbol.asyncIterator]() {
+        while (true) {
+          while (queue.length) yield queue.shift() as ChatEvent;
+          if (failure) throw failure;
+          if (closed) return;
+          await new Promise<void>(resolve => waiters.push(resolve));
+        }
+      },
+    } as AsyncGenerator<ChatEvent>,
+  };
+}
+
+function append(text: string): AppendMessage {
+  return {
+    role: 'user',
+    content: [{ type: 'text', text }],
+    parentId: null,
+    sourceId: null,
+    runConfig: undefined,
+  } as unknown as AppendMessage;
+}
+
+function setup(
+  chatStream: jest.Mock,
+  options: { enabledActions?: string[]; enabledSearchIndexes?: string[] } = {},
+) {
+  const api = { chatStream };
+  const wrapper: FC<{ children: ReactNode }> = ({ children }) => (
+    <TestApiProvider apis={[[agentApiRef, api as any]]}>
+      {children}
+    </TestApiProvider>
+  );
+  return renderHook(
+    () =>
+      useAssistantThread({
+        agentName: 'general',
+        enabledActions: ['search-catalog'],
+        enabledSearchIndexes: ['software-catalog'],
+        ...options,
+      }),
+    { wrapper },
+  );
+}
+
+const flush = () => act(async () => {});
+
+describe('useAssistantThread', () => {
+  it('appends a submitted prompt, starts a run with its scope, and rejects blank prompts', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    await act(async () => {
+      await result.current.adapter.onNew(append('   '));
+      await result.current.adapter.onNew(append(''));
+    });
+    expect(result.current.turns).toEqual([]);
+    expect(chatStream).not.toHaveBeenCalled();
+
+    let run: Promise<void>;
+    await act(async () => {
+      run = result.current.adapter.onNew(append(' list my components '));
+    });
+    expect(result.current.turns[0]).toMatchObject({
+      role: 'user',
+      text: 'list my components',
+    });
+    expect(chatStream).toHaveBeenCalledWith(
+      {
+        userMessage: 'list my components',
+        sessionId: undefined,
+        agentName: 'general',
+        enabledActions: ['search-catalog'],
+        enabledSearchIndexes: ['software-catalog'],
+        toolResults: true,
+      },
+      expect.any(AbortSignal),
+    );
+
+    await act(async () => {
+      stream.close();
+      await run;
+    });
+  });
+
+  it('renders incrementally, shows tools before their outcome, then completes', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    let run: Promise<void>;
+    await act(async () => {
+      run = result.current.adapter.onNew(append('hi'));
+    });
+    expect(result.current.isRunning).toBe(true);
+
+    await act(async () => {
+      stream.push({ type: 'ResponseEvent', sessionId: 'session-1' });
+      stream.push({ type: 'ChunkEvent', token: 'Hel' });
+    });
+    await flush();
+    expect(result.current.sessionId).toBe('session-1');
+    expect(result.current.turns[1]).toMatchObject({
+      text: 'Hel',
+      status: { type: 'running' },
+    });
+
+    await act(async () => {
+      stream.push({ type: 'ChunkEvent', token: 'lo' });
+      stream.push({
+        type: 'ToolEvent',
+        id: 't1',
+        name: 'search-catalog',
+        input: '{"term":"x"}',
+      });
+    });
+    await flush();
+    expect(result.current.turns[1].text).toBe('Hello');
+    expect(result.current.turns[1].invocations).toEqual([
+      { id: 't1', name: 'search-catalog', input: '{"term":"x"}' },
+    ]);
+
+    await act(async () => {
+      stream.push({
+        type: 'ToolResultEvent',
+        id: 't1',
+        output: 'found',
+        isError: false,
+      });
+    });
+    await flush();
+    expect(result.current.turns[1].invocations).toEqual([
+      {
+        id: 't1',
+        name: 'search-catalog',
+        input: '{"term":"x"}',
+        output: 'found',
+        isError: false,
+      },
+    ]);
+    expect(result.current.turns[1].status).toEqual({ type: 'running' });
+
+    await act(async () => {
+      stream.close();
+      await run;
+    });
+    expect(result.current.isRunning).toBe(false);
+    expect(result.current.turns[1].status).toEqual({ type: 'complete' });
+    expect(result.current.error).toBeUndefined();
+
+    // The next run continues the session the first one reported.
+    chatStream.mockReturnValue(createStream().iterable);
+    act(() => {
+      result.current.adapter.onNew(append('again'));
+    });
+    expect(chatStream.mock.calls[1][0].sessionId).toBe('session-1');
+    act(() => result.current.startNewConversation());
+  });
+
+  it('drops a submit while a run is active', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    let run: Promise<void>;
+    await act(async () => {
+      run = result.current.adapter.onNew(append('first'));
+      await result.current.adapter.onNew(append('second'));
+    });
+
+    expect(chatStream).toHaveBeenCalledTimes(1);
+    expect(result.current.turns.map(t => t.text)).toEqual(['first', '']);
+
+    await act(async () => {
+      stream.close();
+      await run;
+    });
+  });
+
+  it('cancels a run: aborts, drops the partial turn, and survives the resync', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    await act(async () => {
+      result.current.adapter.onNew(append('hi'));
+    });
+    await act(async () => {
+      stream.push({ type: 'ChunkEvent', token: 'part' });
+    });
+    const staleList = result.current.turns;
+    const signal = chatStream.mock.calls[0][1] as AbortSignal;
+
+    await act(async () => {
+      await result.current.adapter.onCancel!();
+    });
+
+    expect(signal.aborted).toBe(true);
+    expect(result.current.isRunning).toBe(false);
+    expect(result.current.turns.map(t => t.role)).toEqual(['user']);
+
+    // The runtime hands back its stale list: the removed turn stays removed.
+    act(() => result.current.adapter.setMessages!(staleList));
+    expect(result.current.turns.map(t => t.role)).toEqual(['user']);
+
+    // And the user can submit again.
+    chatStream.mockReturnValue(createStream().iterable);
+    await act(async () => {
+      result.current.adapter.onNew(append('retry'));
+    });
+    expect(chatStream).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports an agent failure as page state, dropping an empty assistant turn', async () => {
+    const stream = createStream();
+    stream.push({ type: 'ErrorEvent', message: 'model exploded' });
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    await act(async () => {
+      await result.current.adapter.onNew(append('hi'));
+    });
+
+    expect(result.current.error).toEqual({
+      kind: 'agent',
+      message: 'model exploded',
+    });
+    expect(result.current.isRunning).toBe(false);
+    expect(result.current.turns.map(t => t.role)).toEqual(['user']);
+    expect(JSON.stringify(result.current.turns)).not.toContain('exploded');
+  });
+
+  it('reports an unreachable backend distinctly', async () => {
+    const chatStream = jest.fn().mockImplementation(async function* failing() {
+      throw new ChatServiceUnavailableError('Failed to fetch');
+    });
+    const { result } = setup(chatStream);
+
+    await act(async () => {
+      await result.current.adapter.onNew(append('hi'));
+    });
+
+    expect(result.current.error).toEqual({
+      kind: 'transport',
+      message: 'The chat service is unavailable: Failed to fetch',
+    });
+    expect(result.current.isRunning).toBe(false);
+  });
+
+  it('keeps partial text marked interrupted when a run fails after output', async () => {
+    const stream = createStream();
+    stream.push({ type: 'ChunkEvent', token: 'The pay' });
+    stream.push({ type: 'ErrorEvent', message: 'lost' });
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+
+    await act(async () => {
+      await result.current.adapter.onNew(append('hi'));
+    });
+
+    expect(result.current.turns[1]).toMatchObject({
+      text: 'The pay',
+      status: { type: 'error', message: 'lost' },
+    });
+    expect(result.current.error?.kind).toBe('agent');
+  });
+
+  it('applies a stored conversation and continues its session', async () => {
+    const chatStream = jest.fn().mockReturnValue(createStream().iterable);
+    const { result } = setup(chatStream);
+
+    act(() =>
+      result.current.setConversation(
+        toAssistantTurns([
+          { role: 'user', content: 'q' },
+          { role: 'assistant', content: 'a', interrupted: true },
+        ]),
+        'stored-session',
+      ),
+    );
+    expect(result.current.turns[1].status?.type).toBe('error');
+
+    await act(async () => {
+      result.current.adapter.onNew(append('next'));
+    });
+    expect(chatStream.mock.calls[0][0].sessionId).toBe('stored-session');
+  });
+
+  it('offers no edit or regenerate control and exactly the fixed handler set', () => {
+    const chatStream = jest.fn();
+    const { result } = setup(chatStream);
+    const { adapter } = result.current;
+
+    expect(Object.keys(adapter).sort()).toEqual(
+      [
+        'convertMessage',
+        'isLoading',
+        'isRunning',
+        'messages',
+        'onCancel',
+        'onNew',
+        'setMessages',
+      ].sort(),
+    );
+
+    const runtime = renderHook(() => useExternalStoreRuntime(adapter));
+    const capabilities = runtime.result.current.thread.getState().capabilities;
+    expect(capabilities.edit).toBe(false);
+    expect(capabilities.reload).toBe(false);
+  });
+});
