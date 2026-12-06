@@ -14,20 +14,42 @@
  * limitations under the License.
  */
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AssistantRuntimeProvider,
   useExternalStoreRuntime,
 } from '@assistant-ui/react';
+import { useApi } from '@backstage/core-plugin-api';
+import { Button } from '@backstage/ui';
 import { useParams } from 'react-router-dom';
+import { agentApiRef } from '../../api';
 import { Composer } from './Composer';
 import { RunErrorBanner } from './RunErrorBanner';
+import { SidePanel } from './SidePanel';
 import { Thread } from './Thread';
-import { useAssistantThread } from './useAssistantThread';
+import {
+  useAgentTools,
+  useConversations,
+  useSearchIndexes,
+} from './useAgentCatalogs';
+import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
+import { useNarrowViewport } from './useNarrowViewport';
 import styles from './AssistantPage.module.css';
+
+/** Adds or removes `value` without mutating the set. */
+function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
+  const next = new Set(set);
+  if (present) {
+    next.add(value);
+  } else {
+    next.delete(value);
+  }
+  return next;
+}
 
 /**
  * Body of the Assistant UI page: the conversation thread, the run failure when
- * there is one, and the composer, over the runtime that
+ * there is one, the composer, and the side panel, over the runtime that
  * {@link useAssistantThread} feeds.
  */
 export const AssistantPageContent = () => {
@@ -36,16 +58,144 @@ export const AssistantPageContent = () => {
     throw new Error('agent name is not defined');
   }
 
-  const { adapter, error } = useAssistantThread({ agentName });
-  const runtime = useExternalStoreRuntime(adapter);
+  const agentApi = useApi(agentApiRef);
+  const tools = useAgentTools(agentName);
+  const indexes = useSearchIndexes(agentName);
+  const conversations = useConversations(agentName);
+
+  // The user switches things off, so everything the backend advertises starts
+  // enabled, including what it advertises after a retry.
+  const [disabledTools, setDisabledTools] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [disabledIndexes, setDisabledIndexes] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [isOpeningConversation, setIsOpeningConversation] = useState(false);
+  const [openError, setOpenError] = useState<string | undefined>();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const isNarrow = useNarrowViewport();
+
+  // An unloaded catalogue sends nothing: the run falls back to everything the
+  // agent is configured with, as it did before the panel existed.
+  const enabledActions = useMemo(
+    () =>
+      tools.error || tools.isLoading
+        ? undefined
+        : tools.items.map(t => t.name).filter(n => !disabledTools.has(n)),
+    [tools.items, tools.error, tools.isLoading, disabledTools],
+  );
+  const enabledSearchIndexes = useMemo(
+    () =>
+      indexes.error || indexes.isLoading
+        ? undefined
+        : indexes.items.map(i => i.type).filter(t => !disabledIndexes.has(t)),
+    [indexes.items, indexes.error, indexes.isLoading, disabledIndexes],
+  );
+
+  const thread = useAssistantThread({
+    agentName,
+    enabledActions,
+    enabledSearchIndexes,
+    isLoading: isOpeningConversation,
+  });
+  const runtime = useExternalStoreRuntime(thread.adapter);
+
+  // A finished run may have created or touched a stored conversation.
+  const wasRunning = useRef(false);
+  const { retry: refreshConversations } = conversations;
+  useEffect(() => {
+    if (wasRunning.current && !thread.isRunning) {
+      refreshConversations();
+    }
+    wasRunning.current = thread.isRunning;
+  }, [thread.isRunning, refreshConversations]);
+
+  // Only the latest selection may apply, so a slow fetch cannot overwrite a
+  // later choice.
+  const selection = useRef(0);
+  const { setConversation, startNewConversation } = thread;
+
+  const selectConversation = useCallback(
+    async (sessionId: string) => {
+      selection.current += 1;
+      const mine = selection.current;
+      setIsOpeningConversation(true);
+      setOpenError(undefined);
+      try {
+        const turns = await agentApi.getConversationTurns(agentName, sessionId);
+        if (mine === selection.current) {
+          setConversation(toAssistantTurns(turns ?? []), sessionId);
+        }
+      } catch (caught) {
+        if (mine === selection.current) {
+          setConversation([], undefined);
+          // Reported as page state, like a run failure.
+          setOpenError(
+            caught instanceof Error ? caught.message : String(caught),
+          );
+        }
+      } finally {
+        if (mine === selection.current) {
+          setIsOpeningConversation(false);
+        }
+      }
+    },
+    [agentApi, agentName, setConversation],
+  );
+  const newConversation = useCallback(() => {
+    selection.current += 1;
+    setIsOpeningConversation(false);
+    setOpenError(undefined);
+    startNewConversation();
+  }, [startNewConversation]);
+
+  const error =
+    thread.error ??
+    (openError ? { kind: 'agent' as const, message: openError } : undefined);
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div className={styles.page}>
-        <Thread />
-        <div className={styles.footer}>
-          {error && <RunErrorBanner error={error} />}
-          <Composer />
+        {isNarrow && (
+          <div className={styles.toggleBar}>
+            <Button
+              size="small"
+              variant="secondary"
+              aria-expanded={panelOpen}
+              onPress={() => setPanelOpen(open => !open)}
+            >
+              {panelOpen ? 'Hide settings' : 'Show settings'}
+            </Button>
+          </div>
+        )}
+        <div className={styles.layout}>
+          <div className={styles.conversation}>
+            <Thread />
+            <div className={styles.footer}>
+              {error && <RunErrorBanner error={error} />}
+              <Composer />
+            </div>
+          </div>
+          {(!isNarrow || panelOpen) && (
+            <SidePanel
+              tools={tools}
+              indexes={indexes}
+              conversations={conversations}
+              disabledTools={disabledTools}
+              disabledIndexes={disabledIndexes}
+              onToggleTool={(name, enabled) =>
+                setDisabledTools(set => withMember(set, name, !enabled))
+              }
+              onToggleIndex={(type, enabled) =>
+                setDisabledIndexes(set => withMember(set, type, !enabled))
+              }
+              activeSessionId={thread.sessionId}
+              isOpeningConversation={isOpeningConversation}
+              onSelectConversation={selectConversation}
+              onNewConversation={newConversation}
+            />
+          )}
         </div>
       </div>
     </AssistantRuntimeProvider>

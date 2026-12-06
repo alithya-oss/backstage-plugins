@@ -212,24 +212,24 @@ invocation rendering_, _Run failure handling_ (presentation).
 Covers _Agent tool selection_, _Search index selection_, _Recent conversation
 history_.
 
-- [ ] 8.1 Add hooks reading the tool catalogue, the index catalogue and the
+- [x] 8.1 Add hooks reading the tool catalogue, the index catalogue and the
       conversation list for the current agent, each exposing its loading state, its
       error and a retry. Verify with tests — scenarios _The tool list cannot be
       loaded_, _The index list cannot be loaded_, _The list cannot be loaded_.
-- [ ] 8.2 Build the tool toggles, defaulting every advertised tool to enabled, and
+- [x] 8.2 Build the tool toggles, defaulting every advertised tool to enabled, and
       feed the enabled names into the next run. Verify with tests — scenarios _A
       tool is disabled_ and _Every tool is disabled_.
-- [ ] 8.3 Build the index toggles, defaulting every advertised index to enabled,
+- [x] 8.3 Build the index toggles, defaulting every advertised index to enabled,
       feed the enabled types into the next run, and state that the agent cannot
       search when none is enabled. Verify with tests — scenarios _An index is
       disabled_ and _Every index is disabled_.
-- [ ] 8.4 Build the conversation list — newest first, titles, selection, and a new
+- [x] 8.4 Build the conversation list — newest first, titles, selection, and a new
       conversation control — replacing the page's turns and session id on
       selection, with a loading indication while a conversation is fetched. Verify
       with tests — scenarios _A recent conversation is selected_, _The list is
       ordered by recency_, _A fresh conversation is started_, _The user has no
       stored conversation_.
-- [ ] 8.5 Lay the panel beside the thread with a CSS module over BUI tokens,
+- [x] 8.5 Lay the panel beside the thread with a CSS module over BUI tokens,
       collapsing under the page's narrow breakpoint. Verify by rendering the page
       at both widths in a test.
 
