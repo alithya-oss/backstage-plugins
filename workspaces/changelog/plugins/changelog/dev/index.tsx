@@ -18,7 +18,7 @@ import { createDevApp } from '@backstage/dev-utils';
 import {
   backstagePluginChangelogPlugin,
   EntityChangelogCard,
-} from '../src/plugin';
+} from '../src/legacy-plugin';
 
 createDevApp()
   .registerPlugin(backstagePluginChangelogPlugin)

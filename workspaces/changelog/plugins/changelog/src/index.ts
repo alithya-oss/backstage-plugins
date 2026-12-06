@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-export { EntityChangelogContent, EntityChangelogCard } from './plugin';
+// Old frontend system support
+export { EntityChangelogContent, EntityChangelogCard } from './legacy';
 export { semverParser } from './util/semverParser';
 export {
   isChangelogAvailable,
@@ -27,3 +28,6 @@ export type {
   ChangelogAction,
   ChangelogProps,
 } from './util/types';
+
+// New frontend system plugin
+export { default } from './plugin';
