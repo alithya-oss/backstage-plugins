@@ -15,6 +15,7 @@
  */
 
 import {
+  AgentToolDescriptor,
   ChatEvent,
   ChatSession,
   GenerateResponse,
@@ -35,8 +36,14 @@ export interface AgentService {
       sessionId?: string;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>>;
+
+  listAgentTools(options: {
+    agentName: string;
+    credentials: BackstageCredentials;
+  }): Promise<AgentToolDescriptor[]>;
 
   sync(
     userMessage: string,

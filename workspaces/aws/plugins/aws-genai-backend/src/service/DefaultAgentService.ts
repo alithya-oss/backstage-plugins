@@ -21,6 +21,7 @@ import {
   LoggerService,
   UserInfoService,
 } from '@backstage/backend-plugin-api';
+import { NotFoundError } from '@backstage/errors';
 import { AgentService } from './types';
 import { Config } from '@backstage/config';
 import { v4 as uuidv4 } from 'uuid';
@@ -33,6 +34,7 @@ import {
   PeerAgentRunner,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   ChatSession,
   GenerateResponse,
@@ -126,9 +128,11 @@ export class DefaultAgentService implements AgentService {
         BackstageUserPrincipal | BackstageServicePrincipal
       >;
       signal?: AbortSignal;
+      enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { agentName, sessionId, credentials, signal } = options;
+    const { agentName, sessionId, credentials, signal, enabledActions } =
+      options;
 
     let newSession = false;
     let session: ChatSession;
@@ -168,8 +172,22 @@ export class DefaultAgentService implements AgentService {
         userEntityRef,
         credentials,
         signal,
+        ...(enabledActions !== undefined && { enabledActions }),
       },
     );
+  }
+
+  async listAgentTools(options: {
+    agentName: string;
+    credentials: BackstageCredentials;
+  }): Promise<AgentToolDescriptor[]> {
+    const agent = this.agents.get(options.agentName);
+
+    if (!agent) {
+      throw new NotFoundError(`Agent ${options.agentName} not found`);
+    }
+
+    return agent.listTools(options.credentials);
   }
 
   async getUserSession(options: {
