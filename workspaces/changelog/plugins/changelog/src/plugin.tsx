@@ -58,7 +58,7 @@ const changelogEntityContent = EntityContentBlueprint.make({
 /**
  * The Changelog plugin for the new frontend system.
  *
- * @alpha
+ * @public
  */
 export default createFrontendPlugin({
   pluginId: 'changelog',

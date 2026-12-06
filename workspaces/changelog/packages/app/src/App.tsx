@@ -15,7 +15,7 @@
  */
 
 import { createApp } from '@backstage/frontend-defaults';
-import changelogPlugin from '@alithya-oss/backstage-plugin-changelog/alpha';
+import changelogPlugin from '@alithya-oss/backstage-plugin-changelog';
 
 export default createApp({
   features: [changelogPlugin],

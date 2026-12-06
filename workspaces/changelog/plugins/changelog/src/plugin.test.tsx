@@ -16,7 +16,7 @@
 
 import { createExtensionTester } from '@backstage/frontend-test-utils';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
-import changelogPlugin from './alpha';
+import changelogPlugin from './plugin';
 
 const entity = (annotations: Record<string, string>) => ({
   apiVersion: 'backstage.io/v1alpha1',
@@ -24,7 +24,7 @@ const entity = (annotations: Record<string, string>) => ({
   metadata: { name: 'sample', annotations },
 });
 
-describe('changelog alpha plugin', () => {
+describe('changelog new frontend system plugin', () => {
   it('registers the api, card and content extensions, filtered on the annotation', () => {
     expect(changelogPlugin.pluginId).toBe('changelog');
     expect(changelogPlugin.getExtension('api:changelog')).toBeDefined();
