@@ -188,22 +188,22 @@ handling_ (state layer).
 Covers _Prompt submission_, _Run lifecycle and streamed completion_, _Tool
 invocation rendering_, _Run failure handling_ (presentation).
 
-- [ ] 7.1 Build the composer from `ComposerPrimitive`: multi-line input,
+- [x] 7.1 Build the composer from `ComposerPrimitive`: multi-line input,
       submit on Enter, newline on Shift-Enter, cancel while running, styled with a
       CSS module over BUI tokens. Verify with a test using `screen` and `findBy*`.
-- [ ] 7.2 Build the thread from `ThreadPrimitive` with an auto-scrolling viewport,
+- [x] 7.2 Build the thread from `ThreadPrimitive` with an auto-scrolling viewport,
       a user turn, an assistant turn and a running indication. Verify with tests —
       scenarios _A run is in progress_, _A reply renders incrementally_.
-- [ ] 7.3 Render assistant markdown through a `TextMessagePartComponent`, styled
+- [x] 7.3 Render assistant markdown through a `TextMessagePartComponent`, styled
       with a CSS module. Verify with a test asserting formatted output for a
       completed turn.
-- [ ] 7.4 Render invocations with one catch-all component in the `tools.Fallback`
+- [x] 7.4 Render invocations with one catch-all component in the `tools.Fallback`
       slot of `MessagePrimitive.Parts`: name always, arguments and outcome
       collapsed and independently expandable, outcome copyable, failure visually
       distinct. Verify with tests — scenarios _Several tools are invoked in one
       turn_, _An invocation outcome is copied_, _A tool invocation fails_, _No tool
       is invoked_.
-- [ ] 7.5 Render the run failure as page state above the composer, with the
+- [x] 7.5 Render the run failure as page state above the composer, with the
       interrupted turn kept. Verify with a test asserting it is not rendered as
       assistant content.
 

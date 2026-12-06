@@ -20,3 +20,13 @@ import { TransformStream } from 'node:stream/web';
 Object.defineProperties(globalThis, {
   TransformStream: { value: TransformStream },
 });
+
+// Assistant UI's viewport observes element sizes, which jsdom does not provide.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.defineProperties(globalThis, {
+  ResizeObserver: { value: ResizeObserverStub, configurable: true },
+});

@@ -18,16 +18,17 @@ import {
   AssistantRuntimeProvider,
   useExternalStoreRuntime,
 } from '@assistant-ui/react';
-import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useParams } from 'react-router-dom';
-
-const toMessage = (message: ThreadMessageLike) => message;
-const noop = async () => {};
+import { Composer } from './Composer';
+import { RunErrorBanner } from './RunErrorBanner';
+import { Thread } from './Thread';
+import { useAssistantThread } from './useAssistantThread';
+import styles from './AssistantPage.module.css';
 
 /**
- * Provisional body of the Assistant UI page: mounts the runtime over an empty
- * conversation so the route can be exercised before the thread surface exists.
- * The handler set is filled in by later slices.
+ * Body of the Assistant UI page: the conversation thread, the run failure when
+ * there is one, and the composer, over the runtime that
+ * {@link useAssistantThread} feeds.
  */
 export const AssistantPageContent = () => {
   const { agentName } = useParams() as { agentName?: string };
@@ -35,17 +36,17 @@ export const AssistantPageContent = () => {
     throw new Error('agent name is not defined');
   }
 
-  const runtime = useExternalStoreRuntime({
-    messages: [],
-    isRunning: false,
-    convertMessage: toMessage,
-    onNew: noop,
-  });
+  const { adapter, error } = useAssistantThread({ agentName });
+  const runtime = useExternalStoreRuntime(adapter);
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div data-testid="aws-genai-assistant-page">
-        Assistant for agent {agentName}
+      <div className={styles.page}>
+        <Thread />
+        <div className={styles.footer}>
+          {error && <RunErrorBanner error={error} />}
+          <Composer />
+        </div>
       </div>
     </AssistantRuntimeProvider>
   );
