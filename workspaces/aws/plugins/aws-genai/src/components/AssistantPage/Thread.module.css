@@ -1,0 +1,50 @@
+@layer components {
+  .root {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .viewport {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--bui-space-4);
+    min-height: 0;
+    padding: var(--bui-space-4);
+    overflow-y: auto;
+  }
+
+  .userTurn {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .userBubble {
+    max-width: 80%;
+    padding: var(--bui-space-2) var(--bui-space-3);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-neutral-2);
+    color: var(--bui-fg-primary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .assistantTurn {
+    max-width: 100%;
+  }
+
+  .interrupted {
+    display: block;
+    margin-top: var(--bui-space-2);
+    font-style: italic;
+  }
+
+  .running {
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-2);
+    color: var(--bui-fg-secondary);
+  }
+}

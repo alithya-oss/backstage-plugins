@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  MessagePrimitive,
+  ThreadPrimitive,
+  useAuiState,
+} from '@assistant-ui/react';
+import { Text } from '@backstage/ui';
+import { RiLoader4Line } from '@remixicon/react';
+import { MarkdownText } from './MarkdownText';
+import { ToolCallCard } from './ToolCallCard';
+import styles from './Thread.module.css';
+
+const UserMessage = () => (
+  <MessagePrimitive.Root className={styles.userTurn}>
+    <div className={styles.userBubble}>
+      <MessagePrimitive.Parts />
+    </div>
+  </MessagePrimitive.Root>
+);
+
+const AssistantMessage = () => {
+  const isInterrupted = useAuiState(
+    state =>
+      state.message.status?.type === 'incomplete' &&
+      state.message.status.reason !== 'cancelled',
+  );
+
+  return (
+    <MessagePrimitive.Root className={styles.assistantTurn}>
+      <MessagePrimitive.Parts
+        components={{
+          Text: MarkdownText,
+          tools: { Fallback: ToolCallCard },
+        }}
+      />
+      {isInterrupted && (
+        <Text color="secondary" className={styles.interrupted}>
+          Interrupted: this reply is incomplete.
+        </Text>
+      )}
+    </MessagePrimitive.Root>
+  );
+};
+
+/**
+ * The conversation: a viewport that follows the latest content, the user and
+ * assistant turns, and an indication while a run is in flight.
+ */
+export const Thread = () => {
+  const isRunning = useAuiState(state => state.thread.isRunning);
+
+  return (
+    <ThreadPrimitive.Root className={styles.root}>
+      <ThreadPrimitive.Viewport className={styles.viewport}>
+        <ThreadPrimitive.Empty>
+          <Text color="secondary">Ask the assistant something to begin.</Text>
+        </ThreadPrimitive.Empty>
+        <ThreadPrimitive.Messages
+          components={{ UserMessage, AssistantMessage }}
+        />
+        {isRunning && (
+          <div className={styles.running} role="status">
+            <RiLoader4Line aria-hidden size={16} />
+            <Text color="secondary">The assistant is working…</Text>
+          </div>
+        )}
+      </ThreadPrimitive.Viewport>
+    </ThreadPrimitive.Root>
+  );
+};

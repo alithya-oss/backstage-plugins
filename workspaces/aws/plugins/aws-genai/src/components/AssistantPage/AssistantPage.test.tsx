@@ -1,0 +1,241 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { TestApiProvider } from '@backstage/test-utils';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { agentApiRef, ChatServiceUnavailableError } from '../../api';
+import { AssistantPageContent } from './AssistantPage';
+
+/** A stream the test drives event by event. */
+function createStream() {
+  const queue: ChatEvent[] = [];
+  const waiters: Array<() => void> = [];
+  let closed = false;
+  let failure: unknown;
+  const nudge = () => {
+    while (waiters.length) (waiters.shift() as () => void)();
+  };
+  return {
+    push: (event: ChatEvent) =>
+      act(async () => {
+        queue.push(event);
+        nudge();
+      }),
+    close: () =>
+      act(async () => {
+        closed = true;
+        nudge();
+      }),
+    fail: (error: unknown) =>
+      act(async () => {
+        failure = error;
+        closed = true;
+        nudge();
+      }),
+    iterable: {
+      async *[Symbol.asyncIterator]() {
+        while (true) {
+          while (queue.length) yield queue.shift() as ChatEvent;
+          if (failure) throw failure;
+          if (closed) return;
+          await new Promise<void>(resolve => waiters.push(resolve));
+        }
+      },
+    } as AsyncGenerator<ChatEvent>,
+  };
+}
+
+function renderPage(stream = createStream()) {
+  const chatStream = jest.fn().mockReturnValue(stream.iterable);
+  render(
+    <TestApiProvider apis={[[agentApiRef, { chatStream } as any]]}>
+      <MemoryRouter initialEntries={['/assistant/general']}>
+        <Routes>
+          <Route
+            path="/assistant/:agentName"
+            element={<AssistantPageContent />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </TestApiProvider>,
+  );
+  return { stream, chatStream };
+}
+
+const chunk = (token: string): ChatEvent => ({ type: 'ChunkEvent', token });
+
+describe('AssistantPageContent', () => {
+  it('submits on Enter, keeps a newline on Shift+Enter, shows a running run and cancels it', async () => {
+    const user = userEvent.setup();
+    const { chatStream } = renderPage();
+
+    const input = await screen.findByLabelText('Type a message');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+
+    await user.type(input, 'first line{Shift>}{Enter}{/Shift}second line');
+    expect(chatStream).not.toHaveBeenCalled();
+    expect(input).toHaveValue('first line\nsecond line');
+
+    await user.type(input, '{Enter}');
+    expect(await screen.findByText(/first line/)).toBeInTheDocument();
+    expect(chatStream).toHaveBeenCalledWith(
+      expect.objectContaining({ userMessage: 'first line\nsecond line' }),
+      expect.anything(),
+    );
+    expect(input).toHaveValue('');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'The assistant is working',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(
+      await screen.findByRole('button', { name: 'Send' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('renders the reply incrementally, then as formatted markdown once complete', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage();
+
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'hi{Enter}',
+    );
+    await stream.push(chunk('Hello **wor'));
+    expect(await screen.findByText(/Hello \*\*wor/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    await stream.push(chunk('ld**'));
+    await stream.close();
+
+    const bold = await screen.findByText('world');
+    expect(bold.tagName).toBe('STRONG');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tool|Arguments/)).not.toBeInTheDocument();
+  });
+
+  it('lists every invocation with collapsed details that expand independently, copy and flag failures', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage();
+
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'go{Enter}',
+    );
+    await stream.push({
+      type: 'ToolEvent',
+      id: 'a',
+      name: 'search-catalog',
+      input: '{"q":"x"}',
+    } as ChatEvent);
+    await stream.push({
+      type: 'ToolEvent',
+      id: 'b',
+      name: 'read-docs',
+      input: '{"p":1}',
+    } as ChatEvent);
+    expect(await screen.findByText('search-catalog')).toBeInTheDocument();
+    expect(screen.getByText('read-docs')).toBeInTheDocument();
+    expect(screen.getAllByText('Running')).toHaveLength(2);
+    const triggers = screen.getAllByRole('button', { name: /Arguments/ });
+    expect(triggers).toHaveLength(2);
+    triggers.forEach(trigger =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    );
+
+    await stream.push({
+      type: 'ToolResultEvent',
+      id: 'a',
+      output: 'found 3',
+      isError: false,
+    } as ChatEvent);
+    await stream.push({
+      type: 'ToolResultEvent',
+      id: 'b',
+      output: 'denied',
+      isError: true,
+    } as ChatEvent);
+    await stream.push(chunk('done'));
+    await stream.close();
+
+    expect(await screen.findByText('Failed')).toBeInTheDocument();
+    expect(screen.getAllByText('search-catalog')).toHaveLength(1);
+
+    const [firstArgs] = screen.getAllByRole('button', { name: /Arguments/ });
+    await user.click(firstArgs);
+    expect(await screen.findByText(/"q": "x"/)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: /Arguments/ })[1],
+    ).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Result' }));
+    expect(await screen.findByText('found 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy result' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument();
+    expect(await window.navigator.clipboard.readText()).toBe('found 3');
+
+    await user.click(screen.getByRole('button', { name: 'Error' }));
+    expect(await screen.findByText('denied')).toBeInTheDocument();
+  });
+
+  it('shows an agent failure as page state above the composer and keeps the interrupted turn', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage();
+
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'go{Enter}',
+    );
+    await stream.push(chunk('partial answer'));
+    await stream.push({
+      type: 'ErrorEvent',
+      message: 'model exploded',
+    } as ChatEvent);
+    await stream.close();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The agent reported a failure');
+    expect(alert).toHaveTextContent('model exploded');
+    const kept = screen.getByText('partial answer');
+    expect(alert).not.toContainElement(kept);
+    expect(
+      within(kept.closest('div') as HTMLElement).queryByRole('alert'),
+    ).toBeNull();
+    expect(screen.getByText(/Interrupted/)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('tells an unreachable chat service apart from an agent failure', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage();
+
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'go{Enter}',
+    );
+    await stream.fail(new ChatServiceUnavailableError('503'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The chat service is unavailable',
+    );
+  });
+});
