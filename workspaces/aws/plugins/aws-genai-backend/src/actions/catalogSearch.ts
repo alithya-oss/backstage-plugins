@@ -17,6 +17,10 @@
 import { DiscoveryService, AuthService } from '@backstage/backend-plugin-api';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
 
+import { buildTypesQuery } from './searchQuery';
+
+const CATALOG_INDEX = 'software-catalog';
+
 export const createCatalogSearchAction = ({
   discovery,
   auth,
@@ -50,6 +54,11 @@ DO NOT try to filter on kinds in the query string, always use the "kinds" parame
               'Comma-separated list of Backstage entity kinds. If not specified then all kinds are searched.',
             )
             .optional(),
+          types: z
+            .array(z.string())
+            .describe('Search index types to search')
+            .optional()
+            .default([CATALOG_INDEX]),
           pageLimit: z
             .number()
             .describe('Number of results to return per page')
@@ -68,7 +77,7 @@ DO NOT try to filter on kinds in the query string, always use the "kinds" parame
     action: async ({ input, credentials }) => {
       const filters: string[] = [];
 
-      const { kinds, pageCursor, query, pageLimit } = input;
+      const { kinds, pageCursor, query, pageLimit, types } = input;
 
       if (kinds) {
         kinds.split(',').forEach((kind: string) => {
@@ -76,7 +85,9 @@ DO NOT try to filter on kinds in the query string, always use the "kinds" parame
         });
       }
 
-      let fullQuery = `types[0]=software-catalog&term=${query}&pageLimit=${pageLimit}`;
+      let fullQuery = `${buildTypesQuery(
+        types,
+      )}&term=${query}&pageLimit=${pageLimit}`;
 
       if (pageCursor) {
         fullQuery += `&pageCursor=${pageCursor}`;

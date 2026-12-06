@@ -55,6 +55,17 @@ export async function createRouter(
   router.post('/v1/chat', async (request, response) => {
     const payload = request.body as ChatRequest;
 
+    if (
+      payload.enabledSearchIndexes !== undefined &&
+      !(
+        Array.isArray(payload.enabledSearchIndexes) &&
+        payload.enabledSearchIndexes.every(i => typeof i === 'string')
+      )
+    ) {
+      response.status(400).send('enabledSearchIndexes must be a string array');
+      return;
+    }
+
     const credentials = await httpAuth.credentials(request);
 
     const abortController = new AbortController();
@@ -106,6 +117,20 @@ export async function createRouter(
     response.end();
   });
 
+  router.get('/v1/agents/:agent/search-indexes', async (request, response) => {
+    // Credentials are resolved the way the chat endpoint resolves them.
+    await httpAuth.credentials(request);
+
+    const { agent } = request.params;
+
+    if (!agentService.getAgent(agent)) {
+      response.status(404).json({ error: `Agent ${agent} not found` });
+      return;
+    }
+
+    response.json({ indexes: agentService.getSearchIndexes(agent) });
+  });
+
   router.post('/v1/generate', async (request, response) => {
     const payload = request.body as GenerateRequest;
 
@@ -133,6 +158,17 @@ export async function createRouter(
     });
 
     response.json({ ...answer });
+  });
+
+  router.get('/v1/agents/:agent/tools', async (request, response) => {
+    const credentials = await httpAuth.credentials(request);
+
+    const tools = await agentService.listAgentTools({
+      agentName: request.params.agent,
+      credentials,
+    });
+
+    response.json({ tools });
   });
 
   router.get('/v1/session/:agent/:sessionId', async (request, response) => {

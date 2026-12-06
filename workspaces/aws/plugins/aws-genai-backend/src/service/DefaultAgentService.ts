@@ -26,18 +26,25 @@ import { Config } from '@backstage/config';
 import { v4 as uuidv4 } from 'uuid';
 import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
-import { readAgentsConfig } from '../config/config';
+import {
+  readAgentsConfig,
+  readSearchIndexes,
+  SearchIndexConfig,
+} from '../config/config';
+import { describeSearchIndexes } from '../search';
 import { Agent } from '../agent/Agent';
 import {
   AgentTypeFactory,
   PeerAgentRunner,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentToolDescriptor,
   ChatEvent,
   ChatSession,
   ConversationSummary,
   ConversationTurn,
   GenerateResponse,
+  SearchIndexDescriptor,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
@@ -52,6 +59,7 @@ export class DefaultAgentService implements AgentService {
     private readonly userInfo: UserInfoService,
     private readonly agents: Map<string, Agent>,
     private readonly sessionStore: SessionStore,
+    private readonly searchIndexes: SearchIndexConfig[] = [],
   ) {}
 
   static async fromConfig(
@@ -112,6 +120,7 @@ export class DefaultAgentService implements AgentService {
       options.userInfo,
       agents,
       options.sessionStore,
+      readSearchIndexes(config),
     );
 
     return service;
@@ -126,13 +135,22 @@ export class DefaultAgentService implements AgentService {
     options: {
       agentName: string;
       sessionId?: string;
+      enabledSearchIndexes?: string[];
       credentials: BackstageCredentials<
         BackstageUserPrincipal | BackstageServicePrincipal
       >;
       signal?: AbortSignal;
+      enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { agentName, sessionId, credentials, signal } = options;
+    const {
+      agentName,
+      sessionId,
+      credentials,
+      signal,
+      enabledActions,
+      enabledSearchIndexes,
+    } = options;
 
     let newSession = false;
     let session: ChatSession;
@@ -176,6 +194,13 @@ export class DefaultAgentService implements AgentService {
         userEntityRef,
         credentials,
         signal,
+        ...(enabledActions !== undefined && { enabledActions }),
+        ...(enabledSearchIndexes && {
+          searchScope: {
+            indexes: this.searchIndexes,
+            enabledIndexes: enabledSearchIndexes,
+          },
+        }),
       },
     );
 
@@ -231,6 +256,28 @@ export class DefaultAgentService implements AgentService {
     const { principal } = await this.getUserEntityRef(credentials);
 
     return this.sessionStore.getTurns(agentName, sessionId, principal);
+  }
+
+  getSearchIndexes(agentName: string): SearchIndexDescriptor[] {
+    const agent = this.getActualAgent(agentName);
+
+    return describeSearchIndexes(
+      this.searchIndexes,
+      agent.getActionAllowlist(),
+    );
+  }
+
+  async listAgentTools(options: {
+    agentName: string;
+    credentials: BackstageCredentials;
+  }): Promise<AgentToolDescriptor[]> {
+    const agent = this.agents.get(options.agentName);
+
+    if (!agent) {
+      throw new NotFoundError(`Agent ${options.agentName} not found`);
+    }
+
+    return agent.listTools(options.credentials);
   }
 
   async getUserSession(options: {

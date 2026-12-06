@@ -21,6 +21,32 @@ export interface Config {
      */
     registerCoreActions?: boolean;
 
+    /**
+     * (Optional) Search related settings
+     */
+    search?: {
+      /**
+       * (Optional) The Backstage search indexes the agents' tools may read.
+       * Backstage cannot enumerate the indexes a search backend has collators
+       * for, so they are declared here. Defaults to the indexes covered by the
+       * built-in search actions: `software-catalog` and `techdocs`.
+       */
+      indexes?: Array<{
+        /**
+         * (Required) Search index type, as the collator declares it
+         */
+        type: string;
+        /**
+         * (Optional) Human-readable title. Defaults to the type
+         */
+        title?: string;
+        /**
+         * (Optional) Registry actions that read this index
+         */
+        actions?: string[];
+      }>;
+    };
+
     agents?: {
       [name: string]: {
         /**

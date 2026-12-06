@@ -5,6 +5,7 @@
 ```ts
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { AgentConfig } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { AgentType } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentTypeFactory } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { BackendFeature } from '@backstage/backend-plugin-api';
@@ -13,11 +14,14 @@ import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatSession } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { Config } from '@backstage/config';
+import { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { ConversationTurn } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import express from 'express';
 import { GenerateResponse } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { HttpAuthService } from '@backstage/backend-plugin-api';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { SearchIndexDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { SyncResponse } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ToolInterface } from '@langchain/core/tools';

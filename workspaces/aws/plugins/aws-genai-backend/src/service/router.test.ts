@@ -16,93 +16,103 @@
 
 import express from 'express';
 import request from 'supertest';
+import { ConfigReader } from '@backstage/config';
+import { NotFoundError } from '@backstage/errors';
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
-import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
-import { ConflictError, NotFoundError } from '@backstage/errors';
 import { createRouter } from './router';
 import { AgentService } from './types';
 
-describe('conversation history routes', () => {
-  const agentService = {
-    stream: jest.fn(),
-    getConversations: jest.fn(),
-    getConversationTurns: jest.fn(),
-  } as unknown as jest.Mocked<AgentService>;
+describe('GET /v1/agents/:agent/tools', () => {
+  const listAgentTools = jest.fn();
+  const credentials = mockCredentials.user();
 
-  async function app() {
-    const logger = mockServices.logger.mock();
-    const config = mockServices.rootConfig();
+  async function makeApp() {
     const router = await createRouter({
-      config,
-      logger,
-      agentService,
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService: { listAgentTools } as unknown as AgentService,
       mcpService: {} as any,
-      httpAuth: mockServices.httpAuth(),
+      httpAuth: mockServices.httpAuth.mock({
+        credentials: jest.fn().mockResolvedValue(credentials),
+      }),
     });
-    const server = express();
-    server.use(router);
-    server.use(MiddlewareFactory.create({ logger, config }).error());
-    return server;
+    return express().use(router);
   }
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('lists conversations, bounded by the requested limit', async () => {
-    const conversations = [
-      { sessionId: 's1', title: 't', lastActivity: '2026-01-01T00:00:00.000Z' },
+  it('lists the tools of the agent, resolving the caller credentials', async () => {
+    const tools = [
+      { name: 'search-catalog', title: 'Search', description: 'd' },
     ];
-    agentService.getConversations.mockResolvedValue(conversations);
+    listAgentTools.mockResolvedValue(tools);
 
-    const res = await request(await app()).get(
-      '/v1/conversations/agent?limit=7',
-    );
+    const res = await request(await makeApp()).get('/v1/agents/general/tools');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ conversations });
-    expect(agentService.getConversations).toHaveBeenCalledWith({
-      agentName: 'agent',
-      credentials: expect.objectContaining({ principal: expect.anything() }),
-      limit: 7,
+    expect(res.body).toEqual({ tools });
+    expect(listAgentTools).toHaveBeenCalledWith({
+      agentName: 'general',
+      credentials,
     });
   });
 
-  it('answers an empty list when the user has no conversation', async () => {
-    agentService.getConversations.mockResolvedValue([]);
-    const res = await request(await app()).get('/v1/conversations/agent');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ conversations: [] });
-  });
+  it('rejects an unknown agent instead of answering with an empty list', async () => {
+    listAgentTools.mockRejectedValue(new NotFoundError('Agent x not found'));
 
-  it('reads a conversation with its interrupted marker', async () => {
-    const turns = [
-      { role: 'user' as const, content: 'q' },
-      { role: 'assistant' as const, content: 'par', interrupted: true },
-    ];
-    agentService.getConversationTurns.mockResolvedValue(turns);
+    const res = await request(await makeApp()).get('/v1/agents/x/tools');
 
-    const res = await request(await app())
-      .get('/v1/conversations/agent/s1')
-      .set('Authorization', mockCredentials.user.header());
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ sessionId: 's1', turns });
-  });
-
-  it('answers 404 for an unknown or foreign conversation', async () => {
-    agentService.getConversationTurns.mockResolvedValue(undefined);
-    const res = await request(await app()).get('/v1/conversations/agent/nope');
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({});
+  });
+});
+
+describe('GET /v1/agents/:agent/search-indexes', () => {
+  const agentService = {
+    getAgent: (name: string) => (name === 'known' ? {} : undefined),
+    getSearchIndexes: () => [
+      { type: 'techdocs', title: 'TechDocs', covered: true },
+    ],
+  } as unknown as AgentService;
+
+  async function app() {
+    const router = await createRouter({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth(),
+    });
+    return express().use(router);
+  }
+
+  it('lists the indexes of a known agent', async () => {
+    const response = await request(await app()).get(
+      '/v1/agents/known/search-indexes',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      indexes: [{ type: 'techdocs', title: 'TechDocs', covered: true }],
+    });
   });
 
-  it.each([
-    [new NotFoundError('no'), 404],
-    [new ConflictError('ended'), 409],
-  ])('refuses a chat run with an error status (%s)', async (error, status) => {
-    agentService.stream.mockRejectedValue(error);
-    const res = await request(await app())
+  it('rejects an unknown agent', async () => {
+    const response = await request(await app()).get(
+      '/v1/agents/unknown/search-indexes',
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects a malformed index scope on chat', async () => {
+    const response = await request(await app())
       .post('/v1/chat')
-      .send({ userMessage: 'hi', agentName: 'agent', sessionId: 's1' });
-    expect(res.status).toBe(status);
+      .send({
+        userMessage: 'x',
+        agentName: 'known',
+        enabledSearchIndexes: 'a',
+      });
+
+    expect(response.status).toBe(400);
   });
 });

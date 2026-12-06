@@ -272,6 +272,82 @@ describe('Agent', () => {
     });
   });
 
+  describe('stream with a search index scope', () => {
+    const indexes = [
+      { type: 'techdocs', title: 'TechDocs', actions: ['search-techdocs'] },
+      { type: 'adr', title: 'ADR', actions: ['search-adr'] },
+    ];
+    const action = (name: string) => ({
+      id: `x:${name}`,
+      name,
+      schema: { input: { type: 'object', properties: {} }, output: {} },
+    });
+    const makeAgent = () => {
+      const mockAgentType = {
+        stream: jest.fn().mockResolvedValue(new ReadableStream()),
+      };
+      const actions = {
+        list: jest.fn().mockResolvedValue({
+          actions: [action('search-techdocs'), action('search-adr')],
+        }),
+      };
+      const agent = new Agent(
+        {
+          ...mockDefaultAgentConfig,
+          actions: ['search-techdocs', 'search-adr'],
+        },
+        mockAgentType as any,
+        mockLogger,
+        actions as any,
+      );
+      return { agent, mockAgentType };
+    };
+    const offered = (mockAgentType: { stream: jest.Mock }) =>
+      mockAgentType.stream.mock.calls[0][3].map((a: any) => a.name);
+
+    it('withholds a tool bound to a disabled index', async () => {
+      const { agent, mockAgentType } = makeAgent();
+
+      await agent.stream('Hi', 's', true, [], {
+        credentials,
+        searchScope: { indexes, enabledIndexes: ['adr'] },
+      });
+
+      expect(offered(mockAgentType)).toEqual(['search-adr']);
+    });
+
+    it('offers no search tool when no index is enabled', async () => {
+      const { agent, mockAgentType } = makeAgent();
+
+      await agent.stream('Hi', 's', true, [], {
+        credentials,
+        searchScope: { indexes, enabledIndexes: [] },
+      });
+
+      expect(offered(mockAgentType)).toEqual([]);
+    });
+
+    it('offers every granted tool without a scope, and hides the scope from the agent type', async () => {
+      const { agent, mockAgentType } = makeAgent();
+
+      await agent.stream('Hi', 's', true, [], { credentials });
+
+      expect(offered(mockAgentType)).toEqual(['search-techdocs', 'search-adr']);
+      expect(mockAgentType.stream.mock.calls[0][6]).toEqual({ credentials });
+    });
+
+    it('does not pass the scope on to the agent type', async () => {
+      const { agent, mockAgentType } = makeAgent();
+
+      await agent.stream('Hi', 's', true, [], {
+        credentials,
+        searchScope: { indexes, enabledIndexes: ['adr'] },
+      });
+
+      expect(mockAgentType.stream.mock.calls[0][6]).toEqual({ credentials });
+    });
+  });
+
   describe('sync', () => {
     it('should call agentType.sync with correct parameters', async () => {
       const mockAgentType = {
@@ -327,6 +403,119 @@ describe('Agent', () => {
       await expect(
         agent.generate('Hello', 'session123', [], { credentials }),
       ).rejects.toThrow('Sync error');
+    });
+  });
+
+  describe('tool selection', () => {
+    const registered = ['search-catalog', 'search-techdocs', 'other'].map(
+      name => ({
+        id: `plugin:${name}`,
+        name,
+        title: `Title ${name}`,
+        description: `Description ${name}`,
+        attributes: { destructive: false, idempotent: true, readOnly: true },
+        schema: { input: {}, output: {} },
+      }),
+    );
+    const actionsService = {
+      list: jest.fn().mockResolvedValue({ actions: registered }),
+      invoke: jest.fn(),
+    } as any;
+    const logger = mockServices.logger.mock();
+
+    const makeAgent = (actions: string[]) => {
+      const agentType = {
+        stream: jest.fn().mockResolvedValue(new ReadableStream()),
+        generate: jest.fn(),
+      };
+      const agent = new Agent(
+        { ...mockDefaultAgentConfig, actions },
+        agentType as any,
+        logger,
+        actionsService,
+      );
+      return { agent, agentType };
+    };
+    const offered = (agentType: { stream: jest.Mock }) =>
+      agentType.stream.mock.calls[0][3].map((a: { name: string }) => a.name);
+
+    it('lists the allowlisted tools with name, title and description', async () => {
+      const { agent } = makeAgent(['search-catalog', 'search-techdocs']);
+
+      await expect(agent.listTools(credentials)).resolves.toEqual([
+        {
+          name: 'search-catalog',
+          title: 'Title search-catalog',
+          description: 'Description search-catalog',
+        },
+        {
+          name: 'search-techdocs',
+          title: 'Title search-techdocs',
+          description: 'Description search-techdocs',
+        },
+      ]);
+    });
+
+    it('omits and logs an allowlisted action that is not registered', async () => {
+      const { agent } = makeAgent(['search-catalog', 'missing']);
+
+      const tools = await agent.listTools(credentials);
+
+      expect(tools.map(t => t.name)).toEqual(['search-catalog']);
+      expect(logger.warn).toHaveBeenCalledWith('Action missing not found');
+    });
+
+    it('offers only the enabled subset of the granted actions', async () => {
+      const { agent, agentType } = makeAgent(['search-catalog', 'other']);
+
+      await agent.stream('hi', 's', true, [], {
+        credentials,
+        enabledActions: ['other'],
+      });
+
+      expect(offered(agentType)).toEqual(['other']);
+    });
+
+    it('ignores an enabled action the allowlist does not grant', async () => {
+      const { agent, agentType } = makeAgent(['search-catalog']);
+
+      await agent.stream('hi', 's', true, [], {
+        credentials,
+        enabledActions: ['search-catalog', 'other'],
+      });
+
+      expect(offered(agentType)).toEqual(['search-catalog']);
+    });
+
+    it('offers every granted action when the field is absent', async () => {
+      const { agent, agentType } = makeAgent(['search-catalog', 'other']);
+
+      await agent.stream('hi', 's', true, [], { credentials });
+
+      expect(offered(agentType)).toEqual(['search-catalog', 'other']);
+    });
+
+    it('offers no action for an empty selection and still runs', async () => {
+      const { agent, agentType } = makeAgent(['search-catalog', 'other']);
+
+      await agent.stream('hi', 's', true, [], {
+        credentials,
+        enabledActions: [],
+      });
+
+      expect(agentType.stream).toHaveBeenCalledTimes(1);
+      expect(offered(agentType)).toEqual([]);
+    });
+
+    it('does not pass the selection on to the agent type', async () => {
+      const { agent, agentType } = makeAgent(['other']);
+
+      await agent.stream('hi', 's', true, [], {
+        credentials,
+        enabledActions: ['other'],
+      });
+
+      expect(agentType.stream.mock.calls[0][6]).toEqual({ credentials });
     });
   });
 });
