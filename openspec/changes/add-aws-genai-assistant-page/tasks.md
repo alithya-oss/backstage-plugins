@@ -86,19 +86,19 @@ Covers _Advertising an agent's tools_, _Per-run tool selection_.
 
 Covers _Advertising search indexes_, _Per-run search index scoping_.
 
-- [ ] 4.1 Add the `genai.search.indexes` block to
+- [x] 4.1 Add the `genai.search.indexes` block to
       `plugins/aws-genai-backend/config.d.ts` and a reader in `src/config/config.ts`
       returning, when the block is absent, the indexes the built-in search actions
       cover. Verify with tests over a configured block and an absent one —
       scenarios _The configured indexes are listed_ and _No index is configured_.
-- [ ] 4.2 Add the search index catalogue route, reporting for each index whether
+- [x] 4.2 Add the search index catalogue route, reporting for each index whether
       any tool the agent's allowlist grants covers it. Verify with tests —
       scenario _An index no tool of the agent covers_.
-- [ ] 4.3 Make the index type an input of `actions/catalogSearch.ts` and
+- [x] 4.3 Make the index type an input of `actions/catalogSearch.ts` and
       `actions/techDocsSearch.ts`, defaulted to the value each hardcodes today, so
       an unscoped invocation is unchanged. Verify with tests asserting the query
       string built with and without the input.
-- [ ] 4.4 Apply the run's index scope where the run's actions are chosen: withhold
+- [x] 4.4 Apply the run's index scope where the run's actions are chosen: withhold
       an action all of whose declared indexes are disabled, and narrow the index
       argument of an action that takes one — enum over the enabled subset,
       defaulted to it. Verify with tests — scenarios _A tool bound to a disabled

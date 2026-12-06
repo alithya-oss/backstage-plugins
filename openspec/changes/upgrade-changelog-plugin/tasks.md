@@ -35,7 +35,7 @@ Covers _Entity card_, _Entity content_, _Empty state_ and _No MUI at runtime_.
       `@types/fs-extra`. `yarn fix --publish`, `yarn dedupe`.
 - [ ] 2.5 Add component tests: card with and without annotation, dialog opening a
       version, full table rendering parsed markdown. Verify with `CI=true yarn
-      test plugins/changelog`.
+    test plugins/changelog`.
 - [ ] 2.6 Changeset for the frontend package.
 
 ## 3. New Frontend System support (ALYAOSS-62)

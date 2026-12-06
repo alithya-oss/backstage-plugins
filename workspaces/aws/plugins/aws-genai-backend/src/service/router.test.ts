@@ -65,3 +65,54 @@ describe('GET /v1/agents/:agent/tools', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('GET /v1/agents/:agent/search-indexes', () => {
+  const agentService = {
+    getAgent: (name: string) => (name === 'known' ? {} : undefined),
+    getSearchIndexes: () => [
+      { type: 'techdocs', title: 'TechDocs', covered: true },
+    ],
+  } as unknown as AgentService;
+
+  async function app() {
+    const router = await createRouter({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth(),
+    });
+    return express().use(router);
+  }
+
+  it('lists the indexes of a known agent', async () => {
+    const response = await request(await app()).get(
+      '/v1/agents/known/search-indexes',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      indexes: [{ type: 'techdocs', title: 'TechDocs', covered: true }],
+    });
+  });
+
+  it('rejects an unknown agent', async () => {
+    const response = await request(await app()).get(
+      '/v1/agents/unknown/search-indexes',
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects a malformed index scope on chat', async () => {
+    const response = await request(await app())
+      .post('/v1/chat')
+      .send({
+        userMessage: 'x',
+        agentName: 'known',
+        enabledSearchIndexes: 'a',
+      });
+
+    expect(response.status).toBe(400);
+  });
+});

@@ -7,8 +7,8 @@ As read from `workspaces/changelog`:
   `fetchApiRef`) and two lazy `createComponentExtension`s. `routes.ts` defines one
   `createRouteRef` that no page uses. Components: `EntityChangelogCard`,
   `EntityChangelogContent`, `ChangelogSmallTable` (MUI `Button`, `Dialog`, `Grid`
-  + core `Table`), `ChangelogFullTable` (core `Table`, `MarkdownContent`),
-  `ChangelogAnnotationsEmptyState` (MUI).
+  - core `Table`), `ChangelogFullTable` (core `Table`, `MarkdownContent`),
+    `ChangelogAnnotationsEmptyState` (MUI).
 - Public surface (`src/index.ts`): the two extensions, `semverParser`,
   annotation constants and helpers, and the types `EntityChangelogProps`,
   `ChangelogAction`, `ChangelogProps`. The `parser` prop is the only extension
@@ -55,7 +55,7 @@ Following `plugin-new-frontend-system-support`:
 
 - Root entry: existing exports, unchanged names and types.
 - `./alpha` entry: `export default createFrontendPlugin({ pluginId: 'changelog',
-  extensions: [...] })`, with `info`/route refs from
+extensions: [...] })`, with `info`/route refs from
   `@backstage/frontend-plugin-api`.
 - `package.json` gains `exports` / `typesVersions` for `./alpha`, written by
   `yarn fix --publish` rather than by hand.
@@ -66,11 +66,11 @@ the repository convention (and the skill) is one package, two entry points.
 
 ### Extensions in the NFS plugin
 
-| Extension                     | Blueprint                | Notes                                                                                             |
-| ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `api:changelog`               | `ApiBlueprint`           | Same factory as today (`discoveryApiRef`, `fetchApiRef`).                                         |
-| `entity-card:changelog`       | `EntityCardBlueprint`    | Filter `isChangelogAvailable`, so the card is absent without the annotation instead of empty.     |
-| `entity-content:changelog`    | `EntityContentBlueprint` | Path `changelog`, title "Changelog", same filter.                                                 |
+| Extension                  | Blueprint                | Notes                                                                                         |
+| -------------------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `api:changelog`            | `ApiBlueprint`           | Same factory as today (`discoveryApiRef`, `fetchApiRef`).                                     |
+| `entity-card:changelog`    | `EntityCardBlueprint`    | Filter `isChangelogAvailable`, so the card is absent without the annotation instead of empty. |
+| `entity-content:changelog` | `EntityContentBlueprint` | Path `changelog`, title "Changelog", same filter.                                             |
 
 The `parser` prop has no NFS equivalent at the extension level. It is exposed as
 an extension config option only if it can be expressed as data. A function cannot,
@@ -82,14 +82,14 @@ NFS plugin, because the plugin has no page.
 
 ### BUI replacement map
 
-| Today (MUI / core-components)            | Target                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| `Button`, `Dialog`, `DialogContent`      | `@backstage/ui` `Button`, `Dialog`                                  |
-| `Grid`                                   | `Flex` / `Grid` from `@backstage/ui`, or CSS module                 |
-| `@material-ui/icons`                     | `@remixicon/react`                                                  |
-| `Table` (core-components)                | BUI `Table` if it covers sort and pagination used today; else kept |
-| `MarkdownContent` (core-components)      | Kept. No BUI equivalent.                                            |
-| `@mui/material/OverridableComponent` type| Removed with the icon typing it supports                           |
+| Today (MUI / core-components)             | Target                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `Button`, `Dialog`, `DialogContent`       | `@backstage/ui` `Button`, `Dialog`                                 |
+| `Grid`                                    | `Flex` / `Grid` from `@backstage/ui`, or CSS module                |
+| `@material-ui/icons`                      | `@remixicon/react`                                                 |
+| `Table` (core-components)                 | BUI `Table` if it covers sort and pagination used today; else kept |
+| `MarkdownContent` (core-components)       | Kept. No BUI equivalent.                                           |
+| `@mui/material/OverridableComponent` type | Removed with the icon typing it supports                           |
 
 `ChangelogAction.icon?: any` is part of the public type. Icon values supplied by a
 custom parser are MUI icon components today. BUI rendering must accept any React

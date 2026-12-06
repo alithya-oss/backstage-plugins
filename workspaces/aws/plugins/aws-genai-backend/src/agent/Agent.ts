@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { SearchIndexConfig } from '../config/config';
+import { applySearchIndexScope } from '../search';
 import { Toolkit } from '../tools/Toolkit';
 import {
   BackstageCredentials,
@@ -36,6 +38,15 @@ import {
   PeerAgentTool,
   PeerAgentToolInstance,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
+
+/**
+ * The search indexes a run may read: the configured indexes, and the types
+ * among them the run enabled.
+ */
+export interface SearchScope {
+  indexes: SearchIndexConfig[];
+  enabledIndexes: string[] | undefined;
+}
 
 export class Agent {
   constructor(
@@ -81,6 +92,13 @@ export class Agent {
     return this.agentConfig.name;
   }
 
+  /**
+   * Names of the registry actions the agent's configuration grants.
+   */
+  public getActionAllowlist(): string[] {
+    return [...this.agentConfig.actions];
+  }
+
   public getDescription() {
     return this.agentConfig.description;
   }
@@ -94,6 +112,7 @@ export class Agent {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      searchScope?: SearchScope;
       /**
        * Names of the allowlisted actions this run may use. Absent means every
        * granted action, empty means none.
@@ -101,14 +120,19 @@ export class Agent {
       enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    // The selection is applied here, so the agent type never sees the field.
-    const { enabledActions, ...agentOptions } = options;
+    // The selections are applied here, so the agent type never sees the fields.
+    const { enabledActions, searchScope, ...agentOptions } = options;
     const { credentials, signal } = agentOptions;
 
     const granted = await this.getGrantedActions(credentials);
-    const actions = enabledActions
+    const selected = enabledActions
       ? granted.filter(action => enabledActions.includes(action.name))
       : granted;
+    const actions = applySearchIndexScope(
+      selected,
+      searchScope?.indexes ?? [],
+      searchScope?.enabledIndexes,
+    );
 
     return this.agentType.stream(
       userMessage,

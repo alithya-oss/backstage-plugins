@@ -19,6 +19,7 @@ import { GenerateResponse } from '@alithya-oss/backstage-plugins-aws-genai-commo
 import { HttpAuthService } from '@backstage/backend-plugin-api';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { SearchIndexDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { SyncResponse } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ToolInterface } from '@langchain/core/tools';

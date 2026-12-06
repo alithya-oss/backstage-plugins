@@ -45,4 +45,3 @@ changeset written for adopters. A breaking change SHALL include migration steps.
 
 - **WHEN** the changesets of the release are listed
 - **THEN** the frontend and the backend package each appear
-

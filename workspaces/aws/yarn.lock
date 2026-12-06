@@ -223,6 +223,7 @@ __metadata:
     "@backstage/plugin-auth-backend-module-guest-provider": "backstage:^"
     "@backstage/plugin-catalog-node": "backstage:^"
     "@backstage/plugin-search-common": "backstage:^"
+    "@backstage/types": "backstage:^"
     "@langchain/core": "npm:^0.3.58"
     "@modelcontextprotocol/sdk": "npm:^1.12.3"
     "@types/express": "npm:^4.17.17"

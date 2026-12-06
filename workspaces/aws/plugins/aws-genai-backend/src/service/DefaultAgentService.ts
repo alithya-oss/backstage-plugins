@@ -27,7 +27,12 @@ import { Config } from '@backstage/config';
 import { v4 as uuidv4 } from 'uuid';
 import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
-import { readAgentsConfig } from '../config/config';
+import {
+  readAgentsConfig,
+  readSearchIndexes,
+  SearchIndexConfig,
+} from '../config/config';
+import { describeSearchIndexes } from '../search';
 import { Agent } from '../agent/Agent';
 import {
   AgentTypeFactory,
@@ -38,6 +43,7 @@ import {
   ChatEvent,
   ChatSession,
   GenerateResponse,
+  SearchIndexDescriptor,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
@@ -50,6 +56,7 @@ export class DefaultAgentService implements AgentService {
     private readonly userInfo: UserInfoService,
     private readonly agents: Map<string, Agent>,
     private readonly sessionStore: SessionStore,
+    private readonly searchIndexes: SearchIndexConfig[] = [],
   ) {}
 
   static async fromConfig(
@@ -110,6 +117,7 @@ export class DefaultAgentService implements AgentService {
       options.userInfo,
       agents,
       options.sessionStore,
+      readSearchIndexes(config),
     );
 
     return service;
@@ -124,6 +132,7 @@ export class DefaultAgentService implements AgentService {
     options: {
       agentName: string;
       sessionId?: string;
+      enabledSearchIndexes?: string[];
       credentials: BackstageCredentials<
         BackstageUserPrincipal | BackstageServicePrincipal
       >;
@@ -131,8 +140,14 @@ export class DefaultAgentService implements AgentService {
       enabledActions?: string[];
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { agentName, sessionId, credentials, signal, enabledActions } =
-      options;
+    const {
+      agentName,
+      sessionId,
+      credentials,
+      signal,
+      enabledActions,
+      enabledSearchIndexes,
+    } = options;
 
     let newSession = false;
     let session: ChatSession;
@@ -173,7 +188,22 @@ export class DefaultAgentService implements AgentService {
         credentials,
         signal,
         ...(enabledActions !== undefined && { enabledActions }),
+        ...(enabledSearchIndexes && {
+          searchScope: {
+            indexes: this.searchIndexes,
+            enabledIndexes: enabledSearchIndexes,
+          },
+        }),
       },
+    );
+  }
+
+  getSearchIndexes(agentName: string): SearchIndexDescriptor[] {
+    const agent = this.getActualAgent(agentName);
+
+    return describeSearchIndexes(
+      this.searchIndexes,
+      agent.getActionAllowlist(),
     );
   }
 
