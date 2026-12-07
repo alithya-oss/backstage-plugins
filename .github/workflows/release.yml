@@ -5,6 +5,17 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      workspaces:
+        description: 'Workspaces to release, as a JSON list (e.g. ["aws","rag-ai"]). Empty: detect changes.'
+        required: false
+        default: ''
+        type: string
+      force_release:
+        description: 'Publish even if no version changed (already published versions are skipped)'
+        required: false
+        default: false
+        type: boolean
 
 # Declare default permissions as read only.
 permissions: read-all
@@ -27,12 +38,19 @@ jobs:
           node-version: 24
 
       - name: Fetch previous commit for check
+        if: inputs.workspaces == ''
         run: git fetch origin '${{ github.event.before }}'
 
       - name: Find changed workspaces
         id: find-changed-workspaces
-        run: node ./scripts/ci/list-workspaces-with-changes.js
+        run: |
+          if [ -n "$WORKSPACES" ]; then
+            node -e 'const w = JSON.parse(process.argv[1]); if (!Array.isArray(w) || !w.every(x => /^[a-z0-9-]+$/.test(x))) process.exit(1); require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `workspaces=${JSON.stringify(w)}\n`)' "$WORKSPACES"
+          else
+            node ./scripts/ci/list-workspaces-with-changes.js
+          fi
         env:
+          WORKSPACES: ${{ inputs.workspaces }}
           COMMIT_SHA_BEFORE: "${{ github.event.before }}"
 
   maybe-release-workspace:
@@ -50,4 +68,5 @@ jobs:
     uses: ./.github/workflows/release_workspace.yml
     with:
       workspace: ${{ matrix.workspace }}
+      force_release: ${{ inputs.force_release == true }}
     secrets: inherit
