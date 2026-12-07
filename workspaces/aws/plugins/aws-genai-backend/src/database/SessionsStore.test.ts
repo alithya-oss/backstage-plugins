@@ -199,6 +199,7 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
           title: 'prompt new',
           lastActivity: expect.any(String),
           ended: undefined,
+          pinned: false,
         });
         expect(
           await store.getRecentConversations('agent', 'user:default/nobody'),
@@ -206,6 +207,51 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
       },
     );
 
+    itDb(
+      'renames, pins first and deletes with messages, only for the owner',
+      async () => {
+        const { store, knex } = await setup();
+        const alice = 'user:default/alice';
+        for (const id of ['a', 'b', 'c']) {
+          await session(store, id);
+          await store.appendTurns('agent', id, alice, [
+            { role: 'user', content: `prompt ${id}` },
+          ]);
+        }
+        await knex('chat_sessions')
+          .where({ session_id: 'a' })
+          .update({ last_activity: new Date('2020-01-01T00:00:00Z') });
+        expect(await store.setPinned('agent', 'a', alice, true)).toBe(true);
+        expect(await store.renameSession('agent', 'b', alice, 'Renamed')).toBe(
+          true,
+        );
+        const list = await store.getRecentConversations('agent', alice);
+        expect(list.map(c => [c.sessionId, c.pinned])).toEqual([
+          ['a', true],
+          ['c', false],
+          ['b', false],
+        ]);
+        expect(list.find(c => c.sessionId === 'b')!.title).toBe('Renamed');
+        await store.setPinned('agent', 'a', alice, false);
+        expect(
+          (await store.getRecentConversations('agent', alice))[2].sessionId,
+        ).toBe('a');
+
+        const bob = 'user:default/bob';
+        expect(await store.renameSession('agent', 'b', bob, 'x')).toBe(false);
+        expect(await store.setPinned('agent', 'b', bob, true)).toBe(false);
+        expect(await store.deleteSession('agent', 'b', bob)).toBe(false);
+        expect(await store.deleteSession('other', 'b', alice)).toBe(false);
+        expect(await store.getTurns('agent', 'b', alice)).toHaveLength(1);
+
+        expect(await store.deleteSession('agent', 'b', alice)).toBe(true);
+        expect(await store.getTurns('agent', 'b', alice)).toBeUndefined();
+        expect(
+          await knex('chat_session_messages').where({ session_id: 'b' }),
+        ).toEqual([]);
+        expect(await store.deleteSession('agent', 'b', alice)).toBe(false);
+      },
+    );
     itDb('advances activity when a conversation continues', async () => {
       const { store, knex } = await setup();
       await session(store, 'a');

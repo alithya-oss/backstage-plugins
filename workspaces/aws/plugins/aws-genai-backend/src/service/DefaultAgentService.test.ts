@@ -198,7 +198,10 @@ describe('DefaultAgentService', () => {
       await expect(
         service.listAgentTools({ agentName: 'testAgent', credentials }),
       ).resolves.toBe(tools);
-      expect(agentMock.listTools).toHaveBeenCalledWith(credentials);
+      expect(agentMock.listTools).toHaveBeenCalledWith(
+        credentials,
+        expect.any(Array),
+      );
     });
 
     it('should reject an unknown agent', async () => {

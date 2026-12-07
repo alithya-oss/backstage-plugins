@@ -35,6 +35,7 @@ export type RawDbEntityResultRow = {
   ended?: Date;
   last_activity: Date;
   title?: string | null;
+  pinned?: boolean | number;
 };
 
 type RawTurnRow = {
@@ -109,7 +110,36 @@ export interface SessionStore {
     sessionId: string,
     principal: string,
   ): Promise<ConversationTurn[] | undefined>;
-  /** Titled conversations of the principal with the agent, newest first. */
+  /**
+   * Renames a conversation the principal owns. Returns false when the
+   * principal owns no such session.
+   */
+  renameSession(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    title: string,
+  ): Promise<boolean>;
+  /** Pins or unpins a conversation. Returns false when not owned. */
+  setPinned(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    pinned: boolean,
+  ): Promise<boolean>;
+  /**
+   * Deletes a conversation with its stored turns. Returns false when not
+   * owned.
+   */
+  deleteSession(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<boolean>;
+  /**
+   * Titled conversations of the principal with the agent, pinned first, then
+   * newest first.
+   */
   getRecentConversations(
     agent: string,
     principal: string,
@@ -330,7 +360,10 @@ export class DatabaseSessionStore implements SessionStore {
     const rows = await this.db<RawDbEntityResultRow>('chat_sessions')
       .where({ agent, principal })
       .whereNotNull('title')
-      .orderBy('last_activity', 'desc')
+      .orderBy([
+        { column: 'pinned', order: 'desc' },
+        { column: 'last_activity', order: 'desc' },
+      ])
       .limit(bounded);
 
     return rows.map(row => ({
@@ -338,6 +371,52 @@ export class DatabaseSessionStore implements SessionStore {
       title: row.title ?? undefined,
       lastActivity: new Date(row.last_activity).toISOString(),
       ended: row.ended ? new Date(row.ended).toISOString() : undefined,
+      pinned: Boolean(row.pinned),
     }));
+  }
+
+  async renameSession(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    title: string,
+  ): Promise<boolean> {
+    const updated = await this.db<RawDbEntityResultRow>('chat_sessions')
+      .where({ session_id: sessionId, agent, principal })
+      .update({ title });
+    return updated > 0;
+  }
+
+  async setPinned(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    pinned: boolean,
+  ): Promise<boolean> {
+    const updated = await this.db<RawDbEntityResultRow>('chat_sessions')
+      .where({ session_id: sessionId, agent, principal })
+      .update({ pinned });
+    return updated > 0;
+  }
+
+  async deleteSession(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<boolean> {
+    return this.db.transaction(async trx => {
+      const owned = await trx<RawDbEntityResultRow>('chat_sessions')
+        .where({ session_id: sessionId, agent, principal })
+        .first();
+      if (isNil(owned)) {
+        return false;
+      }
+      // Explicit, because SQLite only cascades with foreign keys enabled.
+      await trx('chat_session_messages')
+        .where({ session_id: sessionId })
+        .delete();
+      await trx('chat_sessions').where({ session_id: sessionId }).delete();
+      return true;
+    });
   }
 }

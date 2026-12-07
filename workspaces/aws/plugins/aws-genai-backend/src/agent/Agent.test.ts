@@ -18,6 +18,7 @@ import { Agent } from './Agent';
 import {
   AgentConfig,
   AgentTypeFactory,
+  PeerAgentTool,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef } from '@backstage/catalog-model';
@@ -447,13 +448,43 @@ describe('Agent', () => {
           name: 'search-catalog',
           title: 'Title search-catalog',
           description: 'Description search-catalog',
+          kind: 'action',
         },
         {
           name: 'search-techdocs',
           title: 'Title search-techdocs',
           description: 'Description search-techdocs',
+          kind: 'action',
         },
       ]);
+    });
+    it('lists the configured peer agents as tools of kind agent', async () => {
+      const agentType = { stream: jest.fn(), generate: jest.fn() };
+      const agent = new Agent(
+        {
+          ...mockDefaultAgentConfig,
+          actions: ['search-catalog'],
+          peerAgents: ['helper'],
+        },
+        agentType as any,
+        logger,
+        actionsService,
+      );
+      const peer = (name: string) =>
+        new PeerAgentTool(name, `About ${name}`, {} as any);
+      const tools = await agent.listTools(credentials, [
+        peer('helper'),
+        peer('stranger'),
+      ]);
+      expect(tools.map(t => [t.kind, t.title])).toEqual([
+        ['action', 'Title search-catalog'],
+        ['agent', 'helper'],
+      ]);
+      expect(tools[1]).toMatchObject({
+        name: 'query-agent-helper',
+        description: 'About helper',
+      });
+      expect(agent.describeModel()).toBeUndefined();
     });
 
     it('omits and logs an allowlisted action that is not registered', async () => {

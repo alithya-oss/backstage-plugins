@@ -15,6 +15,7 @@
  */
 
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   ChatSession,
@@ -24,7 +25,11 @@ import {
   SearchIndexDescriptor,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
-import { BackstageCredentials } from '@backstage/backend-plugin-api';
+import {
+  BackstageCredentials,
+  BackstageServicePrincipal,
+  BackstageUserPrincipal,
+} from '@backstage/backend-plugin-api';
 import { Agent } from '../agent/Agent';
 
 export interface AgentService {
@@ -102,4 +107,34 @@ export interface AgentService {
     sessionId: string;
     credentials: BackstageCredentials;
   }): Promise<ConversationTurn[] | undefined>;
+  /** The model behind the agent, from configuration. Throws NotFoundError for an unknown agent. */
+  getModelStatus(agentName: string): AgentModelStatus;
+  /** Probes the model service, cached for a short time. Throws NotFoundError for an unknown agent. */
+  checkModel(agentName: string): Promise<AgentModelStatus>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  renameConversation(options: {
+    agentName: string;
+    sessionId: string;
+    title: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  setConversationPinned(options: {
+    agentName: string;
+    sessionId: string;
+    pinned: boolean;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  deleteConversation(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void>;
 }

@@ -1,0 +1,33 @@
+## Context
+
+Today `Agent.listTools` returns only granted actions; `AgentType` exposes no model
+information; `chat_sessions` has `title` but no pin; no route renames or deletes a
+conversation. The panel (`SidePanel.tsx`) is presentational, state lives in
+`AssistantPage.tsx`.
+
+## Decisions
+
+- **D1 Tools (A)**: toggles stay; `AgentToolDescriptor.kind` (`action`|`agent`)
+  lets the UI group. Peer agents are listed but the existing enable list only
+  governs actions, so no enforcement changes.
+- **D2 History (A)**: grouping in the frontend from `lastActivity`; backend adds
+  rename, pin, delete. Search over history is deferred.
+- **D3 Storage (A)**: `chat_sessions.pinned boolean default false`, new migration
+  sorting after existing ones. Rename updates `title`. Delete removes messages and
+  the session in one transaction, scoped by agent and principal.
+- **D4 Model health (A)**: `AgentModelStatus` from `describeModel()` (config only,
+  never apiKey or profile; baseUrl stripped of userinfo, query, fragment).
+  `POST .../model/check` calls `checkModel(signal)`: ollama `GET {baseUrl}/api/tags`,
+  openai `GET {baseUrl}/models` with the key, 5 s timeout, generic failure message.
+  Bedrock returns `configured` without any call. Results cached 30 s per agent.
+
+## Routes
+
+`GET /v1/agents/:agent/model`, `POST /v1/agents/:agent/model/check`,
+`PATCH|DELETE /v1/conversations/:agent/:sessionId`. PATCH body `{title?, pinned?}`,
+title trimmed 1..80 else 400; not-owned or unknown yields 404.
+
+## Risks
+
+Hard delete is irreversible (documented). The model check is an outbound request
+to an admin-configured URL, only on user request, with a short timeout.

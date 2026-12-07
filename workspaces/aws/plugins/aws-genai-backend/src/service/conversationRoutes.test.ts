@@ -21,12 +21,18 @@ import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { createRouter } from './router';
 import { AgentService } from './types';
+import { MAX_TITLE_LENGTH } from '../database';
 
 describe('conversation history routes', () => {
   const agentService = {
     stream: jest.fn(),
     getConversations: jest.fn(),
     getConversationTurns: jest.fn(),
+    renameConversation: jest.fn(),
+    setConversationPinned: jest.fn(),
+    deleteConversation: jest.fn(),
+    getModelStatus: jest.fn(),
+    checkModel: jest.fn(),
   } as unknown as jest.Mocked<AgentService>;
 
   async function app() {
@@ -104,5 +110,79 @@ describe('conversation history routes', () => {
       .post('/v1/chat')
       .send({ userMessage: 'hi', agentName: 'agent', sessionId: 's1' });
     expect(res.status).toBe(status);
+  });
+
+  it('renames and pins a conversation, trimming the title', async () => {
+    const res = await request(await app())
+      .patch('/v1/conversations/agent/s1')
+      .send({ title: '  New name  ', pinned: true });
+    expect(res.status).toBe(204);
+    expect(agentService.renameConversation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agentName: 'agent',
+        sessionId: 's1',
+        title: 'New name',
+      }),
+    );
+    expect(agentService.setConversationPinned).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 's1', pinned: true }),
+    );
+  });
+
+  it.each([
+    [{}],
+    [{ title: '   ' }],
+    [{ title: 'x'.repeat(MAX_TITLE_LENGTH + 1) }],
+    [{ title: 5 }],
+    [{ pinned: 'yes' }],
+  ])('refuses an invalid update %j', async body => {
+    const res = await request(await app())
+      .patch('/v1/conversations/agent/s1')
+      .send(body);
+    expect(res.status).toBe(400);
+    expect(agentService.renameConversation).not.toHaveBeenCalled();
+    expect(agentService.setConversationPinned).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when updating or deleting a foreign conversation', async () => {
+    agentService.renameConversation.mockRejectedValue(new NotFoundError('no'));
+    agentService.deleteConversation.mockRejectedValue(new NotFoundError('no'));
+    const patch = await request(await app())
+      .patch('/v1/conversations/agent/foreign')
+      .send({ title: 'x' });
+    const del = await request(await app()).delete(
+      '/v1/conversations/agent/foreign',
+    );
+    expect(patch.status).toBe(404);
+    expect(del.status).toBe(404);
+  });
+
+  it('deletes a conversation', async () => {
+    const res = await request(await app()).delete('/v1/conversations/agent/s1');
+    expect(res.status).toBe(204);
+    expect(agentService.deleteConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ agentName: 'agent', sessionId: 's1' }),
+    );
+  });
+
+  it('reads and checks the model, answering 404 for an unknown agent', async () => {
+    const model = { provider: 'ollama', status: 'configured' as const };
+    agentService.getModelStatus.mockReturnValue(model);
+    agentService.checkModel.mockResolvedValue({
+      ...model,
+      status: 'connected',
+    });
+    const read = await request(await app()).get('/v1/agents/agent/model');
+    expect(read.body).toEqual({ model });
+    const check = await request(await app()).post(
+      '/v1/agents/agent/model/check',
+    );
+    expect(check.body.model.status).toBe('connected');
+    agentService.getModelStatus.mockImplementation(() => {
+      throw new NotFoundError('no agent');
+    });
+    expect(
+      (await request(await app()).get('/v1/agents/nope/model')).status,
+    ).toBe(404);
   });
 });

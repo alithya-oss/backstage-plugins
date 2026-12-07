@@ -29,6 +29,7 @@ import {
   AgentTypeFactory,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   GenerateResponse,
@@ -171,18 +172,51 @@ export class Agent {
 
   /**
    * The tools this agent may offer a run: the registered actions its
-   * configured allowlist names.
+   * configured allowlist names, then the peer agents it is configured with.
    */
   public async listTools(
     credentials: BackstageCredentials,
+    peerAgentTools: PeerAgentTool[] = [],
   ): Promise<AgentToolDescriptor[]> {
     const actions = await this.getGrantedActions(credentials);
+    const peers = peerAgentTools.filter(t =>
+      this.agentConfig.peerAgents.includes(t.getName()),
+    );
+    return [
+      ...actions.map(
+        (action): AgentToolDescriptor => ({
+          name: action.name,
+          title: action.title,
+          description: action.description,
+          kind: 'action',
+        }),
+      ),
+      ...peers.map(
+        (peer): AgentToolDescriptor => ({
+          name: peer.getToolName(),
+          title: peer.getName(),
+          description: peer.getDescription(),
+          kind: 'agent',
+        }),
+      ),
+    ];
+  }
 
-    return actions.map(action => ({
-      name: action.name,
-      title: action.title,
-      description: action.description,
-    }));
+  /**
+   * Describes the model behind the agent, or undefined when its agent type
+   * does not say.
+   */
+  public describeModel(): AgentModelStatus | undefined {
+    return this.agentType.describeModel?.();
+  }
+
+  /**
+   * Probes the model service, or undefined when the agent type cannot.
+   */
+  public async checkModel(
+    signal: AbortSignal,
+  ): Promise<AgentModelStatus | undefined> {
+    return this.agentType.checkModel?.(signal);
   }
 
   /**

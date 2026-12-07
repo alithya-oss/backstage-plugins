@@ -38,6 +38,7 @@ import {
   PeerAgentRunner,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   ChatSession,
@@ -53,7 +54,16 @@ import { recordTurns } from './recordTurns';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
 
+const MODEL_CHECK_CACHE_MS = 30_000;
+const UNKNOWN_MODEL: AgentModelStatus = {
+  provider: 'unknown',
+  status: 'unknown',
+};
 export class DefaultAgentService implements AgentService {
+  private readonly modelChecks = new Map<
+    string,
+    { at: number; status: AgentModelStatus }
+  >();
   public constructor(
     private readonly logger: LoggerService,
     private readonly userInfo: UserInfoService,
@@ -258,6 +268,86 @@ export class DefaultAgentService implements AgentService {
     return this.sessionStore.getTurns(agentName, sessionId, principal);
   }
 
+  getModelStatus(agentName: string): AgentModelStatus {
+    return this.getKnownAgent(agentName).describeModel() ?? UNKNOWN_MODEL;
+  }
+  async checkModel(agentName: string): Promise<AgentModelStatus> {
+    const agent = this.getKnownAgent(agentName);
+    const cached = this.modelChecks.get(agentName);
+    if (cached && Date.now() - cached.at < MODEL_CHECK_CACHE_MS) {
+      return cached.status;
+    }
+    const status = (await agent.checkModel(AbortSignal.timeout(10_000))) ??
+      agent.describeModel() ?? { ...UNKNOWN_MODEL };
+    this.modelChecks.set(agentName, { at: Date.now(), status });
+    return status;
+  }
+  async renameConversation(options: {
+    agentName: string;
+    sessionId: string;
+    title: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void> {
+    const { agentName, sessionId, title, credentials } = options;
+    const { principal } = await this.getUserEntityRef(credentials);
+    this.requireOwned(
+      await this.sessionStore.renameSession(
+        agentName,
+        sessionId,
+        principal,
+        title,
+      ),
+      sessionId,
+    );
+  }
+  async setConversationPinned(options: {
+    agentName: string;
+    sessionId: string;
+    pinned: boolean;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void> {
+    const { agentName, sessionId, pinned, credentials } = options;
+    const { principal } = await this.getUserEntityRef(credentials);
+    this.requireOwned(
+      await this.sessionStore.setPinned(
+        agentName,
+        sessionId,
+        principal,
+        pinned,
+      ),
+      sessionId,
+    );
+  }
+  async deleteConversation(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void> {
+    const { agentName, sessionId, credentials } = options;
+    const { principal } = await this.getUserEntityRef(credentials);
+    this.requireOwned(
+      await this.sessionStore.deleteSession(agentName, sessionId, principal),
+      sessionId,
+    );
+  }
+  private requireOwned(owned: boolean, sessionId: string) {
+    if (!owned) {
+      throw new NotFoundError(`Conversation ${sessionId} not found`);
+    }
+  }
+  private getKnownAgent(agentName: string): Agent {
+    const agent = this.agents.get(agentName);
+    if (!agent) {
+      throw new NotFoundError(`Agent ${agentName} not found`);
+    }
+    return agent;
+  }
   getSearchIndexes(agentName: string): SearchIndexDescriptor[] {
     const agent = this.getActualAgent(agentName);
 
@@ -277,7 +367,7 @@ export class DefaultAgentService implements AgentService {
       throw new NotFoundError(`Agent ${options.agentName} not found`);
     }
 
-    return agent.listTools(options.credentials);
+    return agent.listTools(options.credentials, this.getPeerAgentTools());
   }
 
   async getUserSession(options: {

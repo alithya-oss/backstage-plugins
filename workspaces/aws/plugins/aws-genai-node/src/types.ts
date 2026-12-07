@@ -21,6 +21,7 @@ import {
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { ToolInterface } from '@langchain/core/tools';
 import {
+  AgentModelStatus,
   ChatEvent,
   GenerateResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -58,6 +59,18 @@ export interface AgentType {
       credentials: BackstageCredentials;
     },
   ): Promise<GenerateResponse>;
+
+  /**
+   * Describes the model behind the agent, from configuration alone and without
+   * credentials. Omit it when the agent type has no single model to describe.
+   */
+  describeModel?(): AgentModelStatus;
+
+  /**
+   * Probes whether the model service answers. Never called on its own, only
+   * when a user asks for a connection check.
+   */
+  checkModel?(signal: AbortSignal): Promise<AgentModelStatus>;
 }
 
 /**
