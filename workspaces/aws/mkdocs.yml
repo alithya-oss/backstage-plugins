@@ -1,7 +1,5 @@
 site_name: Backstage AWS plugins
 docs_dir: docs
-plugins:
-  - techdocs-core
 nav:
   - Home: index.md
   - Generative AI plugin:
@@ -14,3 +12,5 @@ nav:
       - Prompting tips: genai/prompting-tips.md
   - Maintainers:
       - Contribute to Harmonix upstream: maintainers/contribute-to-upstream.md
+plugins:
+  - techdocs-core

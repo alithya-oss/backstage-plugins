@@ -210,3 +210,30 @@ genai:
         bedrock:
           modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0'
           region: us-west-2
+
+# MCP actions backend: the default server at /api/mcp-actions/v1 exposes every
+# action; the named servers below are focused subsets at /api/mcp-actions/v1/<key>
+mcpActions:
+  name: 'Alithya Backstage'
+  description: 'Search and inspect the software catalog and TechDocs, scaffold new services from templates, and ask the AWS GenAI agents.'
+  instructions: 'Inspect existing catalog entities before creating new components.'
+  servers:
+    catalog:
+      name: 'Backstage Catalog'
+      description: 'Read and search catalog entities.'
+      filter:
+        include:
+          - id: 'catalog:*'
+    scaffolder:
+      name: 'Backstage Scaffolder'
+      description: 'Create new software from templates.'
+      instructions: 'Check the catalog for an existing component before scaffolding.'
+      filter:
+        include:
+          - id: 'scaffolder:*'
+    genai:
+      name: 'AWS GenAI agents'
+      description: 'Ask the configured AWS GenAI agents.'
+      filter:
+        include:
+          - id: 'aws-genai:*'
