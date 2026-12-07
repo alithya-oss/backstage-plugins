@@ -1,24 +1,57 @@
 @layer components {
-  .page {
-    position: relative;
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: row;
-    min-height: 0;
-    height: 100%;
+  .container {
+    padding-bottom: var(--bui-space-4);
   }
-  .main {
+  /* The catalog's filter layout: a 270px column and a fluid card, one column
+     under the narrow breakpoint (see NARROW_QUERY in useNarrowViewport.ts). */
+  .layout {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: var(--bui-space-4);
+    align-items: start;
+  }
+  .filters {
+    min-width: 0;
+  }
+  .drawerAnchor {
+    position: relative;
+    grid-column: 1 / -1;
+  }
+  .drawer {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + var(--bui-space-2));
+    left: 0;
+    width: min(20rem, 100%);
+    max-height: 70vh;
+    padding: var(--bui-space-3);
+    overflow-y: auto;
+    border: 1px solid var(--bui-border-1);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-app, var(--bui-bg-neutral-1));
+    box-shadow: 0 0 16px rgb(0 0 0 / 30%);
+  }
+  .card {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    height: calc(100vh - 14rem);
+    min-height: 30rem;
+    overflow: hidden;
+    border: 1px solid var(--bui-border-1);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-neutral-1);
   }
-  .topBar {
-    display: flex;
+  .cardHeader {
     flex: 0 0 auto;
-    justify-content: flex-end;
-    padding: var(--bui-space-2) var(--bui-space-4) 0;
+    padding: var(--bui-space-3) var(--bui-space-4);
+    border-bottom: 1px solid var(--bui-border-1);
+  }
+  .cardHeader > h3 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .footer {
     display: flex;
@@ -29,5 +62,10 @@
     max-width: 52rem;
     margin-inline: auto;
     padding: var(--bui-space-2) var(--bui-space-4) var(--bui-space-3);
+  }
+  @media (max-width: 900px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }

@@ -15,11 +15,7 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  renderPage,
-  submit,
-  withNarrowViewport,
-} from './__testUtils__/renderPage';
+import { renderPage, submit } from './__testUtils__/renderPage';
 
 beforeEach(() => window.localStorage.clear());
 describe('HistorySidebar', () => {
@@ -49,9 +45,7 @@ describe('HistorySidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Conversations',
     });
-    expect(
-      await within(nav).findByRole('heading', { name: 'general' }),
-    ).toBeInTheDocument();
+    expect(await within(nav).findByLabelText('Agent')).toHaveValue('general');
     const rows = await within(nav).findAllByRole('listitem');
     expect(
       rows.map(item => within(item).getAllByRole('button')[0].title),
@@ -85,7 +79,7 @@ describe('HistorySidebar', () => {
     );
     await screen.findByText('reply');
     expect(chatStream.mock.calls[0][0].sessionId).toBe('recent');
-    await user.click(within(nav).getByRole('button', { name: 'New chat' }));
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText('stored answer')).not.toBeInTheDocument();
     expect(
       within(nav).getByRole('button', { name: /^Recent chat/ }),
@@ -171,9 +165,6 @@ describe('HistorySidebar', () => {
       ]),
     });
     expect(await screen.findByText('Catalog questions')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Search conversations' }),
-    );
     await user.type(
       screen.getByLabelText('Search conversations by title'),
       'CATALOG',
@@ -191,57 +182,40 @@ describe('HistorySidebar', () => {
     expect(
       await screen.findByText('No matching conversations.'),
     ).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Search conversations' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText('Catalog questions')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Show pinned conversations' }),
-    );
+    await user.click(screen.getByRole('button', { name: /Show/ }));
+    await user.click(await screen.findByRole('option', { name: 'Pinned' }));
     expect(screen.getByText('Deploy notes')).toBeInTheDocument();
     expect(screen.queryByText('Catalog questions')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { name: 'Pinned' })).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Pinned' })).toBeInTheDocument();
   });
-  it('collapses to a rail, remembers the choice and expands again', async () => {
+  it('has no collapse rail, labels groups in uppercase with their counts and opens the model status', async () => {
     const user = userEvent.setup();
-    const props = {
-      getConversations: jest
-        .fn()
-        .mockResolvedValue([{ sessionId: 'a', title: 'Some chat' }]),
-    };
-    renderPage(props);
-    const toggle = await screen.findByRole('button', {
-      name: 'Toggle sidebar',
+    const now = new Date().toISOString();
+    const { api } = renderPage({
+      getConversations: jest.fn().mockResolvedValue([
+        { sessionId: 'a', title: 'First chat', lastActivity: now },
+        { sessionId: 'b', title: 'Second chat', lastActivity: now },
+      ]),
     });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByText('Some chat')).toBeInTheDocument();
-    await user.click(toggle);
+    const today = await screen.findByRole('region', { name: 'Today' });
+    expect(within(today).getByRole('heading')).toHaveTextContent('Today');
+    expect(within(today).getByText('2')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Toggle sidebar' }),
-    ).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Some chat')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'New chat' }),
-    ).toBeInTheDocument();
-    expect(window.localStorage.getItem('aws-genai.sidebar.collapsed')).toBe(
-      'true',
-    );
-    await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
-    expect(await screen.findByText('Some chat')).toBeInTheDocument();
-    expect(window.localStorage.getItem('aws-genai.sidebar.collapsed')).toBe(
-      'false',
-    );
-  });
-  it('starts collapsed under the narrow breakpoint', async () => {
-    await withNarrowViewport(async () => {
-      renderPage();
-      expect(
-        await screen.findByRole('button', { name: 'Toggle sidebar' }),
-      ).toHaveAttribute('aria-expanded', 'false');
-      expect(
-        screen.queryByRole('button', { name: 'Search conversations' }),
-      ).not.toBeInTheDocument();
-    });
+      screen.queryByRole('button', { name: 'Toggle sidebar' }),
+    ).not.toBeInTheDocument();
+    const model = await screen.findByRole('button', { name: 'Model: llama3' });
+    expect(model).toHaveTextContent('llama3');
+    expect(api.checkModel).not.toHaveBeenCalled();
+    await user.click(model);
+    expect(await screen.findByText('ollama')).toBeInTheDocument();
+    expect(screen.getByText('http://localhost:11434')).toBeInTheDocument();
+    expect(screen.getByText('Configured')).toBeInTheDocument();
+    expect(api.checkModel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(api.checkModel).toHaveBeenCalledWith('general');
   });
   it('reports an empty list, an unavailable list with a retry and a failed action as an alert', async () => {
     const user = userEvent.setup();

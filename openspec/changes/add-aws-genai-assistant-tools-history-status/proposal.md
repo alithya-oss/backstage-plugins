@@ -90,3 +90,28 @@ name list. Decisions approved by the user:
   (`AgentToolDescriptor` gains `id`, `pluginId`, `attributes`), `aws-genai` (tools
   grouped by source plugin). Breaking for configs: an agent with neither `actions`
   nor `tools` now gets every non-destructive action.
+
+## Follow-up: catalog look
+
+The Assistant page takes the look of the Software Catalog page (user request: "the
+assistant panel should look like the from the catalog"). Frontend only; no backend or
+public API change. The Gemini-style conversation (centered column, user pills,
+bubble-less markdown, scroll-to-bottom) stays.
+
+### Decisions approved by the user (catalog look)
+
+- **C1 Scope**: the whole page. The conversation sits in a white card with its own
+  header showing the conversation title or "New chat".
+- **C2 Left column**: a 270 px filter column without a card: read-only Agent and Model
+  fields, a search field with a clear button, a Show (All/Pinned) select, then the
+  history groups as grey boxes with uppercase headers (PINNED, TODAY, YESTERDAY,
+  PREVIOUS 7 DAYS, EARLIER), a count on each header and white rows. The selected row is
+  highlighted; the row menu and the inline rename and delete forms stay.
+- **C3 Model**: the Model field replaces the composer's model button and opens the status
+  popover with Check connection. Tools stay in the composer popover.
+- **C4 Layout**: no collapse rail, no stored collapse preference, no kebab menu. Under
+  900 px the column opens as a drawer from a "Conversations" button. The composer is
+  docked at the bottom of the card.
+- **C5 Header**: the framework plugin header is the breadcrumb row; a `@backstage/ui`
+  `Header` shows the agent name (or the legacy page's `title`) with a primary "New chat"
+  button. No support button.

@@ -14,140 +14,76 @@
  * limitations under the License.
  */
 import { useMemo, useState } from 'react';
-import { Button, ButtonIcon, Text, TextField } from '@backstage/ui';
-import {
-  RiEditLine,
-  RiFilter3Line,
-  RiLayoutLeftLine,
-  RiSearchLine,
-} from '@remixicon/react';
+import { SearchField, Select, Text, TextField } from '@backstage/ui';
 import type { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ConversationHistory } from './ConversationHistory';
 import { filterConversations } from './filterConversations';
+import { ModelSelector } from './ModelSelector';
 import { Loading, Unavailable } from './notices';
-import type { CatalogState } from './useAgentCatalogs';
+import type { CatalogState, ModelStatusState } from './useAgentCatalogs';
 import styles from './HistorySidebar.module.css';
 /** Props of {@link HistorySidebar}. */
 export interface HistorySidebarProps {
-  /** Shown as the title of the sidebar. */
-  title: string;
+  /** Name of the agent, shown in the read-only Agent field. */
+  agentName: string;
+  /** Status of the agent's model, shown in the Model field. */
+  model: ModelStatusState;
   conversations: CatalogState<ConversationSummary>;
   /** Id of the conversation the page currently continues. */
   activeSessionId: string | undefined;
   /** Whether a stored conversation is being fetched. */
   isOpeningConversation: boolean;
-  /** Whether the sidebar is reduced to its rail. */
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
   onSelectConversation: (sessionId: string) => void;
-  onNewConversation: () => void;
   onRenameConversation: (sessionId: string, title: string) => void;
   onPinConversation: (sessionId: string, pinned: boolean) => void;
   onDeleteConversation: (sessionId: string) => void;
   /** Failure of the last rename, pin or delete, when there was one. */
   conversationActionError?: string;
 }
+const SHOW_OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'pinned', label: 'Pinned' },
+];
+
 /**
- * The full-height sidebar of the page: the agent's name with search and
- * collapse controls, a New chat entry and the conversations grouped by
- * recency. Collapsed, it shrinks to a rail. Presentational on purpose; the
- * page owns the state.
+ * The filter column of the page, laid out like the Software Catalog's: the
+ * read-only Agent and Model fields, a search field and a Show filter, then the
+ * conversations grouped by recency in grey boxes. Presentational on purpose;
+ * the page owns the state.
  */
 export const HistorySidebar = (props: HistorySidebarProps) => {
-  const { conversations, collapsed } = props;
-  const [searchOpen, setSearchOpen] = useState(false);
+  const { conversations } = props;
   const [query, setQuery] = useState('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const visible = useMemo(
     () => filterConversations(conversations.items, query, pinnedOnly),
     [conversations.items, query, pinnedOnly],
   );
-  const toggle = (
-    <ButtonIcon
-      size="small"
-      variant="tertiary"
-      aria-label="Toggle sidebar"
-      aria-expanded={!collapsed}
-      icon={<RiLayoutLeftLine />}
-      onPress={props.onToggleCollapsed}
-    />
-  );
-  if (collapsed) {
-    return (
-      <nav
-        className={styles.sidebar}
-        data-collapsed="true"
-        aria-label="Conversations"
-      >
-        {toggle}
-        <ButtonIcon
-          size="small"
-          variant="tertiary"
-          aria-label="New chat"
-          icon={<RiEditLine />}
-          onPress={props.onNewConversation}
-        />
-      </nav>
-    );
-  }
   const isFiltering = query.trim() !== '' || pinnedOnly;
   return (
     <nav className={styles.sidebar} aria-label="Conversations">
-      <div className={styles.header}>
-        <Text
-          as="h1"
-          variant="body-large"
-          weight="bold"
-          className={styles.title}
-        >
-          {props.title}
-        </Text>
-        <ButtonIcon
-          size="small"
-          variant="tertiary"
-          aria-label="Search conversations"
-          aria-expanded={searchOpen}
-          icon={<RiSearchLine />}
-          onPress={() => {
-            setSearchOpen(open => !open);
-            setQuery('');
-          }}
-        />
-        {toggle}
-      </div>
-      <Button
-        size="small"
-        variant="tertiary"
-        iconStart={<RiEditLine />}
-        className={styles.newChat}
-        onPress={props.onNewConversation}
-      >
-        New chat
-      </Button>
-      {searchOpen && (
-        <TextField
-          aria-label="Search conversations by title"
-          placeholder="Search conversations"
-          size="small"
-          value={query}
-          onChange={setQuery}
-        />
-      )}
-      <div className={styles.sectionHeader}>
-        <Text as="h2" variant="body-small" color="secondary" weight="bold">
-          {pinnedOnly ? 'Pinned' : 'All'}
-        </Text>
-        <ButtonIcon
-          size="small"
-          variant="tertiary"
-          aria-label={
-            pinnedOnly ? 'Show all conversations' : 'Show pinned conversations'
-          }
-          aria-pressed={pinnedOnly}
-          icon={<RiFilter3Line />}
-          onPress={() => setPinnedOnly(only => !only)}
-        />
-      </div>
+      <TextField
+        label="Agent"
+        size="medium"
+        isReadOnly
+        value={props.agentName}
+      />
+      <ModelSelector model={props.model} />
+      <SearchField
+        label="Search"
+        aria-label="Search conversations by title"
+        placeholder="Search conversations"
+        size="medium"
+        value={query}
+        onChange={setQuery}
+      />
+      <Select
+        label="Show"
+        size="medium"
+        options={SHOW_OPTIONS}
+        selectedKey={pinnedOnly ? 'pinned' : 'all'}
+        onSelectionChange={key => setPinnedOnly(key === 'pinned')}
+      />
       <div className={styles.scroll}>
         {conversations.isLoading && conversations.items.length === 0 && (
           <Loading what="conversations" />

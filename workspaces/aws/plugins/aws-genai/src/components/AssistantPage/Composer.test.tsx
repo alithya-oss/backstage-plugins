@@ -94,23 +94,6 @@ describe('Composer', () => {
     expect(await screen.findAllByText('reply')).toHaveLength(2);
     expect(chatStream.mock.calls[1][0].enabledSearchIndexes).toEqual([]);
   });
-  it('names the model on its button and probes the connection only on request', async () => {
-    const user = userEvent.setup();
-    const { api } = renderPage();
-    const button = await screen.findByRole('button', {
-      name: 'Model: llama3',
-    });
-    expect(button).toHaveTextContent('llama3');
-    expect(api.checkModel).not.toHaveBeenCalled();
-    await user.click(button);
-    expect(await screen.findByText('ollama')).toBeInTheDocument();
-    expect(screen.getByText('http://localhost:11434')).toBeInTheDocument();
-    expect(screen.getByText('Configured')).toBeInTheDocument();
-    expect(api.checkModel).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Check connection' }));
-    expect(await screen.findByText('Connected')).toBeInTheDocument();
-    expect(api.checkModel).toHaveBeenCalledWith('general');
-  });
   it('reports each list that cannot be loaded with a retry, while the composer still works', async () => {
     const user = userEvent.setup();
     const getAgentTools = jest

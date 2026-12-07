@@ -156,8 +156,8 @@ const Row = ({
   );
 };
 /**
- * The stored conversations grouped by recency, pinned first. Each row is one
- * truncated line that opens its conversation, with a menu to rename, pin or
+ * The stored conversations grouped by recency, pinned first, each group a grey
+ * box with an uppercase header and its count. Each row is one truncated line that opens its conversation, with a menu to rename, pin or
  * delete it.
  */
 export const ConversationHistory = (props: ConversationHistoryProps) => {
@@ -173,9 +173,20 @@ export const ConversationHistory = (props: ConversationHistoryProps) => {
           className={styles.group}
           aria-label={group.label}
         >
-          <Text as="h3" variant="body-small" color="secondary" weight="bold">
-            {group.label}
-          </Text>
+          <div className={styles.groupHeader}>
+            <Text
+              as="h3"
+              variant="body-small"
+              color="secondary"
+              weight="bold"
+              className={styles.groupTitle}
+            >
+              {group.label}
+            </Text>
+            <Text variant="body-small" color="secondary">
+              {group.conversations.length}
+            </Text>
+          </div>
           <ul className={styles.list}>
             {group.conversations.map(conversation => (
               <li key={conversation.sessionId}>

@@ -53,3 +53,25 @@ switched off.
 
 - **WHEN** a destructive tool is offered
 - **THEN** its switch starts off and the run omits it until the user switches it on
+
+### Requirement: Catalog-style page layout
+
+The page SHALL follow the Software Catalog page: a header with the agent name (or the
+page's `title`) and a primary "New chat" button, a 270 px filter column on the left
+without a card, and the conversation in a white card with a header showing the active
+conversation's title or "New chat", the thread, and the composer docked at its bottom.
+The filter column SHALL hold read-only Agent and Model fields (the Model field opens the
+model status with an opt-in "Check connection"), then the history. There SHALL be no
+collapse rail, stored collapse preference or top-bar menu. Under 900 px the column SHALL
+open as a drawer from a "Conversations" button and close when a conversation is chosen.
+The legacy `AgentChatPage` SHALL render a single header.
+
+#### Scenario: New chat from the header
+
+- **WHEN** the user presses "New chat" in the header
+- **THEN** the thread is cleared and the card header reads "New chat"
+
+#### Scenario: Narrow viewport
+
+- **WHEN** the viewport is under 900 px
+- **THEN** the filter column is hidden until the "Conversations" button opens it as a drawer

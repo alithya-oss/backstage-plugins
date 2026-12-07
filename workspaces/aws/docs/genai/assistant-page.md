@@ -1,7 +1,7 @@
 # Assistant page
 
 The plugin ships a second chat page next to the historical one. It is built with
-[Assistant UI](https://www.assistant-ui.com/) and adds a history sidebar and a composer to switch the
+[Assistant UI](https://www.assistant-ui.com/) and adds a conversation history and a composer to switch the
 agent's tools and search indexes on or off for the next run, to see which model
 the agent uses, and to manage past conversations. The historical chat page at
 `/aws-genai/:agentName` keeps its own UI. The deprecated `AgentChatPage` export of
@@ -40,40 +40,40 @@ behaves as before.
 
 ## Layout
 
-The page is laid out like a chat app and fills the content area of Backstage,
-in the light and the dark theme.
+The page follows the Software Catalog page and fills the content area of Backstage,
+in the light and the dark theme. A header shows the agent's name with a primary
+**New chat** button. Below it, a filter column on the left and a white card with the
+conversation on the right.
 
-### History sidebar
+### Filter column
 
-A full-height sidebar on the left carries the agent's name with a **search** and
-a **collapse** button, a **New chat** entry, and the conversations under **All**
-(the filter button next to it switches between **All** and **Pinned**). Each
-conversation is one line, truncated with an ellipsis, and the open one is a
-highlighted pill. Conversations are grouped as **Pinned**, **Today**,
-**Yesterday**, **Previous 7 days** and **Earlier**, and the group names follow your
-local calendar. The search matches conversation titles. The menu on each row
-offers **Rename**, **Pin** or **Unpin**, and **Delete**. Deleting asks for
-confirmation and is permanent: the conversation and its messages are removed and
-cannot be resumed. Deleting the conversation you are viewing starts a new chat.
-Conversations belong to the signed-in user.
+The column has no card. It holds the read-only **Agent** field and the read-only
+**Model** field, a **Search** field with a clear button, a **Show** select
+(**All** or **Pinned**) and the conversations. The search matches conversation
+titles. Conversations are grouped as **PINNED**, **TODAY**, **YESTERDAY**,
+**PREVIOUS 7 DAYS** and **EARLIER**, and the group names follow your local
+calendar. Each group is a grey box with its number of conversations on the header
+and one white row per conversation, truncated with an ellipsis; the open one is
+highlighted. The menu on each row offers **Rename**, **Pin** or **Unpin**, and
+**Delete**. Deleting asks for confirmation and is permanent: the conversation and
+its messages are removed and cannot be resumed. Deleting the conversation you are
+viewing starts a new chat. Conversations belong to the signed-in user.
 
-Collapsing the sidebar leaves a narrow rail with the toggle and a New chat
-button. The choice is remembered in the browser. Under 900 px the sidebar starts
-collapsed and opens over the conversation.
+Under 900 px the column is hidden and a **Conversations** button above the card
+opens it as a drawer. Choosing a conversation closes the drawer.
 
 ### Conversation
 
-The conversation is a centered column. Your messages are right-aligned pills; the
+The card header shows the title of the open conversation, or **New chat**. The
+conversation is a centered column. Your messages are right-aligned pills; the
 assistant's answers are not in a bubble but run the width of the column as
 formatted markdown (headings, tables, code). A round button above the composer
-scrolls back down when you have scrolled up. The menu at the top right offers
-**New chat**.
+scrolls back down when you have scrolled up.
 
 ### Composer
 
-The composer is a floating card with the input, a **+** button and a chip
-(for example `3 of 4 tools`) that both open the tools popover, the model button
-and Send (Cancel while a run is in flight). A line under the card reminds you that
+The composer is docked at the bottom of the card with the input, a **+** button
+and a chip (for example `3 of 4 tools`) that both open the tools popover, and Send (Cancel while a run is in flight). A line under the card reminds you that
 the assistant can make mistakes and acts only through the tools you enable.
 
 - **Tools.** The popover lists the actions discovered from the actions registry,
@@ -85,8 +85,9 @@ the assistant can make mistakes and acts only through the tools you enable.
   adopter opted in, start switched off. A switch limits the next run only; it never
   grants an action the agent's `tools` filter does not already grant. The same popover
   lists the **search indexes** with their switches.
-- **Model.** The button shows the model ID. It is read-only: the agent comes from
-  the page's route, so the model cannot be switched. Its popover shows the
+- **Model.** The **Model** field in the filter column shows the model ID. It is
+  read-only: the agent comes from the page's route, so the model cannot be
+  switched. Its popover shows the
   provider, the model ID, the region (Bedrock) or base URL (OpenAI, Ollama) and a
   badge. On load the badge reads _Configured_: it reflects the configuration and
   no call is made. **Check connection** asks the backend to probe the model

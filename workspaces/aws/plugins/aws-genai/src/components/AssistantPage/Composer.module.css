@@ -15,7 +15,6 @@
     border: 1px solid var(--bui-border-1);
     border-radius: var(--bui-radius-4);
     background-color: var(--bui-bg-neutral-1);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
   }
   .root:focus-within {
     border-color: var(--bui-ring);
@@ -51,16 +50,6 @@
     align-items: center;
     gap: var(--bui-space-2);
     min-width: 0;
-  }
-  .modelButton {
-    max-width: 14rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .modelPanel {
-    width: 20rem;
-    max-width: 100%;
   }
   .toolsPanel {
     display: flex;

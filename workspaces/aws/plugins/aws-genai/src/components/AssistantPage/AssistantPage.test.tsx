@@ -21,6 +21,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { AssistantPageContent } from './AssistantPage';
+import { withNarrowViewport } from './__testUtils__/renderPage';
 
 /** A stream the test drives event by event. */
 function createStream() {
@@ -61,9 +62,9 @@ function createStream() {
   };
 }
 
-function renderPage(stream = createStream()) {
+function renderPage(stream = createStream(), title?: string) {
   const chatStream = jest.fn().mockReturnValue(stream.iterable);
-  render(
+  const { unmount } = render(
     <TestApiProvider
       apis={[
         [
@@ -85,13 +86,13 @@ function renderPage(stream = createStream()) {
         <Routes>
           <Route
             path="/assistant/:agentName"
-            element={<AssistantPageContent />}
+            element={<AssistantPageContent title={title} />}
           />
         </Routes>
       </MemoryRouter>
     </TestApiProvider>,
   );
-  return { stream, chatStream };
+  return { stream, chatStream, unmount };
 }
 
 const chunk = (token: string): ChatEvent => ({ type: 'ChunkEvent', token });
@@ -254,7 +255,7 @@ describe('AssistantPageContent', () => {
       'The chat service is unavailable',
     );
   });
-  it('lays the conversation out like a chat app: user pill, plain assistant markdown, scroll control, kebab menu', async () => {
+  it('lays the conversation out like a chat app: user pill, plain assistant markdown, scroll control, header New chat', async () => {
     const user = userEvent.setup();
     const { stream } = renderPage();
     const scroll = await screen.findByRole('button', {
@@ -273,10 +274,49 @@ describe('AssistantPageContent', () => {
     const answer = await screen.findByText('answer');
     expect(answer.closest('[class*="userBubble"]')).toBeNull();
     expect(answer.closest('[class*="assistantTurn"]')).not.toBeNull();
-    expect(screen.getByRole('main')).toContainElement(answer);
-    await user.click(screen.getByRole('button', { name: 'More options' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'New chat' }));
+    const card = screen.getByRole('region', { name: 'Conversation' });
+    expect(card).toContainElement(answer);
+    expect(
+      screen.queryByRole('button', { name: 'More options' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText('answer')).not.toBeInTheDocument();
     expect(await screen.findByText('How can I help?')).toBeInTheDocument();
+  });
+  it('shows the agent name or the given title in the header and the conversation title in the card', async () => {
+    const { unmount } = renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'general', level: 2 }),
+    ).toBeInTheDocument();
+    const card = screen.getByRole('region', { name: 'Conversation' });
+    expect(
+      within(card).getByRole('heading', { name: 'New chat' }),
+    ).toBeInTheDocument();
+    expect(
+      window.localStorage.getItem('aws-genai.sidebar.collapsed'),
+    ).toBeNull();
+    unmount();
+    renderPage(createStream(), 'Chat Assistant');
+    expect(
+      await screen.findByRole('heading', { name: 'Chat Assistant', level: 2 }),
+    ).toBeInTheDocument();
+  });
+  it('opens the filter column as a drawer under the narrow breakpoint', async () => {
+    const user = userEvent.setup();
+    await withNarrowViewport(async () => {
+      renderPage();
+      expect(
+        screen.queryByRole('navigation', { name: 'Conversations' }),
+      ).not.toBeInTheDocument();
+      const open = await screen.findByRole('button', { name: 'Conversations' });
+      await user.click(open);
+      expect(
+        await screen.findByRole('navigation', { name: 'Conversations' }),
+      ).toBeInTheDocument();
+      await user.click(open);
+      expect(
+        screen.queryByRole('navigation', { name: 'Conversations' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

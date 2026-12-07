@@ -17,7 +17,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Width under which the sidebar starts collapsed and floats when opened. Keep in step
+ * Width under which the filter column becomes a drawer. Keep in step
  * with the media query of `AssistantPage.module.css`, which cannot read it.
  */
 export const NARROW_QUERY = '(max-width: 900px)';

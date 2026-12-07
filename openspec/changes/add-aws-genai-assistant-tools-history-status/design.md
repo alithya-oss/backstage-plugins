@@ -58,3 +58,17 @@ destructive tools switched off. The backend matches `enabledActions` by id or na
 `getSearchIndexes` is now async because coverage depends on the registry.
 `tools` is read as an object filter or a string list (toolkit tools), so the
 existing toolkit configuration keeps working.
+
+## Layout (catalog look) decisions
+
+Supersedes the sidebar, rail and floating-composer parts of the Gemini-style layout.
+`AssistantPageContent` renders a `Header` (title, primary New chat button) and a
+`Container` with a CSS grid: a 270 px filter column (`HistorySidebar`) and a fluid white
+card (header with the conversation title, `Thread`, docked `Composer`). The grid is one
+column under 900 px (`NARROW_QUERY`), where the column opens in a drawer from a
+"Conversations" button and closes on selection. The collapse state and the
+`aws-genai.sidebar.collapsed` key are gone. `UserListPicker` and `CatalogFilterLayout`
+are reproduced with CSS modules and `--bui-*` tokens because they are bound to the
+entity list and MUI; no dependency is added. The legacy `AgentPage` passes its `title`
+to `AssistantPageContent` so a single header renders. The tools popover logic is not
+touched.

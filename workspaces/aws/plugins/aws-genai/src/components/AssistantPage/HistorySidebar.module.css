@@ -1,56 +1,49 @@
 @layer components {
   .sidebar {
     display: flex;
-    flex: 0 0 var(--aws-genai-sidebar-width, 17rem);
     flex-direction: column;
-    gap: var(--bui-space-2);
-    min-height: 0;
-    padding: var(--bui-space-3);
-    border-right: 1px solid var(--bui-border-1);
-    background-color: var(--bui-bg-neutral-1);
+    gap: var(--bui-space-4);
+    min-width: 0;
   }
-  .sidebar[data-collapsed='true'] {
-    flex-basis: 3.5rem;
-    align-items: center;
-  }
-  .header {
+  .field {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: var(--bui-space-1);
   }
-  .title {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
+  .modelButton {
+    justify-content: space-between;
+    width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .newChat {
-    justify-content: flex-start;
-  }
-  .sectionHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-left: var(--bui-space-2);
+  .modelPanel {
+    width: 20rem;
+    max-width: 100%;
   }
   .scroll {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--bui-space-2);
-    min-height: 0;
-    overflow-y: auto;
   }
   .group {
     display: flex;
     flex-direction: column;
-    gap: var(--bui-space-1);
+    gap: var(--bui-space-2);
     width: 100%;
+    padding: var(--bui-space-3);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-neutral-2);
   }
-  .group > h3 {
-    padding-left: var(--bui-space-2);
+  .groupHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .groupTitle {
+    margin: 0;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
   .list {
     display: flex;
@@ -65,11 +58,12 @@
     display: flex;
     align-items: center;
     gap: var(--bui-space-1);
-    border-radius: var(--bui-radius-full, 999px);
+    border-radius: var(--bui-radius-2);
+    background-color: var(--bui-bg-neutral-1);
   }
   .row:hover,
   .row:focus-within {
-    background-color: var(--bui-bg-neutral-2);
+    background-color: var(--bui-bg-neutral-3);
   }
   .conversation {
     display: flex;
@@ -79,14 +73,14 @@
     min-width: 0;
     padding: var(--bui-space-2) var(--bui-space-3);
     border: 0;
-    border-radius: var(--bui-radius-full, 999px);
+    border-radius: var(--bui-radius-2);
     background: transparent;
     color: var(--bui-fg-primary);
     font: inherit;
     text-align: left;
     cursor: pointer;
     &[aria-current='true'] {
-      background-color: var(--bui-bg-neutral-3);
+      background-color: var(--bui-bg-neutral-4, var(--bui-bg-neutral-3));
       font-weight: var(--bui-font-weight-bold);
     }
     &:disabled {
@@ -115,18 +109,7 @@
     align-items: flex-start;
     gap: var(--bui-space-2);
     padding: var(--bui-space-2);
-  }
-  /* Under the narrow breakpoint (see NARROW_QUERY in useNarrowViewport.ts) an
-     open sidebar floats over the conversation instead of squeezing it. */
-  @media (max-width: 900px) {
-    .sidebar:not([data-collapsed='true']) {
-      position: absolute;
-      z-index: 10;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: min(20rem, 85%);
-      box-shadow: 0 0 16px rgb(0 0 0 / 30%);
-    }
+    border-radius: var(--bui-radius-2);
+    background-color: var(--bui-bg-neutral-1);
   }
 }

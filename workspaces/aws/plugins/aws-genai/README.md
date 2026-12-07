@@ -113,12 +113,13 @@ link to a concrete agent path from your app's nav content, for example:
 
 A second chat page, built with Assistant UI, is mounted per agent at
 `/aws-genai-assistant/:agentName` next to the historical page. It is laid out
-like a chat app: a history sidebar on the left (search, collapse, **New chat**,
-conversations grouped by recency with rename, pin and delete), a centered
-conversation with your messages as pills and the answers as plain markdown, and a
-floating composer with a **+** popover for the grouped tools and search indexes
-and their per-tool switches, and a model button whose popover shows the model
-status with an opt-in connection check. The deprecated `AgentChatPage` export of
+like the Software Catalog page: a header with the agent name and a **New chat**
+button, a filter column on the left (read-only Agent and Model fields, search, an
+All/Pinned filter and the conversations grouped by recency with rename, pin and
+delete), and a card with the centered conversation (your messages as pills, the
+answers as plain markdown) and the composer docked at its bottom, with a **+**
+popover for the grouped tools and search indexes and their per-tool switches. The
+Model field opens the model status with an opt-in connection check. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 

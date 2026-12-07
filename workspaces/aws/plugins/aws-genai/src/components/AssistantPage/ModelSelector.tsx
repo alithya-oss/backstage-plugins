@@ -13,31 +13,36 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, DialogTrigger, Popover } from '@backstage/ui';
+import { Button, DialogTrigger, Popover, Text } from '@backstage/ui';
 import { RiArrowDownSLine } from '@remixicon/react';
 import { ModelStatusCard } from './ModelStatusCard';
 import type { ModelStatusState } from './useAgentCatalogs';
-import styles from './Composer.module.css';
+import styles from './HistorySidebar.module.css';
 /**
- * Shows the model the agent runs on. It is read-only: the agent comes from
- * the route, so there is nothing to switch. The popover holds the status and
- * the opt-in connection check.
+ * The read-only Model field of the filter column. It shows the model the
+ * agent runs on: the agent comes from the route, so there is nothing to
+ * switch. The popover holds the status and the opt-in connection check.
  */
 export const ModelSelector = ({ model }: { model: ModelStatusState }) => (
-  <DialogTrigger>
-    <Button
-      size="small"
-      variant="tertiary"
-      className={styles.modelButton}
-      iconEnd={<RiArrowDownSLine />}
-      aria-label={`Model: ${model.status?.modelId ?? 'unknown'}`}
-    >
-      {model.status?.modelId ?? 'Model'}
-    </Button>
-    <Popover placement="top end" aria-label="Model status" hideArrow>
-      <div className={styles.modelPanel}>
-        <ModelStatusCard model={model} />
-      </div>
-    </Popover>
-  </DialogTrigger>
+  <div className={styles.field}>
+    <Text variant="body-medium" weight="bold">
+      Model
+    </Text>
+    <DialogTrigger>
+      <Button
+        size="medium"
+        variant="secondary"
+        className={styles.modelButton}
+        iconEnd={<RiArrowDownSLine />}
+        aria-label={`Model: ${model.status?.modelId ?? 'unknown'}`}
+      >
+        {model.status?.modelId ?? 'Model'}
+      </Button>
+      <Popover placement="bottom start" aria-label="Model status" hideArrow>
+        <div className={styles.modelPanel}>
+          <ModelStatusCard model={model} />
+        </div>
+      </Popover>
+    </DialogTrigger>
+  </div>
 );
