@@ -26,16 +26,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref }}
 
-      - name: Calculate number of commits in PR
-        id: calculate-commits
-        env:
-          COMMITS: ${{ github.event.pull_request.commits }}
-        run: echo "NUMBER_OF_COMMITS=$(($COMMITS + 1))" >> $GITHUB_ENV
       - name: Checkout head branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
-          # Needed for diff
-          fetch-depth: ${{ env.NUMBER_OF_COMMITS }}
+          # Full history so `git diff origin/<base>...` can find the merge base
+          # even when the base branch moved ahead of the PR branch.
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
