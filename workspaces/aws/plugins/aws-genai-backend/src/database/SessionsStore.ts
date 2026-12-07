@@ -363,6 +363,8 @@ export class DatabaseSessionStore implements SessionStore {
       .orderBy([
         { column: 'pinned', order: 'desc' },
         { column: 'last_activity', order: 'desc' },
+        { column: 'created', order: 'desc' },
+        { column: 'session_id', order: 'desc' },
       ])
       .limit(bounded);
 
