@@ -136,8 +136,11 @@ Covers every requirement of `conversation-history`.
       ended conversation readable but not continuable. Verify with tests —
       scenarios _A conversation is continued_, _A conversation is ended_, _A
       conversation of another user is named_.
-- [ ] 5.7 Add a changeset for `aws-genai-backend` covering groups 3–5: the new
+- [x] 5.7 Add a changeset for `aws-genai-backend` covering groups 3–5: the new
       routes, the new config block, the migration and the action inputs.
+      Delivered as three changesets, one per slice: `aws-genai-backend-agent-tools`,
+      `aws-genai-backend-search-index-scope` and
+      `aws-genai-backend-conversation-history`.
 
 ## 6. Streaming client and Assistant UI runtime adapter
 
