@@ -1,5 +1,15 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.3.1
+
+### Patch Changes
+
+- af1c7a2: Add the conversation surface of the Assistant UI page: composer, thread, markdown replies, a single catch-all tool invocation renderer and run failures shown as page state above the composer.
+- f006dfb: Add a side panel to the Assistant UI page. It switches the agent's tools and search indexes on or off for the next run, lists the user's recent conversations newest first, opens one or starts a new one, and collapses behind a toggle on narrow screens.
+- 6808b64: Add the streaming client reads (tools, search indexes, conversations) and the Assistant UI `ExternalStoreAdapter` state layer behind the new assistant page. Existing `AgentApi` methods are unchanged.
+- Updated dependencies [3b0af82]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes
