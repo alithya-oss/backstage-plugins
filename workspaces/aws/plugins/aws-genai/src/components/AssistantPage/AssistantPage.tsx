@@ -297,23 +297,26 @@ export const AssistantPageContent = ({
                 {cardTitle}
               </Text>
             </div>
-            <Thread />
-            <div className={styles.footer}>
-              {error && <RunErrorBanner error={error} />}
-              <Composer
-                tools={tools}
-                indexes={indexes}
-                disabledTools={disabledTools}
-                disabledIndexes={disabledIndexes}
-                onToggleTool={(key, enabled) => {
-                  setSwitchedOff(set => withMember(set, key, !enabled));
-                  setSwitchedOn(set => withMember(set, key, enabled));
-                }}
-                onToggleIndex={(type, enabled) =>
-                  setDisabledIndexes(set => withMember(set, type, !enabled))
-                }
-              />
-            </div>
+            <Thread
+              footer={
+                <>
+                  {error && <RunErrorBanner error={error} />}
+                  <Composer
+                    tools={tools}
+                    indexes={indexes}
+                    disabledTools={disabledTools}
+                    disabledIndexes={disabledIndexes}
+                    onToggleTool={(key, enabled) => {
+                      setSwitchedOff(set => withMember(set, key, !enabled));
+                      setSwitchedOn(set => withMember(set, key, enabled));
+                    }}
+                    onToggleIndex={(type, enabled) =>
+                      setDisabledIndexes(set => withMember(set, type, !enabled))
+                    }
+                  />
+                </>
+              }
+            />
           </section>
         </div>
       </Container>

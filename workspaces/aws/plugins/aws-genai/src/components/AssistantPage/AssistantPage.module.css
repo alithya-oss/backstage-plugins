@@ -31,20 +31,17 @@
     background-color: var(--bui-bg-app, var(--bui-bg-neutral-1));
     box-shadow: 0 0 16px rgb(0 0 0 / 30%);
   }
+  /* No card, like Gemini: the conversation sits on the page background. */
   .card {
     display: flex;
     flex-direction: column;
     min-width: 0;
     height: calc(100vh - 14rem);
     min-height: 30rem;
-    overflow: hidden;
-    border: 1px solid var(--bui-border-1);
-    border-radius: var(--bui-radius-3);
-    background-color: var(--bui-bg-neutral-1);
   }
   .cardHeader {
     flex: 0 0 auto;
-    padding: var(--bui-space-3) var(--bui-space-4);
+    padding: var(--bui-space-1) 0 var(--bui-space-3);
     border-bottom: 1px solid var(--bui-border-1);
   }
   .cardHeader > h3 {
@@ -52,16 +49,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .footer {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: var(--bui-space-2);
-    width: 100%;
-    max-width: 52rem;
-    margin-inline: auto;
-    padding: var(--bui-space-2) var(--bui-space-4) var(--bui-space-3);
   }
   @media (max-width: 900px) {
     .layout {

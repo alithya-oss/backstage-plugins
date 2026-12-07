@@ -63,8 +63,8 @@ existing toolkit configuration keeps working.
 
 Supersedes the sidebar, rail and floating-composer parts of the Gemini-style layout.
 `AssistantPageContent` renders a `Header` (title, primary New chat button) and a
-`Container` with a CSS grid: a 270 px filter column (`HistorySidebar`) and a fluid white
-card (header with the conversation title, `Thread`, docked `Composer`). The grid is one
+`Container` with a CSS grid: a 270 px filter column (`HistorySidebar`) and a fluid, card-less
+conversation area on the page background (plain title header, `Thread`, floating `Composer`; no card, like Gemini). The grid is one
 column under 900 px (`NARROW_QUERY`), where the column opens in a drawer from a
 "Conversations" button and closes on selection. The collapse state and the
 `aws-genai.sidebar.collapsed` key are gone. `UserListPicker` and `CatalogFilterLayout`

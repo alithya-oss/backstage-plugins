@@ -15,6 +15,7 @@
     border: 1px solid var(--bui-border-1);
     border-radius: var(--bui-radius-4);
     background-color: var(--bui-bg-neutral-1);
+    box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
   }
   .root:focus-within {
     border-color: var(--bui-ring);

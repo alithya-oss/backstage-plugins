@@ -12,7 +12,8 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    padding: var(--bui-space-4);
+    /* Room for the floating composer so the last message is never hidden. */
+    padding: var(--bui-space-4) 0 12rem;
     overflow-y: auto;
   }
   .column {
@@ -52,17 +53,40 @@
     min-width: 0;
     overflow-x: auto;
   }
-  .scrollToBottom {
+  .floating {
     position: absolute;
-    bottom: var(--bui-space-3);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    padding-bottom: var(--bui-space-3);
+    pointer-events: none;
+  }
+  .floatingInner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+    width: 100%;
+    max-width: 48rem;
+    pointer-events: auto;
+  }
+  .scrollAnchor {
+    position: absolute;
+    bottom: 100%;
     left: 50%;
+    display: flex;
+    margin-bottom: var(--bui-space-2);
+    transform: translateX(-50%);
+  }
+  .scrollToBottom {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
     padding: 0;
-    transform: translateX(-50%);
     border: 1px solid var(--bui-border-1);
     border-radius: 50%;
     background-color: var(--bui-bg-neutral-1);

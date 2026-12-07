@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { ReactNode } from 'react';
 import {
   MessagePrimitive,
   ThreadPrimitive,
@@ -63,7 +64,7 @@ const AssistantMessage = () => {
  * in a centered column, an indication while a run is in flight and a button
  * that scrolls back down.
  */
-export const Thread = () => {
+export const Thread = ({ footer }: { footer?: ReactNode }) => {
   const isRunning = useAuiState(state => state.thread.isRunning);
 
   return (
@@ -91,14 +92,21 @@ export const Thread = () => {
           )}
         </div>
       </ThreadPrimitive.Viewport>
-      {/* The primitive disables this control while the thread is at the
-          bottom, and the style hides it then. */}
-      <ThreadPrimitive.ScrollToBottom
-        className={styles.scrollToBottom}
-        aria-label="Scroll to bottom"
-      >
-        <RiArrowDownLine aria-hidden size={20} />
-      </ThreadPrimitive.ScrollToBottom>
+      <div className={styles.floating}>
+        <div className={styles.floatingInner}>
+          <div className={styles.scrollAnchor}>
+            {/* The primitive disables this control while the thread is at the
+              bottom, and the style hides it then. */}
+            <ThreadPrimitive.ScrollToBottom
+              className={styles.scrollToBottom}
+              aria-label="Scroll to bottom"
+            >
+              <RiArrowDownLine aria-hidden size={20} />
+            </ThreadPrimitive.ScrollToBottom>
+          </div>
+          {footer}
+        </div>
+      </div>
     </ThreadPrimitive.Root>
   );
 };
