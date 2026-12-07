@@ -218,9 +218,17 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
             { role: 'user', content: `prompt ${id}` },
           ]);
         }
+        // Control the timestamps: 'a' is oldest, 'b' and 'c' tie exactly, so
+        // the stable tie-breaker (newest id first) decides their order.
         await knex('chat_sessions')
           .where({ session_id: 'a' })
           .update({ last_activity: new Date('2020-01-01T00:00:00Z') });
+        await knex('chat_sessions')
+          .whereIn('session_id', ['b', 'c'])
+          .update({
+            created: new Date('2021-01-01T00:00:00Z'),
+            last_activity: new Date('2021-01-01T00:00:00Z'),
+          });
         expect(await store.setPinned('agent', 'a', alice, true)).toBe(true);
         expect(await store.renameSession('agent', 'b', alice, 'Renamed')).toBe(
           true,
