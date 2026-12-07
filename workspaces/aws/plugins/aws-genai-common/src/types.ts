@@ -105,10 +105,28 @@ export interface ChatSession {
  * @public
  */
 export interface AgentToolDescriptor {
-  /** Name of the underlying action, as named by the agent's allowlist. */
+  /**
+   * Name of the underlying action. Use `id` to identify the tool when it is
+   * present, as names are only unique within a plugin.
+   */
   name: string;
+  /** ID of the action in the actions registry, such as `catalog:get-entity`. */
+  id?: string;
+  /** Plugin that registered the action. */
+  pluginId?: string;
   title: string;
   description?: string;
+  /**
+   * What the tool is. Absent means an action, which is what a server that
+   * predates this field advertises.
+   */
+  kind?: 'action' | 'agent';
+  /** Registry attributes of the action. Absent for agents. */
+  attributes?: {
+    readOnly: boolean;
+    destructive: boolean;
+    idempotent: boolean;
+  };
 }
 
 /**
@@ -174,4 +192,30 @@ export interface ConversationSummary {
   lastActivity: string;
   /** ISO 8601 timestamp, set once the conversation was ended. */
   ended?: string;
+  /** Whether the user pinned the conversation to the top of the list. */
+  pinned?: boolean;
+}
+/**
+ * Which model backs an agent, and what is known about its availability.
+ *
+ * Never carries credentials: no API key, AWS profile or URL user information.
+ *
+ * @public
+ */
+export interface AgentModelStatus {
+  /** Model provider, for example `bedrock`, `openai` or `ollama`. */
+  provider: string;
+  modelId?: string;
+  region?: string;
+  /** Endpoint of the model service, without user information or query. */
+  baseUrl?: string;
+  /**
+   * `configured` is what the configuration says, `connected` and
+   * `unreachable` are the outcome of a connection check, `unknown` means the
+   * agent type does not describe its model.
+   */
+  status: 'configured' | 'connected' | 'unreachable' | 'unknown';
+  /** ISO 8601 timestamp of the connection check that produced the status. */
+  checkedAt?: string;
+  message?: string;
 }

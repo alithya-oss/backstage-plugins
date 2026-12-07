@@ -1,9 +1,12 @@
 # Assistant page
 
 The plugin ships a second chat page next to the historical one. It is built with
-[Assistant UI](https://www.assistant-ui.com/) and adds a side panel to switch the
-agent's tools and search indexes on or off for the next run, and to reopen recent
-conversations. The historical chat page is unchanged and stays available.
+[Assistant UI](https://www.assistant-ui.com/) and adds a conversation history and a composer to switch the
+agent's tools and search indexes on or off for the next run, to see which model
+the agent uses, and to manage past conversations. The historical chat page at
+`/aws-genai/:agentName` keeps its own UI. The deprecated `AgentChatPage` export of
+the old frontend system renders this page, so it needs the `:agentName` route
+parameter.
 
 ## Route and navigation
 
@@ -35,10 +38,73 @@ entries should use distinct icons:
 An application that upgrades the plugin and mounts only the historical page
 behaves as before.
 
+## Layout
+
+The page follows the Software Catalog page and fills the content area of Backstage,
+in the light and the dark theme. A header shows the agent's name with a primary
+**New chat** button. Below it, a filter column on the left and a white card with the
+conversation on the right.
+
+### Filter column
+
+The column has no card. It holds the read-only **Agent** field and the read-only
+**Model** field, a **Search** field with a clear button, a **Show** select
+(**All** or **Pinned**) and the conversations. The search matches conversation
+titles. Conversations are grouped as **PINNED**, **TODAY**, **YESTERDAY**,
+**PREVIOUS 7 DAYS** and **EARLIER**, and the group names follow your local
+calendar. Each group is a grey box with its number of conversations on the header
+and one white row per conversation, truncated with an ellipsis; the open one is
+highlighted. The menu on each row offers **Rename**, **Pin** or **Unpin**, and
+**Delete**. Deleting asks for confirmation and is permanent: the conversation and
+its messages are removed and cannot be resumed. Deleting the conversation you are
+viewing starts a new chat. Conversations belong to the signed-in user.
+
+Under 900 px the column is hidden and a **Conversations** button above the card
+opens it as a drawer. Choosing a conversation closes the drawer.
+
+### Conversation
+
+The card header shows the title of the open conversation, or **New chat**. The
+conversation is a centered column. Your messages are right-aligned pills; the
+assistant's answers are not in a bubble but run the width of the column as
+formatted markdown (headings, tables, code). A round button above the composer
+scrolls back down when you have scrolled up.
+
+### Composer
+
+The composer is docked at the bottom of the card with the input, a **+** button
+and a chip (for example `3 of 4 tools`) that both open the tools popover, and Send (Cancel while a run is in flight). A line under the card reminds you that
+the assistant can make mistakes and acts only through the tools you enable.
+
+- **Tools.** The popover lists the actions discovered from the actions registry,
+  grouped by the plugin that registered them (for example `catalog`), with peer
+  agents in an **Agents** group. Each tool shows its registry ID, title,
+  description and attributes (read-only, destructive, idempotent). Each group expands, shows
+  how many tools it holds and how many are enabled (`3 tools · 2 of 3 enabled`),
+  and each tool has its own switch. Destructive tools, which only appear when the
+  adopter opted in, start switched off. A switch limits the next run only; it never
+  grants an action the agent's `tools` filter does not already grant. The same popover
+  lists the **search indexes** with their switches.
+- **Model.** The **Model** field in the filter column shows the model ID. It is
+  read-only: the agent comes from the page's route, so the model cannot be
+  switched. Its popover shows the
+  provider, the model ID, the region (Bedrock) or base URL (OpenAI, Ollama) and a
+  badge. On load the badge reads _Configured_: it reflects the configuration and
+  no call is made. **Check connection** asks the backend to probe the model
+  service and turns the badge into _Connected_ or _Unreachable_. The probe runs
+  only when you press the button, times out after 5 seconds and its result is
+  cached for 30 seconds. Bedrock is never probed, because that would cost tokens,
+  so it stays _Configured_. API keys, AWS profile names and credentials are never
+  sent to the browser, and the base URL is shown without user information or
+  query string.
+
+The page has no microphone or attachment controls, because the backend does not
+support them.
+
 ## Search indexes
 
 Backstage cannot list the indexes a search backend has collators for, so the
-indexes offered in the side panel are declared in configuration:
+indexes offered in the tools popover are declared in configuration:
 
 ```yaml
 genai:
@@ -59,8 +125,8 @@ genai:
 registry actions that read the index. When the block is unset, the page offers
 the two indexes covered by the built-in search actions: `software-catalog` and
 `techdocs`. Switching an index off removes the actions that read it from the next
-run. An agent can never reach an action its `genai.agents.<name>.actions`
-allowlist does not grant.
+run. An agent can never reach an action its `genai.agents.<name>.tools` filter does
+not grant.
 
 ## Deployment order
 
@@ -75,7 +141,7 @@ An older frontend keeps working against a newer backend, because it sends none o
 the new request fields and receives none of the new events. A newer frontend
 against an older backend asks for endpoints that do not exist. No configuration is
 required: without `genai.search.indexes` the two core indexes are offered, and
-without `enabledActions` a run reaches everything its allowlist already allowed.
+without `enabledActions` a run reaches everything the agent's tool filter already allowed.
 
 ## Not included
 

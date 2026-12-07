@@ -15,6 +15,7 @@
  */
 
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   ChatSession,
@@ -35,7 +36,10 @@ export interface AgentService {
   /**
    * The search indexes the named agent's tools may reach.
    */
-  getSearchIndexes(agentName: string): SearchIndexDescriptor[];
+  getSearchIndexes(
+    agentName: string,
+    credentials: BackstageCredentials,
+  ): Promise<SearchIndexDescriptor[]>;
 
   stream(
     userMessage: string,
@@ -102,4 +106,28 @@ export interface AgentService {
     sessionId: string;
     credentials: BackstageCredentials;
   }): Promise<ConversationTurn[] | undefined>;
+  /** The model behind the agent, from configuration. Throws NotFoundError for an unknown agent. */
+  getModelStatus(agentName: string): AgentModelStatus;
+  /** Probes the model service, cached for a short time. Throws NotFoundError for an unknown agent. */
+  checkModel(agentName: string): Promise<AgentModelStatus>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  renameConversation(options: {
+    agentName: string;
+    sessionId: string;
+    title: string;
+    credentials: BackstageCredentials;
+  }): Promise<void>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  setConversationPinned(options: {
+    agentName: string;
+    sessionId: string;
+    pinned: boolean;
+    credentials: BackstageCredentials;
+  }): Promise<void>;
+  /** Throws NotFoundError when the user owns no such conversation. */
+  deleteConversation(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials;
+  }): Promise<void>;
 }

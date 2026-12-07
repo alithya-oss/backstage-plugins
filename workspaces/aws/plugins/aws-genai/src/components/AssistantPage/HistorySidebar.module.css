@@ -1,0 +1,115 @@
+@layer components {
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-4);
+    min-width: 0;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-1);
+  }
+  .modelButton {
+    justify-content: space-between;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .modelPanel {
+    width: 20rem;
+    max-width: 100%;
+  }
+  .scroll {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+    width: 100%;
+    padding: var(--bui-space-3);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-neutral-2);
+  }
+  .groupHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .groupTitle {
+    margin: 0;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-1);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-1);
+    border-radius: var(--bui-radius-2);
+    background-color: var(--bui-bg-neutral-1);
+  }
+  .row:hover,
+  .row:focus-within {
+    background-color: var(--bui-bg-neutral-3);
+  }
+  .conversation {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--bui-space-1);
+    min-width: 0;
+    padding: var(--bui-space-2) var(--bui-space-3);
+    border: 0;
+    border-radius: var(--bui-radius-2);
+    background: transparent;
+    color: var(--bui-fg-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    &[aria-current='true'] {
+      background-color: var(--bui-bg-neutral-4, var(--bui-bg-neutral-3));
+      font-weight: var(--bui-font-weight-bold);
+    }
+    &:disabled {
+      cursor: progress;
+      opacity: 0.6;
+    }
+  }
+  .conversationTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rowMenu {
+    flex: 0 0 auto;
+    opacity: 0;
+  }
+  .row:hover .rowMenu,
+  .row:focus-within .rowMenu,
+  .rowMenu[aria-expanded='true'] {
+    opacity: 1;
+  }
+  .rowEdit {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--bui-space-2);
+    padding: var(--bui-space-2);
+    border-radius: var(--bui-radius-2);
+    background-color: var(--bui-bg-neutral-1);
+  }
+}

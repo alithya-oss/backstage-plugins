@@ -20,21 +20,25 @@ import {
   useExternalStoreRuntime,
 } from '@assistant-ui/react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Button } from '@backstage/ui';
+import { Button, Container, Header, Text } from '@backstage/ui';
+import { RiAddLine, RiMenuLine } from '@remixicon/react';
 import { useParams } from 'react-router-dom';
 import { agentApiRef } from '../../api';
 import { Composer } from './Composer';
+import { conversationTitle } from './filterConversations';
 import { RunErrorBanner } from './RunErrorBanner';
-import { SidePanel } from './SidePanel';
+import { HistorySidebar } from './HistorySidebar';
 import { Thread } from './Thread';
 import {
   useAgentTools,
   useConversations,
+  useModelStatus,
   useSearchIndexes,
 } from './useAgentCatalogs';
 import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
 import { useNarrowViewport } from './useNarrowViewport';
 import styles from './AssistantPage.module.css';
+import { toolKey } from './ToolGroups';
 
 /** Adds or removes `value` without mutating the set. */
 function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
@@ -47,12 +51,23 @@ function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
   return next;
 }
 
+/** Props of {@link AssistantPageContent}. */
+export interface AssistantPageContentProps {
+  /** Title of the page header; defaults to the name of the agent. */
+  title?: string;
+}
+
 /**
- * Body of the Assistant UI page: the conversation thread, the run failure when
- * there is one, the composer, and the side panel, over the runtime that
- * {@link useAssistantThread} feeds.
+ * Body of the Assistant UI page, laid out like the Software Catalog page: a
+ * header with a New chat button, a filter column with the agent, the model and
+ * the conversation history, and beside it a card with the conversation thread
+ * in a centered column, the run failure when there is one and the docked
+ * composer, over the runtime that {@link useAssistantThread} feeds. Under the
+ * narrow breakpoint the filter column opens as a drawer.
  */
-export const AssistantPageContent = () => {
+export const AssistantPageContent = ({
+  title: pageTitle,
+}: AssistantPageContentProps) => {
   const { agentName } = useParams() as { agentName?: string };
   if (!agentName) {
     throw new Error('agent name is not defined');
@@ -62,27 +77,48 @@ export const AssistantPageContent = () => {
   const tools = useAgentTools(agentName);
   const indexes = useSearchIndexes(agentName);
   const conversations = useConversations(agentName);
+  const model = useModelStatus(agentName);
+  const [conversationActionError, setConversationActionError] = useState<
+    string | undefined
+  >();
 
   // The user switches things off, so everything the backend advertises starts
   // enabled, including what it advertises after a retry.
-  const [disabledTools, setDisabledTools] = useState<ReadonlySet<string>>(
+  // Destructive tools, which the backend only advertises when the adopter opted
+  // in, start disabled: the user switches them on.
+  const [switchedOff, setSwitchedOff] = useState<ReadonlySet<string>>(
     new Set(),
+  );
+  const [switchedOn, setSwitchedOn] = useState<ReadonlySet<string>>(new Set());
+  const disabledTools = useMemo(
+    () =>
+      new Set(
+        tools.items
+          .filter(t => {
+            const key = toolKey(t);
+            return (
+              switchedOff.has(key) ||
+              (t.attributes?.destructive === true && !switchedOn.has(key))
+            );
+          })
+          .map(toolKey),
+      ),
+    [tools.items, switchedOff, switchedOn],
   );
   const [disabledIndexes, setDisabledIndexes] = useState<ReadonlySet<string>>(
     new Set(),
   );
   const [isOpeningConversation, setIsOpeningConversation] = useState(false);
   const [openError, setOpenError] = useState<string | undefined>();
-  const [panelOpen, setPanelOpen] = useState(false);
   const isNarrow = useNarrowViewport();
-
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // An unloaded catalogue sends nothing: the run falls back to everything the
   // agent is configured with, as it did before the panel existed.
   const enabledActions = useMemo(
     () =>
       tools.error || tools.isLoading
         ? undefined
-        : tools.items.map(t => t.name).filter(n => !disabledTools.has(n)),
+        : tools.items.map(toolKey).filter(n => !disabledTools.has(n)),
     [tools.items, tools.error, tools.isLoading, disabledTools],
   );
   const enabledSearchIndexes = useMemo(
@@ -118,6 +154,8 @@ export const AssistantPageContent = () => {
 
   const selectConversation = useCallback(
     async (sessionId: string) => {
+      // A drawer gets out of the way of the conversation it opens.
+      setDrawerOpen(false);
       selection.current += 1;
       const mine = selection.current;
       setIsOpeningConversation(true);
@@ -147,57 +185,141 @@ export const AssistantPageContent = () => {
     selection.current += 1;
     setIsOpeningConversation(false);
     setOpenError(undefined);
+    setDrawerOpen(false);
     startNewConversation();
   }, [startNewConversation]);
 
+  // A change to a stored conversation is followed by a fresh list.
+  const changeConversation = useCallback(
+    async (action: () => Promise<void>, failure: string) => {
+      setConversationActionError(undefined);
+      try {
+        await action();
+      } catch {
+        setConversationActionError(failure);
+      } finally {
+        refreshConversations();
+      }
+    },
+    [refreshConversations],
+  );
+  const renameConversation = useCallback(
+    (sessionId: string, title: string) =>
+      changeConversation(
+        () => agentApi.renameConversation(agentName, sessionId, title),
+        'The conversation could not be renamed.',
+      ),
+    [agentApi, agentName, changeConversation],
+  );
+  const pinConversation = useCallback(
+    (sessionId: string, pinned: boolean) =>
+      changeConversation(
+        () => agentApi.setConversationPinned(agentName, sessionId, pinned),
+        'The conversation could not be updated.',
+      ),
+    [agentApi, agentName, changeConversation],
+  );
+  const deleteConversation = useCallback(
+    (sessionId: string) =>
+      changeConversation(async () => {
+        await agentApi.deleteConversation(agentName, sessionId);
+        if (sessionId === thread.sessionId) {
+          newConversation();
+        }
+      }, 'The conversation could not be deleted.'),
+    [
+      agentApi,
+      agentName,
+      changeConversation,
+      thread.sessionId,
+      newConversation,
+    ],
+  );
   const error =
     thread.error ??
     (openError ? { kind: 'agent' as const, message: openError } : undefined);
 
+  const activeConversation = conversations.items.find(
+    c => c.sessionId === thread.sessionId,
+  );
+  const cardTitle = activeConversation
+    ? conversationTitle(activeConversation)
+    : 'New chat';
+  const sidebar = (
+    <HistorySidebar
+      agentName={agentName}
+      model={model}
+      conversations={conversations}
+      activeSessionId={thread.sessionId}
+      isOpeningConversation={isOpeningConversation}
+      onSelectConversation={selectConversation}
+      onRenameConversation={renameConversation}
+      onPinConversation={pinConversation}
+      onDeleteConversation={deleteConversation}
+      conversationActionError={conversationActionError}
+    />
+  );
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className={styles.page}>
-        {isNarrow && (
-          <div className={styles.toggleBar}>
-            <Button
-              size="small"
-              variant="secondary"
-              aria-expanded={panelOpen}
-              onPress={() => setPanelOpen(open => !open)}
-            >
-              {panelOpen ? 'Hide settings' : 'Show settings'}
-            </Button>
-          </div>
-        )}
+      <Header
+        title={pageTitle ?? agentName}
+        customActions={
+          <Button
+            variant="primary"
+            iconStart={<RiAddLine />}
+            onPress={newConversation}
+          >
+            New chat
+          </Button>
+        }
+      />
+      <Container className={styles.container}>
         <div className={styles.layout}>
-          <div className={styles.conversation}>
-            <Thread />
-            <div className={styles.footer}>
-              {error && <RunErrorBanner error={error} />}
-              <Composer />
+          {isNarrow ? (
+            <div className={styles.drawerAnchor}>
+              <Button
+                size="small"
+                variant="secondary"
+                iconStart={<RiMenuLine />}
+                aria-expanded={drawerOpen}
+                onPress={() => setDrawerOpen(open => !open)}
+              >
+                Conversations
+              </Button>
+              {drawerOpen && <div className={styles.drawer}>{sidebar}</div>}
             </div>
-          </div>
-          {(!isNarrow || panelOpen) && (
-            <SidePanel
-              tools={tools}
-              indexes={indexes}
-              conversations={conversations}
-              disabledTools={disabledTools}
-              disabledIndexes={disabledIndexes}
-              onToggleTool={(name, enabled) =>
-                setDisabledTools(set => withMember(set, name, !enabled))
-              }
-              onToggleIndex={(type, enabled) =>
-                setDisabledIndexes(set => withMember(set, type, !enabled))
-              }
-              activeSessionId={thread.sessionId}
-              isOpeningConversation={isOpeningConversation}
-              onSelectConversation={selectConversation}
-              onNewConversation={newConversation}
-            />
+          ) : (
+            <div className={styles.filters}>{sidebar}</div>
           )}
+          <section className={styles.card} aria-label="Conversation">
+            <div className={styles.cardHeader}>
+              <Text as="h3" variant="title-x-small" weight="bold">
+                {cardTitle}
+              </Text>
+            </div>
+            <Thread
+              footer={
+                <>
+                  {error && <RunErrorBanner error={error} />}
+                  <Composer
+                    tools={tools}
+                    indexes={indexes}
+                    disabledTools={disabledTools}
+                    disabledIndexes={disabledIndexes}
+                    onToggleTool={(key, enabled) => {
+                      setSwitchedOff(set => withMember(set, key, !enabled));
+                      setSwitchedOn(set => withMember(set, key, enabled));
+                    }}
+                    onToggleIndex={(type, enabled) =>
+                      setDisabledIndexes(set => withMember(set, type, !enabled))
+                    }
+                  />
+                </>
+              }
+            />
+          </section>
         </div>
-      </div>
+      </Container>
     </AssistantRuntimeProvider>
   );
 };

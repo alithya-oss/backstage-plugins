@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// langfuse-langchain loads an ESM dynamic import that crashes the jest worker
+jest.mock('langfuse-langchain', () => ({ CallbackHandler: jest.fn() }));
+
+import { MemorySaver } from '@langchain/langgraph';
+import { LangGraphReactAgentType } from './LangGraphReactAgentType';
+import { LangGraphAgentConfig } from './config';
+
+function makeAgent(model: Partial<LangGraphAgentConfig>) {
+  return new LangGraphReactAgentType(
+    {} as any,
+    {} as any,
+    [],
+    new MemorySaver(),
+    { messagesMaxTokens: 100, ...model },
+    { memory: 'in-memory', recursionLimit: 25 },
+    {},
+  );
+}
+
+describe('LangGraphReactAgentType model status', () => {
+  const fetchMock = jest.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    jest.spyOn(global, 'fetch').mockImplementation(fetchMock);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('describes each provider without credentials', () => {
+    const openai = makeAgent({
+      openai: {
+        apiKey: 'sk-secret',
+        modelName: 'gpt-x',
+        baseUrl: 'https://user:pw@llm.example.com/v1/?token=abc#frag',
+      },
+    }).describeModel();
+    expect(openai).toEqual({
+      provider: 'openai',
+      modelId: 'gpt-x',
+      baseUrl: 'https://llm.example.com/v1',
+      status: 'configured',
+    });
+    expect(JSON.stringify(openai)).not.toMatch(/sk-secret|pw|token/);
+
+    expect(
+      makeAgent({
+        ollama: { model: 'llama3', baseUrl: 'http://localhost:11434' },
+      }).describeModel(),
+    ).toEqual({
+      provider: 'ollama',
+      modelId: 'llama3',
+      baseUrl: 'http://localhost:11434',
+      status: 'configured',
+    });
+    expect(
+      makeAgent({
+        bedrock: {
+          modelId: 'model-1',
+          region: 'eu-west-1',
+          profile: 'secret-profile',
+        },
+      }).describeModel(),
+    ).toEqual({
+      provider: 'bedrock',
+      modelId: 'model-1',
+      region: 'eu-west-1',
+      status: 'configured',
+    });
+  });
+
+  it('checks ollama and openai services and reports a generic failure', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200 });
+    const ollama = await makeAgent({
+      ollama: { model: 'llama3', baseUrl: 'http://localhost:11434/' },
+    }).checkModel(new AbortController().signal);
+    expect(ollama.status).toBe('connected');
+    expect(ollama.checkedAt).toBeDefined();
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:11434/api/tags');
+
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 });
+    const openai = makeAgent({ openai: { apiKey: 'sk-secret' } });
+    const rejected = await openai.checkModel(new AbortController().signal);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.openai.com/v1/models');
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({
+      Authorization: 'Bearer sk-secret',
+    });
+    expect(rejected.status).toBe('unreachable');
+
+    fetchMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.0.0.1'));
+    const failed = await openai.checkModel(new AbortController().signal);
+    expect(failed.status).toBe('unreachable');
+    expect(JSON.stringify(failed)).not.toMatch(/sk-secret|ECONNREFUSED|10\.0/);
+  });
+
+  it('makes no outbound call for bedrock', async () => {
+    const result = await makeAgent({
+      bedrock: { modelId: 'model-1', region: 'eu-west-1' },
+    }).checkModel(new AbortController().signal);
+    expect(result.status).toBe('configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

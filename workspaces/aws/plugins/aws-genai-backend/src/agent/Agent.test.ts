@@ -18,6 +18,7 @@ import { Agent } from './Agent';
 import {
   AgentConfig,
   AgentTypeFactory,
+  PeerAgentTool,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef } from '@backstage/catalog-model';
@@ -348,6 +349,77 @@ describe('Agent', () => {
     });
   });
 
+  describe('listTools', () => {
+    const action = (pluginId: string, name: string, destructive = false) => ({
+      id: `${pluginId}:${name}`,
+      pluginId,
+      name,
+      title: `Title ${name}`,
+      description: `About ${name}`,
+      schema: { input: { type: 'object', properties: {} }, output: {} },
+      attributes: { readOnly: !destructive, destructive, idempotent: true },
+    });
+    const registry = {
+      list: jest.fn().mockResolvedValue({
+        actions: [
+          action('catalog', 'get-entity'),
+          action('catalog', 'unregister', true),
+          action('aws-genai', 'invoke-agent'),
+        ],
+      }),
+    };
+
+    it('lists the registry actions with real ids, titles and attributes', async () => {
+      const agent = new Agent(
+        mockDefaultAgentConfig,
+        {} as any,
+        mockLogger,
+        registry as any,
+      );
+      expect(await agent.listTools(credentials)).toEqual([
+        {
+          name: 'get-entity',
+          id: 'catalog:get-entity',
+          pluginId: 'catalog',
+          title: 'Title get-entity',
+          description: 'About get-entity',
+          kind: 'action',
+          attributes: { readOnly: true, destructive: false, idempotent: true },
+        },
+      ]);
+      expect(await agent.getGrantedActionNames(credentials)).toEqual([
+        'catalog:get-entity',
+        'get-entity',
+      ]);
+    });
+
+    it('applies the configured filter and runs only the enabled ids', async () => {
+      const mockAgentType = {
+        stream: jest.fn().mockResolvedValue(new ReadableStream()),
+      };
+      const agent = new Agent(
+        {
+          ...mockDefaultAgentConfig,
+          actionFilter: { include: ['catalog:*'], attributes: {} },
+        },
+        mockAgentType as any,
+        mockLogger,
+        registry as any,
+      );
+      const tools = await agent.listTools(credentials);
+      expect(tools.map(t => t.id)).toEqual([
+        'catalog:get-entity',
+        'catalog:unregister',
+      ]);
+      await agent.stream('Hi', 's', true, [], {
+        credentials,
+        enabledActions: ['catalog:unregister'],
+      });
+      expect(
+        mockAgentType.stream.mock.calls[0][3].map((a: any) => a.id),
+      ).toEqual(['catalog:unregister']);
+    });
+  });
   describe('sync', () => {
     it('should call agentType.sync with correct parameters', async () => {
       const mockAgentType = {
@@ -439,21 +511,57 @@ describe('Agent', () => {
     const offered = (agentType: { stream: jest.Mock }) =>
       agentType.stream.mock.calls[0][3].map((a: { name: string }) => a.name);
 
-    it('lists the allowlisted tools with name, title and description', async () => {
+    it('lists the allowlisted tools with id, title, description and attributes', async () => {
       const { agent } = makeAgent(['search-catalog', 'search-techdocs']);
 
       await expect(agent.listTools(credentials)).resolves.toEqual([
         {
           name: 'search-catalog',
+          id: 'plugin:search-catalog',
+          pluginId: undefined,
           title: 'Title search-catalog',
           description: 'Description search-catalog',
+          kind: 'action',
+          attributes: { destructive: false, idempotent: true, readOnly: true },
         },
         {
           name: 'search-techdocs',
+          id: 'plugin:search-techdocs',
+          pluginId: undefined,
           title: 'Title search-techdocs',
           description: 'Description search-techdocs',
+          kind: 'action',
+          attributes: { destructive: false, idempotent: true, readOnly: true },
         },
       ]);
+    });
+    it('lists the configured peer agents as tools of kind agent', async () => {
+      const agentType = { stream: jest.fn(), generate: jest.fn() };
+      const agent = new Agent(
+        {
+          ...mockDefaultAgentConfig,
+          actions: ['search-catalog'],
+          peerAgents: ['helper'],
+        },
+        agentType as any,
+        logger,
+        actionsService,
+      );
+      const peer = (name: string) =>
+        new PeerAgentTool(name, `About ${name}`, {} as any);
+      const tools = await agent.listTools(credentials, [
+        peer('helper'),
+        peer('stranger'),
+      ]);
+      expect(tools.map(t => [t.kind, t.title])).toEqual([
+        ['action', 'Title search-catalog'],
+        ['agent', 'helper'],
+      ]);
+      expect(tools[1]).toMatchObject({
+        name: 'query-agent-helper',
+        description: 'About helper',
+      });
+      expect(agent.describeModel()).toBeUndefined();
     });
 
     it('omits and logs an allowlisted action that is not registered', async () => {
@@ -462,7 +570,9 @@ describe('Agent', () => {
       const tools = await agent.listTools(credentials);
 
       expect(tools.map(t => t.name)).toEqual(['search-catalog']);
-      expect(logger.warn).toHaveBeenCalledWith('Action missing not found');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("'missing' matches no registered action"),
+      );
     });
 
     it('offers only the enabled subset of the granted actions', async () => {

@@ -69,7 +69,7 @@ describe('GET /v1/agents/:agent/tools', () => {
 describe('GET /v1/agents/:agent/search-indexes', () => {
   const agentService = {
     getAgent: (name: string) => (name === 'known' ? {} : undefined),
-    getSearchIndexes: () => [
+    getSearchIndexes: async () => [
       { type: 'techdocs', title: 'TechDocs', covered: true },
     ],
   } as unknown as AgentService;

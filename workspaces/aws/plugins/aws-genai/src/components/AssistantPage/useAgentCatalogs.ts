@@ -17,13 +17,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import type {
+  AgentModelStatus,
   AgentToolDescriptor,
   ConversationSummary,
   SearchIndexDescriptor,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef } from '../../api';
 
-/** A remote list as the side panel shows it. */
+/** A remote list as the page shows it. */
 export interface CatalogState<T> {
   items: T[];
   isLoading: boolean;
@@ -109,4 +110,56 @@ export function useConversations(
     agent,
   );
   return state;
+}
+/** The model status of the agent, and the opt-in connection check. */
+export interface ModelStatusState {
+  status: AgentModelStatus | undefined;
+  isLoading: boolean;
+  error: Error | undefined;
+  /** Reads the configured status again. */
+  retry: () => void;
+  /** Probes the model service. Runs only when called, never on its own. */
+  check: () => void;
+  isChecking: boolean;
+  checkError: Error | undefined;
+}
+/**
+ * The configured model of the agent. A failure is state, like the lists. The
+ * connection check runs only when the user asks for it.
+ */
+export function useModelStatus(agent: string): ModelStatusState {
+  const api = useApi(agentApiRef);
+  const state = useCatalog(
+    async () => [await api.getModelStatus(agent)],
+    agent,
+  );
+  const [checked, setChecked] = useState<AgentModelStatus | undefined>();
+  const [isChecking, setIsChecking] = useState(false);
+  const [checkError, setCheckError] = useState<Error | undefined>();
+  useEffect(() => {
+    setChecked(undefined);
+    setCheckError(undefined);
+  }, [agent]);
+  const check = useCallback(() => {
+    setIsChecking(true);
+    setCheckError(undefined);
+    api
+      .checkModel(agent)
+      .then(setChecked)
+      .catch(caught =>
+        setCheckError(
+          caught instanceof Error ? caught : new Error(String(caught)),
+        ),
+      )
+      .finally(() => setIsChecking(false));
+  }, [api, agent]);
+  return {
+    status: checked ?? state.items[0],
+    isLoading: state.isLoading,
+    error: state.error,
+    retry: state.retry,
+    check,
+    isChecking,
+    checkError,
+  };
 }

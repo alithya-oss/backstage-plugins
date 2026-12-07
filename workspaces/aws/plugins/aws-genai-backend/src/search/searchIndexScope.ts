@@ -53,7 +53,11 @@ export function applySearchIndexScope(
 
   for (const action of actions) {
     const declared = indexes
-      .filter(index => index.actions.includes(action.name))
+      .filter(
+        index =>
+          index.actions.includes(action.name) ||
+          index.actions.includes(action.id),
+      )
       .map(index => index.type);
 
     if (declared.length === 0) {

@@ -29,6 +29,8 @@ import { McpService } from './McpService';
 import { Validator } from 'jsonschema';
 import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
 import { Config } from '@backstage/config';
+import { InputError } from '@backstage/errors';
+import { MAX_TITLE_LENGTH } from '../database';
 
 /**
  * @public
@@ -119,7 +121,7 @@ export async function createRouter(
 
   router.get('/v1/agents/:agent/search-indexes', async (request, response) => {
     // Credentials are resolved the way the chat endpoint resolves them.
-    await httpAuth.credentials(request);
+    const credentials = await httpAuth.credentials(request);
 
     const { agent } = request.params;
 
@@ -128,7 +130,9 @@ export async function createRouter(
       return;
     }
 
-    response.json({ indexes: agentService.getSearchIndexes(agent) });
+    response.json({
+      indexes: await agentService.getSearchIndexes(agent, credentials),
+    });
   });
 
   router.post('/v1/generate', async (request, response) => {
@@ -226,6 +230,70 @@ export async function createRouter(
     },
   );
 
+  router.patch(
+    '/v1/conversations/:agent/:sessionId',
+    async (request, response) => {
+      const { agent, sessionId } = request.params;
+      const credentials = await httpAuth.credentials(request);
+      const { title, pinned } = (request.body ?? {}) as {
+        title?: unknown;
+        pinned?: unknown;
+      };
+      const trimmed = typeof title === 'string' ? title.trim() : undefined;
+      if (
+        (title !== undefined &&
+          (trimmed === undefined ||
+            trimmed.length < 1 ||
+            Array.from(trimmed).length > MAX_TITLE_LENGTH)) ||
+        (pinned !== undefined && typeof pinned !== 'boolean') ||
+        (title === undefined && pinned === undefined)
+      ) {
+        throw new InputError(
+          `Expected a title of 1 to ${MAX_TITLE_LENGTH} characters and/or a boolean pinned`,
+        );
+      }
+      if (trimmed !== undefined) {
+        await agentService.renameConversation({
+          agentName: agent,
+          sessionId,
+          title: trimmed,
+          credentials,
+        });
+      }
+      if (pinned !== undefined) {
+        await agentService.setConversationPinned({
+          agentName: agent,
+          sessionId,
+          pinned: pinned as boolean,
+          credentials,
+        });
+      }
+      response.status(204).send();
+    },
+  );
+  router.delete(
+    '/v1/conversations/:agent/:sessionId',
+    async (request, response) => {
+      const { agent, sessionId } = request.params;
+      const credentials = await httpAuth.credentials(request);
+      await agentService.deleteConversation({
+        agentName: agent,
+        sessionId,
+        credentials,
+      });
+      response.status(204).send();
+    },
+  );
+  router.get('/v1/agents/:agent/model', async (request, response) => {
+    await httpAuth.credentials(request);
+    response.json({ model: agentService.getModelStatus(request.params.agent) });
+  });
+  router.post('/v1/agents/:agent/model/check', async (request, response) => {
+    await httpAuth.credentials(request);
+    response.json({
+      model: await agentService.checkModel(request.params.agent),
+    });
+  });
   router.post('/v1/endSession', async (request, response) => {
     const payload = request.body as EndSessionRequest;
 

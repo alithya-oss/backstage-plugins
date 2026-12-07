@@ -1,45 +1,58 @@
 @layer components {
-  .page {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
+  .container {
+    padding-bottom: var(--bui-space-4);
   }
-
-  .toggleBar {
-    flex: 0 0 auto;
-    padding: var(--bui-space-2) var(--bui-space-4);
-    border-bottom: 1px solid var(--bui-border-1);
-  }
-
+  /* The catalog's filter layout: a 270px column and a fluid card, one column
+     under the narrow breakpoint (see NARROW_QUERY in useNarrowViewport.ts). */
   .layout {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: row;
-    min-height: 0;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: var(--bui-space-4);
+    align-items: start;
   }
-
-  .conversation {
+  .filters {
+    min-width: 0;
+  }
+  .drawerAnchor {
+    position: relative;
+    grid-column: 1 / -1;
+  }
+  .drawer {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + var(--bui-space-2));
+    left: 0;
+    width: min(20rem, 100%);
+    max-height: 70vh;
+    padding: var(--bui-space-3);
+    overflow-y: auto;
+    border: 1px solid var(--bui-border-1);
+    border-radius: var(--bui-radius-3);
+    background-color: var(--bui-bg-app, var(--bui-bg-neutral-1));
+    box-shadow: 0 0 16px rgb(0 0 0 / 30%);
+  }
+  /* No card, like Gemini: the conversation sits on the page background. */
+  .card {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    height: calc(100vh - 14rem);
+    min-height: 30rem;
   }
-
-  .footer {
-    display: flex;
+  .cardHeader {
     flex: 0 0 auto;
-    flex-direction: column;
-    gap: var(--bui-space-2);
-    padding: var(--bui-space-4);
+    padding: var(--bui-space-1) 0 var(--bui-space-3);
+    border-bottom: 1px solid var(--bui-border-1);
   }
-
-  /* Keep in step with NARROW_QUERY in useNarrowViewport.ts. */
+  .cardHeader > h3 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   @media (max-width: 900px) {
     .layout {
-      flex-direction: column;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 }

@@ -1,0 +1,48 @@
+@layer components {
+  .toggle {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-1);
+  }
+
+  .notice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--bui-space-2);
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--bui-space-2);
+    width: 100%;
+    padding: var(--bui-space-3);
+    border: 1px solid var(--bui-border-1);
+    border-radius: var(--bui-radius-2);
+  }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-1);
+    width: 100%;
+    margin: 0;
+  }
+
+  .fact {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--bui-space-2);
+    font-size: var(--bui-font-size-2);
+    & dt {
+      color: var(--bui-fg-secondary);
+    }
+    & dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+  }
+}

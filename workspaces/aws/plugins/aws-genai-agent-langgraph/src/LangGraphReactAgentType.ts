@@ -53,6 +53,7 @@ import {
   PeerAgentToolInstance,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
+  AgentModelStatus,
   ChatEvent,
   GenerateResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -64,6 +65,20 @@ import {
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
 
+const MODEL_CHECK_TIMEOUT_MS = 5000;
+const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+/**
+ * Reduces a URL to its origin and path, dropping user information, query and
+ * fragment so no secret embedded in it leaves the backend.
+ */
+function sanitizeBaseUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw);
+    return `${url.protocol}//${url.host}${url.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+}
 export class LangGraphReactAgentType implements AgentType {
   private readonly prompt?: string;
 
@@ -234,6 +249,84 @@ export class LangGraphReactAgentType implements AgentType {
     });
   }
 
+  public describeModel(): AgentModelStatus {
+    const { bedrock, openai, ollama } = this.langGraphAgentConfig;
+    if (bedrock) {
+      return {
+        provider: 'bedrock',
+        modelId: bedrock.modelId,
+        region: bedrock.region,
+        status: 'configured',
+      };
+    }
+    if (openai) {
+      return {
+        provider: 'openai',
+        modelId: openai.modelName,
+        baseUrl: sanitizeBaseUrl(openai.baseUrl ?? DEFAULT_OPENAI_BASE_URL),
+        status: 'configured',
+      };
+    }
+    if (ollama) {
+      return {
+        provider: 'ollama',
+        modelId: ollama.model,
+        baseUrl: sanitizeBaseUrl(ollama.baseUrl),
+        status: 'configured',
+      };
+    }
+    return { provider: 'unknown', status: 'unknown' };
+  }
+  public async checkModel(signal: AbortSignal): Promise<AgentModelStatus> {
+    const described = this.describeModel();
+    const { openai, ollama } = this.langGraphAgentConfig;
+    // Bedrock has no free probe, so it is reported as configured only.
+    let target: { url: string; headers: Record<string, string> } | undefined;
+    if (openai) {
+      const base = (openai.baseUrl ?? DEFAULT_OPENAI_BASE_URL).replace(
+        /\/+$/,
+        '',
+      );
+      target = {
+        url: `${base}/models`,
+        headers: { Authorization: `Bearer ${openai.apiKey}` },
+      };
+    } else if (ollama) {
+      target = {
+        url: `${ollama.baseUrl.replace(/\/+$/, '')}/api/tags`,
+        headers: {},
+      };
+    }
+    if (!target) {
+      return described;
+    }
+    const checkedAt = new Date().toISOString();
+    try {
+      const response = await fetch(target.url, {
+        headers: target.headers,
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(MODEL_CHECK_TIMEOUT_MS),
+        ]),
+      });
+      if (response.ok) {
+        return { ...described, status: 'connected', checkedAt };
+      }
+      return {
+        ...described,
+        status: 'unreachable',
+        checkedAt,
+        message: `The model service answered with status ${response.status}.`,
+      };
+    } catch {
+      return {
+        ...described,
+        status: 'unreachable',
+        checkedAt,
+        message: 'The model service did not answer.',
+      };
+    }
+  }
   private buildCallbackHandler(
     sessionId: string,
     userEntityRef?: CompoundEntityRef,

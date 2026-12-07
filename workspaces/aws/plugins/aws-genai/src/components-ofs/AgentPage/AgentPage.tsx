@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { FullPage, Header } from '@backstage/ui';
-import { AgentPageContent } from '../../components/AgentPage';
+import { FullPage } from '@backstage/ui';
+import { AssistantPageContent } from '../../components/AssistantPage';
 import styles from './AgentPage.module.css';
 
 /**
@@ -31,7 +31,7 @@ export interface AgentPageProps {
 /**
  * Agent chat page for the old frontend system. Unlike the new frontend system,
  * where the framework renders the page header, this variant brings its own page
- * shell.
+ * shell, and the content renders the page header with `title`.
  *
  * @deprecated Use the new frontend system instead
  * @public
@@ -39,8 +39,7 @@ export interface AgentPageProps {
 export function AgentPageImpl({ title = 'Chat Assistant' }: AgentPageProps) {
   return (
     <FullPage className={styles.page}>
-      <Header title={title} />
-      <AgentPageContent />
+      <AssistantPageContent title={title} />
     </FullPage>
   );
 }

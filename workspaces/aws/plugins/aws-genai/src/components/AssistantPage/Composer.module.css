@@ -1,42 +1,74 @@
 @layer components {
+  .wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
   .root {
     display: flex;
-    flex-direction: row;
-    align-items: flex-end;
+    flex-direction: column;
     gap: var(--bui-space-2);
-  }
-
-  .input {
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: var(--bui-space-10);
-    padding: var(--bui-space-2) var(--bui-space-3);
+    padding: var(--bui-space-3);
     border: 1px solid var(--bui-border-1);
-    border-radius: var(--bui-radius-2);
+    border-radius: var(--bui-radius-4);
     background-color: var(--bui-bg-neutral-1);
+    box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
+  }
+  .root:focus-within {
+    border-color: var(--bui-ring);
+  }
+  .input {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--bui-space-8);
+    padding: var(--bui-space-1) var(--bui-space-2);
+    border: 0;
+    background: transparent;
     color: var(--bui-fg-primary);
     font-family: var(--bui-font-regular);
     font-size: var(--bui-font-size-3);
     line-height: 1.5;
     resize: none;
   }
-
   .input:focus-visible {
-    outline: 2px solid var(--bui-ring);
-    outline-offset: -1px;
+    outline: none;
   }
-
   .input:disabled {
-    background-color: var(--bui-bg-neutral-1-disabled);
     color: var(--bui-fg-disabled);
     cursor: not-allowed;
   }
-
-  .actions {
+  .bar {
     display: flex;
-    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bui-space-2);
+  }
+  .group {
+    display: flex;
     align-items: center;
     gap: var(--bui-space-2);
-    padding-bottom: var(--bui-space-1);
+    min-width: 0;
+  }
+  .toolsPanel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-4);
+    width: 22rem;
+    max-width: 100%;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  .toolsSection {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--bui-space-2);
+    width: 100%;
+  }
+  .disclaimer {
+    text-align: center;
   }
 }

@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+import type { ReactNode } from 'react';
 import {
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
 import { Text } from '@backstage/ui';
-import { RiLoader4Line } from '@remixicon/react';
+import { RiArrowDownLine, RiLoader4Line } from '@remixicon/react';
 import { MarkdownText } from './MarkdownText';
 import { ToolCallCard } from './ToolCallCard';
 import styles from './Thread.module.css';
@@ -58,28 +59,54 @@ const AssistantMessage = () => {
 };
 
 /**
- * The conversation: a viewport that follows the latest content, the user and
- * assistant turns, and an indication while a run is in flight.
+ * The conversation: a viewport that follows the latest content, with the
+ * user turns as right-aligned pills and the assistant turns as plain markdown
+ * in a centered column, an indication while a run is in flight and a button
+ * that scrolls back down.
  */
-export const Thread = () => {
+export const Thread = ({ footer }: { footer?: ReactNode }) => {
   const isRunning = useAuiState(state => state.thread.isRunning);
 
   return (
     <ThreadPrimitive.Root className={styles.root}>
       <ThreadPrimitive.Viewport className={styles.viewport}>
-        <ThreadPrimitive.Empty>
-          <Text color="secondary">Ask the assistant something to begin.</Text>
-        </ThreadPrimitive.Empty>
-        <ThreadPrimitive.Messages
-          components={{ UserMessage, AssistantMessage }}
-        />
-        {isRunning && (
-          <div className={styles.running} role="status">
-            <RiLoader4Line aria-hidden size={16} />
-            <Text color="secondary">The assistant is working…</Text>
-          </div>
-        )}
+        <div className={styles.column}>
+          <ThreadPrimitive.Empty>
+            <div className={styles.empty}>
+              <Text as="h2" variant="title-small">
+                How can I help?
+              </Text>
+              <Text color="secondary">
+                Ask the assistant something to begin.
+              </Text>
+            </div>
+          </ThreadPrimitive.Empty>
+          <ThreadPrimitive.Messages
+            components={{ UserMessage, AssistantMessage }}
+          />
+          {isRunning && (
+            <div className={styles.running} role="status">
+              <RiLoader4Line aria-hidden size={16} />
+              <Text color="secondary">The assistant is working…</Text>
+            </div>
+          )}
+        </div>
       </ThreadPrimitive.Viewport>
+      <div className={styles.floating}>
+        <div className={styles.floatingInner}>
+          <div className={styles.scrollAnchor}>
+            {/* The primitive disables this control while the thread is at the
+              bottom, and the style hides it then. */}
+            <ThreadPrimitive.ScrollToBottom
+              className={styles.scrollToBottom}
+              aria-label="Scroll to bottom"
+            >
+              <RiArrowDownLine aria-hidden size={20} />
+            </ThreadPrimitive.ScrollToBottom>
+          </div>
+          {footer}
+        </div>
+      </div>
     </ThreadPrimitive.Root>
   );
 };

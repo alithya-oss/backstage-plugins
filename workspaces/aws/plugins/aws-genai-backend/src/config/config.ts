@@ -15,6 +15,7 @@
  */
 
 import {
+  AgentActionFilter,
   AgentConfig,
   GenAIConfig,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
@@ -91,15 +92,41 @@ export function readAgentConfig(
   agentName: string,
   config: Config,
 ): AgentConfig {
+  // `tools` is either the list of built-in toolkit tools or, as an object, the
+  // filter over the actions registry.
+  const toolsValue = config.getOptional('tools');
+  const filterConfig =
+    toolsValue !== undefined && !Array.isArray(toolsValue)
+      ? config.getConfig('tools')
+      : undefined;
   return {
     name: agentName,
     description: config.getString('description'),
     prompt: config.getString('prompt'),
     type: config.getOptionalString('type'),
-    tools: config.getOptionalStringArray('tools') || [],
+    tools: filterConfig ? [] : config.getOptionalStringArray('tools') || [],
+    ...(filterConfig && { actionFilter: readActionFilter(filterConfig) }),
     actions: config.getOptionalStringArray('actions') || [],
     peerAgents: config.getOptionalStringArray('peerAgents') || [],
     config,
+  };
+}
+
+function readActionFilter(config: Config): AgentActionFilter {
+  const attributes = config.getOptionalConfig('attributes');
+  const readOnly = attributes?.getOptionalBoolean('readOnly');
+  const destructive = attributes?.getOptionalBoolean('destructive');
+  const idempotent = attributes?.getOptionalBoolean('idempotent');
+  return {
+    include: config.getOptionalStringArray('include'),
+    exclude: config.getOptionalStringArray('exclude'),
+    ...(attributes && {
+      attributes: {
+        ...(readOnly !== undefined && { readOnly }),
+        ...(destructive !== undefined && { destructive }),
+        ...(idempotent !== undefined && { idempotent }),
+      },
+    }),
   };
 }
 

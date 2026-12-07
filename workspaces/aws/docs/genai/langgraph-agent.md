@@ -80,3 +80,16 @@ genai:
           region: ca-central-1
           profile: my-profile
 ```
+
+### Model status
+
+The Assistant page shows the model of the agent. The LangGraph agent type
+reports the provider, the model ID, the region (Bedrock) and the base URL
+(OpenAI, Ollama). It never reports the API key, the Bedrock profile or any
+credential, and strips user information and query string from base URLs.
+The optional connection check, run when a user presses **Check connection**,
+calls `GET {baseUrl}/api/tags` for Ollama and `GET {baseUrl}/models` for OpenAI
+(the default OpenAI URL when `baseUrl` is unset), with the configured key and a
+5 second timeout. Bedrock makes no call and stays _Configured_. Custom agent
+types can offer the same by implementing the optional `describeModel` and
+`checkModel` methods.
