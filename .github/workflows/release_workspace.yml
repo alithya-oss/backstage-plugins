@@ -39,6 +39,9 @@ jobs:
   changesets-pr:
     name: Update Version Packages PR for ${{ inputs.workspace }} on branch ${{ inputs.branch }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     defaults:
       run:
         working-directory: ./workspaces/${{ inputs.workspace }}
@@ -61,7 +64,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Get yarn cache directory path
         id: yarn-cache-dir-path
@@ -114,6 +116,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: changesets-pr
     if: needs.changesets-pr.outputs.needs_release == 'true' || inputs.force_release == true
+    permissions:
+      contents: write # create-tag step
+      id-token: write # npm trusted publishing (OIDC) and provenance
     defaults:
       run:
         working-directory: ./workspaces/${{ inputs.workspace }}
@@ -135,7 +140,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Install root dependencies
         run: yarn install --immutable
@@ -163,12 +167,23 @@ jobs:
         run: yarn build:all
 
       - name: publish
+        # npm trusted publishing: yarn 4.19+ exchanges the GitHub OIDC token for a
+        # short-lived npm token when no npmAuthToken is configured. Do not set one.
+        # `yarn npm publish` packs the workspace itself, so workspace: and backstage:
+        # protocols are resolved. --tolerate-republish skips versions already on npm.
         run: |
-          yarn config set -H 'npmAuthToken' "${{secrets.NPM_TOKEN}}"
-          yarn workspaces foreach -v --no-private -A npm publish --access public --tolerate-republish
+          set -euo pipefail
+          yarn workspaces list --no-private --json | while read -r line; do
+            name=$(node -p 'JSON.parse(process.argv[1]).name' "$line")
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${name/\//%2F}")
+            if [ "$status" = "404" ]; then
+              echo "::warning::$name does not exist on npm yet. Trusted publishing needs an existing package: publish it once manually, then configure the trusted publisher. Skipping."
+              continue
+            fi
+            yarn workspace "$name" npm publish --access public --provenance --tolerate-republish </dev/null
+          done
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      
+          YARN_NPM_PUBLISH_PROVENANCE: 'true'
       - name: Create tag
         working-directory: ${{ github.workspace }}/scripts/ci
         run: node create-tag.js

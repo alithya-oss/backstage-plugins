@@ -37,7 +37,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Find changed workspaces
         id: find-changed-workspaces
@@ -77,7 +76,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node-version }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
         run: yarn install --immutable
