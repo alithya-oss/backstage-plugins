@@ -310,7 +310,7 @@ describe('AssistantPageContent', () => {
     await stream.push(chunk(markdown));
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Size' })).toBeVisible();
-    expect(screen.getByText('const x = 1;').tagName).toBe('CODE');
+    expect(screen.getByText('const').closest('code')).toHaveClass('hljs');
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
     await stream.close();

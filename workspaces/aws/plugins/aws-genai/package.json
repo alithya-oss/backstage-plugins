@@ -55,6 +55,7 @@
     "@backstage/ui": "backstage:^",
     "@remixicon/react": "^4.9.0",
     "eventsource-parser": "^2.0.1",
+    "highlight.js": "^10.7.3",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "ts-pattern": "^5.5.0"
