@@ -235,20 +235,20 @@ history_.
 
 ## 9. Workspace verification and release artifacts
 
-- [ ] 9.1 `yarn fix --check` and `yarn dedupe --check` exit zero.
-- [ ] 9.2 `yarn tsc:full` passes; `CI=true yarn test` passes for the whole
+- [x] 9.1 `yarn fix --check` and `yarn dedupe --check` exit zero.
+- [x] 9.2 `yarn tsc:full` passes; `CI=true yarn test` passes for the whole
       workspace.
-- [ ] 9.3 `yarn lint --fix` clean, `yarn prettier:check` clean.
-- [ ] 9.4 Regenerate API reports the way CI does: `rm -rf dist-types`, `yarn tsc`,
+- [x] 9.3 `yarn lint --fix` clean, `yarn prettier:check` clean.
+- [x] 9.4 Regenerate API reports the way CI does: `rm -rf dist-types`, `yarn tsc`,
       `yarn build:api-reports:only`, then confirm with
       `yarn build:api-reports:only --ci`. Regenerate knip reports where the
       workspace has the script.
-- [ ] 9.5 Confirm a changeset exists for `aws-genai`, `aws-genai-common` and
+- [x] 9.5 Confirm a changeset exists for `aws-genai`, `aws-genai-common` and
       `aws-genai-backend`, each written for adopters.
-- [ ] 9.6 Document the page in the `aws-genai` README and the plugin docs: the
+- [x] 9.6 Document the page in the `aws-genai` README and the plugin docs: the
       route, the two sidebar entries, the `genai.search.indexes` block, the
       deployment order from `design.md`'s _Migration Plan_, and the absence of edit
       and regenerate.
-- [ ] 9.7 Verify the historical page end to end — the same conversation, the same
+- [x] 9.7 Verify the historical page end to end — the same conversation, the same
       events, no visual change — and record the check in the PR: scenarios _An
       older client chats_ and _The other endpoints are unaffected_.
