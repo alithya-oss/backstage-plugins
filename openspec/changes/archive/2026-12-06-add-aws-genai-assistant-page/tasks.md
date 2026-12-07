@@ -136,8 +136,11 @@ Covers every requirement of `conversation-history`.
       ended conversation readable but not continuable. Verify with tests —
       scenarios _A conversation is continued_, _A conversation is ended_, _A
       conversation of another user is named_.
-- [ ] 5.7 Add a changeset for `aws-genai-backend` covering groups 3–5: the new
+- [x] 5.7 Add a changeset for `aws-genai-backend` covering groups 3–5: the new
       routes, the new config block, the migration and the action inputs.
+      Delivered as three changesets, one per slice: `aws-genai-backend-agent-tools`,
+      `aws-genai-backend-search-index-scope` and
+      `aws-genai-backend-conversation-history`.
 
 ## 6. Streaming client and Assistant UI runtime adapter
 
@@ -212,43 +215,43 @@ invocation rendering_, _Run failure handling_ (presentation).
 Covers _Agent tool selection_, _Search index selection_, _Recent conversation
 history_.
 
-- [ ] 8.1 Add hooks reading the tool catalogue, the index catalogue and the
+- [x] 8.1 Add hooks reading the tool catalogue, the index catalogue and the
       conversation list for the current agent, each exposing its loading state, its
       error and a retry. Verify with tests — scenarios _The tool list cannot be
       loaded_, _The index list cannot be loaded_, _The list cannot be loaded_.
-- [ ] 8.2 Build the tool toggles, defaulting every advertised tool to enabled, and
+- [x] 8.2 Build the tool toggles, defaulting every advertised tool to enabled, and
       feed the enabled names into the next run. Verify with tests — scenarios _A
       tool is disabled_ and _Every tool is disabled_.
-- [ ] 8.3 Build the index toggles, defaulting every advertised index to enabled,
+- [x] 8.3 Build the index toggles, defaulting every advertised index to enabled,
       feed the enabled types into the next run, and state that the agent cannot
       search when none is enabled. Verify with tests — scenarios _An index is
       disabled_ and _Every index is disabled_.
-- [ ] 8.4 Build the conversation list — newest first, titles, selection, and a new
+- [x] 8.4 Build the conversation list — newest first, titles, selection, and a new
       conversation control — replacing the page's turns and session id on
       selection, with a loading indication while a conversation is fetched. Verify
       with tests — scenarios _A recent conversation is selected_, _The list is
       ordered by recency_, _A fresh conversation is started_, _The user has no
       stored conversation_.
-- [ ] 8.5 Lay the panel beside the thread with a CSS module over BUI tokens,
+- [x] 8.5 Lay the panel beside the thread with a CSS module over BUI tokens,
       collapsing under the page's narrow breakpoint. Verify by rendering the page
       at both widths in a test.
 
 ## 9. Workspace verification and release artifacts
 
-- [ ] 9.1 `yarn fix --check` and `yarn dedupe --check` exit zero.
-- [ ] 9.2 `yarn tsc:full` passes; `CI=true yarn test` passes for the whole
+- [x] 9.1 `yarn fix --check` and `yarn dedupe --check` exit zero.
+- [x] 9.2 `yarn tsc:full` passes; `CI=true yarn test` passes for the whole
       workspace.
-- [ ] 9.3 `yarn lint --fix` clean, `yarn prettier:check` clean.
-- [ ] 9.4 Regenerate API reports the way CI does: `rm -rf dist-types`, `yarn tsc`,
+- [x] 9.3 `yarn lint --fix` clean, `yarn prettier:check` clean.
+- [x] 9.4 Regenerate API reports the way CI does: `rm -rf dist-types`, `yarn tsc`,
       `yarn build:api-reports:only`, then confirm with
       `yarn build:api-reports:only --ci`. Regenerate knip reports where the
       workspace has the script.
-- [ ] 9.5 Confirm a changeset exists for `aws-genai`, `aws-genai-common` and
+- [x] 9.5 Confirm a changeset exists for `aws-genai`, `aws-genai-common` and
       `aws-genai-backend`, each written for adopters.
-- [ ] 9.6 Document the page in the `aws-genai` README and the plugin docs: the
+- [x] 9.6 Document the page in the `aws-genai` README and the plugin docs: the
       route, the two sidebar entries, the `genai.search.indexes` block, the
       deployment order from `design.md`'s _Migration Plan_, and the absence of edit
       and regenerate.
-- [ ] 9.7 Verify the historical page end to end — the same conversation, the same
+- [x] 9.7 Verify the historical page end to end — the same conversation, the same
       events, no visual change — and record the check in the PR: scenarios _An
       older client chats_ and _The other endpoints are unaffected_.

@@ -7,11 +7,39 @@
     height: 100%;
   }
 
+  .toggleBar {
+    flex: 0 0 auto;
+    padding: var(--bui-space-2) var(--bui-space-4);
+    border-bottom: 1px solid var(--bui-border-1);
+  }
+
+  .layout {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: row;
+    min-height: 0;
+  }
+
+  .conversation {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
   .footer {
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
     gap: var(--bui-space-2);
     padding: var(--bui-space-4);
+  }
+
+  /* Keep in step with NARROW_QUERY in useNarrowViewport.ts. */
+  @media (max-width: 900px) {
+    .layout {
+      flex-direction: column;
+    }
   }
 }

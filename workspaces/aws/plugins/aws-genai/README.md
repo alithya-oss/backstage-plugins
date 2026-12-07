@@ -109,6 +109,32 @@ link to a concrete agent path from your app's nav content, for example:
 <SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
 ```
 
+### Assistant page
+
+A second chat page, built with Assistant UI, is mounted per agent at
+`/aws-genai-assistant/:agentName` next to the historical page. Its side panel
+switches the agent's tools and search indexes on or off for the next run and
+reopens recent conversations. Add a sidebar entry for each page; the plugin
+contributes none because the routes need an agent name:
+
+```tsx
+<SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
+<SidebarItem
+  icon={AssistantIcon}
+  to="aws-genai-assistant/general"
+  text="Assistant UI"
+/>
+```
+
+The search indexes offered in the panel come from the optional
+`genai.search.indexes` block (`type`, `title`, `actions`). Unset, the page offers
+`software-catalog` and `techdocs`.
+
+**Deploy the backend first.** An older frontend keeps working against a newer
+backend; a newer frontend against an older backend requests endpoints that do not
+exist. The page does not edit sent messages or regenerate replies. See the
+[Assistant page documentation](../../docs/genai/assistant-page.md) for details.
+
 For the old frontend system, see [README-OFS.md](./README-OFS.md).
 
 Note that the old frontend system is deprecated, and support for it will be

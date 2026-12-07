@@ -64,7 +64,19 @@ function createStream() {
 function renderPage(stream = createStream()) {
   const chatStream = jest.fn().mockReturnValue(stream.iterable);
   render(
-    <TestApiProvider apis={[[agentApiRef, { chatStream } as any]]}>
+    <TestApiProvider
+      apis={[
+        [
+          agentApiRef,
+          {
+            chatStream,
+            getAgentTools: async () => [],
+            getSearchIndexes: async () => [],
+            getConversations: async () => [],
+          } as any,
+        ],
+      ]}
+    >
       <MemoryRouter initialEntries={['/assistant/general']}>
         <Routes>
           <Route
@@ -128,7 +140,7 @@ describe('AssistantPageContent', () => {
     const bold = await screen.findByText('world');
     expect(bold.tagName).toBe('STRONG');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Tool|Arguments/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Arguments/)).not.toBeInTheDocument();
   });
 
   it('lists every invocation with collapsed details that expand independently, copy and flag failures', async () => {

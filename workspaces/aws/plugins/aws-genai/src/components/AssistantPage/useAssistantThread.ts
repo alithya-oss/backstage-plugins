@@ -283,6 +283,10 @@ export function useAssistantThread(
       if (runRef.current) {
         return;
       }
+      // Nor does a prompt go against a conversation not yet applied.
+      if (optionsRef.current.isLoading) {
+        return;
+      }
       await runStream(text);
     },
     [runStream],
