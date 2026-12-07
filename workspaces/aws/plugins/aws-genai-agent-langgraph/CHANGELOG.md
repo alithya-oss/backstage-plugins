@@ -1,5 +1,24 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.5.0
+
+### Minor Changes
+
+- 9350fad: Upgraded to LangChain.js 1.x and LangGraph.js 1.x. No configuration changes are needed.
+
+  Breaking changes for adopters:
+
+  - Node.js 22 or later is required because the OpenAI client requires it.
+  - Custom tools passed to this agent must be created with `@langchain/core` 1.x.
+  - When using the Bedrock `profile` option, a bearer token set in the environment (`AWS_BEARER_TOKEN_BEDROCK`, or `BEDROCK_AWS_ACCESS_KEY_ID` with `BEDROCK_AWS_SECRET_ACCESS_KEY`) now takes precedence over the profile.
+
+  Streamed answers from models that return structured content now show their text instead of `[object Object]`.
+
+### Patch Changes
+
+- Updated dependencies [9350fad]
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
