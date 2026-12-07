@@ -125,6 +125,8 @@ export class Agent {
        * granted action, empty means none. A bare action name also matches.
        */
       enabledActions?: string[];
+      /** Shown to the model for this run only, never stored. */
+      runContext?: string;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     // The selections are applied here, so the agent type never sees the fields.

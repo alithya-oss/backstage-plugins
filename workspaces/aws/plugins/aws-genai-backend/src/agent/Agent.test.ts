@@ -211,6 +211,33 @@ describe('Agent', () => {
       );
     });
 
+    it('should forward runContext to agentType.stream only when given', async () => {
+      const mockAgentType = {
+        stream: jest.fn().mockResolvedValue(new ReadableStream()),
+        generate: jest.fn().mockResolvedValue({}),
+      };
+      const agent = new Agent(
+        mockDefaultAgentConfig,
+        mockAgentType,
+        mockLogger,
+        mockActionsRegistry,
+      );
+
+      await agent.stream('Hello', 's', true, [], {
+        credentials,
+        runContext: 'ctx',
+      });
+      await agent.stream('Hello', 's', true, [], { credentials });
+
+      expect(mockAgentType.stream.mock.calls[0][6]).toEqual({
+        credentials,
+        runContext: 'ctx',
+      });
+      expect(mockAgentType.stream.mock.calls[1][6]).not.toHaveProperty(
+        'runContext',
+      );
+    });
+
     it('should return a ReadableStream', async () => {
       const mockAgentType = {
         stream: jest.fn().mockResolvedValue(new ReadableStream()),

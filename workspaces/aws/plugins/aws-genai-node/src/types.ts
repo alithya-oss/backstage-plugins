@@ -44,6 +44,11 @@ export interface AgentType {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      /**
+       * Text shown to the model for this run only. It is never stored in the
+       * conversation or the checkpoint.
+       */
+      runContext?: string;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 

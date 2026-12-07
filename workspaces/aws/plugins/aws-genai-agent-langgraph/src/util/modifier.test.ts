@@ -44,4 +44,48 @@ describe('createPromptModifier', () => {
     });
     expect(untouched).toHaveLength(4);
   });
+
+  it('adds the run context to the system message for this call only', async () => {
+    const system = new SystemMessage('system');
+    const human = new HumanMessage('question');
+    const input = [system, human];
+
+    const merged = await createPromptModifier(
+      10000,
+      'CTX',
+    )({ messages: input });
+    expect(merged).toHaveLength(2);
+    expect(merged[0]).toBeInstanceOf(SystemMessage);
+    expect(merged[0].content).toBe('system\n\nCTX');
+    expect(merged[1].content).toBe('question');
+    // the state is not mutated
+    expect(input).toEqual([new SystemMessage('system'), human]);
+    expect(system.content).toBe('system');
+
+    const prepended = await createPromptModifier(
+      undefined,
+      'CTX',
+    )({
+      messages: [human],
+    });
+    expect(prepended.map(m => m.content)).toEqual(['CTX', 'question']);
+
+    const absent = await createPromptModifier(undefined)({ messages: input });
+    expect(absent).toEqual(input);
+  });
+
+  it('does not count the run context against maxTokens and still drops a cancelled message', async () => {
+    const system = new SystemMessage('system');
+    const cancelled = new HumanMessage('cancelled');
+    const latest = new HumanMessage('latest');
+
+    const result = await createPromptModifier(
+      200,
+      'CTX '.repeat(2000),
+    )({ messages: [system, cancelled, latest] });
+
+    expect(result).toHaveLength(2);
+    expect(result[0].content).toContain('CTX CTX');
+    expect(result[1].content).toBe('latest');
+  });
 });

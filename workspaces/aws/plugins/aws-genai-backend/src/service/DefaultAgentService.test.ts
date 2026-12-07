@@ -381,6 +381,59 @@ describe('DefaultAgentService', () => {
       );
     });
 
+    it('passes the resolved context to the agent only, never to the stored turns', async () => {
+      const appendTurns = jest.fn().mockResolvedValue(undefined);
+      const resolveContext = jest.fn().mockResolvedValue('CONTEXT TEXT');
+      const svc = new DefaultAgentService(
+        loggerMock,
+        userInfoMock,
+        new Map<string, Agent>([['testAgent', agentMock]]),
+        {
+          getSession: jest.fn().mockResolvedValue({
+            sessionId: 's1',
+            principal: owner,
+          } as ChatSession),
+          appendTurns,
+        } as unknown as SessionStore,
+        [],
+        resolveContext,
+      );
+      const context = { kind: 'catalog' as const };
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+
+      await drain(
+        await svc.stream('hello', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+          context,
+        }),
+      );
+      expect(resolveContext).toHaveBeenCalledWith(context, credentials);
+      expect(agentMock.stream.mock.calls[0][4]).toEqual(
+        expect.objectContaining({ runContext: 'CONTEXT TEXT' }),
+      );
+      expect(JSON.stringify(appendTurns.mock.calls)).not.toContain(
+        'CONTEXT TEXT',
+      );
+      expect(appendTurns.mock.calls[0][3][0]).toEqual({
+        role: 'user',
+        content: 'hello',
+      });
+
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+      await drain(
+        await svc.stream('hello', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      );
+      expect(agentMock.stream.mock.calls[1][4]).not.toHaveProperty(
+        'runContext',
+      );
+    });
+
     it('still delivers the reply when storing fails', async () => {
       const svc = build({
         getSession: jest

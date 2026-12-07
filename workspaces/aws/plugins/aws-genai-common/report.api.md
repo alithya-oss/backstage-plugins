@@ -51,6 +51,22 @@ export interface AgentToolDescriptor {
   title: string;
 }
 
+// @public
+export type ChatContext =
+  | {
+      kind: 'entity';
+      entityRef: string;
+    }
+  | {
+      kind: 'search';
+      searchTerm?: string;
+      filters?: Record<string, string[]>;
+    }
+  | {
+      kind: 'catalog';
+      filters?: Record<string, string[]>;
+    };
+
 // @public (undocumented)
 export type ChatEvent = z.TypeOf<typeof EventSchema>;
 
@@ -58,6 +74,7 @@ export type ChatEvent = z.TypeOf<typeof EventSchema>;
 export interface ChatRequest {
   // (undocumented)
   agentName: string;
+  context?: ChatContext;
   enabledActions?: string[];
   enabledSearchIndexes?: string[];
   // (undocumented)

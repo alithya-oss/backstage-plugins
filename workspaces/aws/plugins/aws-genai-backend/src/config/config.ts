@@ -66,6 +66,18 @@ export function readConfig(config: Config): GenAIConfig {
   };
 }
 
+/**
+ * Annotation keys of an entity that may be shown to the model when the
+ * assistant is opened from an entity page. Defaults to none.
+ */
+export function readChatContextAnnotations(config: Config): string[] {
+  return (
+    getRootConfig(config)?.getOptionalStringArray(
+      'chatModal.contextAnnotations',
+    ) ?? []
+  );
+}
+
 export function readAgentsConfig(rootConfig: Config): AgentConfig[] {
   const genaiConfig = getRootConfig(rootConfig);
 

@@ -88,4 +88,17 @@ describe('awsGenAiPlugin (new frontend system)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('assistant page content')).toBeNull();
   });
+  it('should register the chat modal api, host and entity menu item', () => {
+    expect(
+      awsGenAiPlugin.getExtension('api:aws-genai/chat-modal'),
+    ).toBeDefined();
+    expect(
+      awsGenAiPlugin.getExtension('app-root-element:aws-genai/chat-modal'),
+    ).toBeDefined();
+    expect(
+      awsGenAiPlugin.getExtension(
+        'entity-context-menu-item:aws-genai/chat-modal',
+      ),
+    ).toBeDefined();
+  });
 });

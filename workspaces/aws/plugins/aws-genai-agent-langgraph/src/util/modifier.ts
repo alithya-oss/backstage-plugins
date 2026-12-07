@@ -20,6 +20,7 @@ import {
   HumanMessage,
   MessageContent,
   MessageContentText,
+  SystemMessage,
   trimMessages,
 } from '@langchain/core/messages';
 
@@ -62,18 +63,25 @@ export async function tiktokenCounter(
 
 /**
  * Builds the `prompt` function of the react agent: keeps the last messages
- * within `maxTokens` and drops a cancelled human message that is directly
- * followed by another one.
+ * within `maxTokens` (when set) and drops a cancelled human message that is
+ * directly followed by another one. A `runContext` is added to the system
+ * message for this call only, so it is neither counted against `maxTokens`
+ * nor stored in the state.
  */
-export function createPromptModifier(maxTokens: number) {
+export function createPromptModifier(
+  maxTokens: number | undefined,
+  runContext?: string,
+) {
   return async (state: { messages: BaseMessage[] }) => {
-    const trimmed = await trimMessages(state.messages, {
-      maxTokens,
-      strategy: 'last',
-      tokenCounter: tiktokenCounter,
-      includeSystem: true,
-      startOn: 'human',
-    });
+    const trimmed = maxTokens
+      ? await trimMessages(state.messages, {
+          maxTokens,
+          strategy: 'last',
+          tokenCounter: tiktokenCounter,
+          includeSystem: true,
+          startOn: 'human',
+        })
+      : [...state.messages];
     // If there are two human messages in a row at the end
     // then assume the first was cancelled
     const len = trimmed.length;
@@ -84,6 +92,17 @@ export function createPromptModifier(maxTokens: number) {
     ) {
       trimmed.splice(len - 2, 1);
     }
-    return trimmed;
+    if (!runContext) {
+      return trimmed;
+    }
+    const first = trimmed[0];
+    if (first instanceof SystemMessage) {
+      const content: MessageContent =
+        typeof first.content === 'string'
+          ? `${first.content}\n\n${runContext}`
+          : [...first.content, { type: 'text', text: `\n\n${runContext}` }];
+      return [new SystemMessage({ content }), ...trimmed.slice(1)];
+    }
+    return [new SystemMessage(runContext), ...trimmed];
   };
 }

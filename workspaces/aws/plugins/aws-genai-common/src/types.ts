@@ -15,12 +15,29 @@
  */
 
 /**
+ * Where the assistant was opened from. Holds references only, never entity
+ * data: the backend resolves what it shows to the model.
+ *
+ * @public
+ */
+export type ChatContext =
+  | { kind: 'entity'; entityRef: string }
+  | { kind: 'search'; searchTerm?: string; filters?: Record<string, string[]> }
+  | { kind: 'catalog'; filters?: Record<string, string[]> };
+
+/**
  * @public
  */
 export interface ChatRequest {
   userMessage: string;
   sessionId: string | undefined;
   agentName: string;
+  /**
+   * The surface the run was started from. Holds references only. The backend
+   * validates it, reads what it needs with the caller's credentials and shows
+   * the result to the model for this run only.
+   */
+  context?: ChatContext;
   /**
    * Names of the agent's configured actions this run may use.
    *

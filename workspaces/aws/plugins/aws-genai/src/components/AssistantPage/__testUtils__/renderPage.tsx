@@ -45,6 +45,7 @@ export const indexes = [
 export function renderPage(
   overrides: Record<string, unknown> = {},
   extraApis: Array<[any, any]> = [],
+  initialUrl = '/assistant/general',
 ) {
   const chatStream = jest.fn().mockImplementation(async function* chat() {
     yield { type: 'ResponseEvent', sessionId: 'new' } as ChatEvent;
@@ -65,7 +66,7 @@ export function renderPage(
   };
   render(
     <TestApiProvider apis={[[agentApiRef, api as any], ...extraApis]}>
-      <MemoryRouter initialEntries={['/assistant/general']}>
+      <MemoryRouter initialEntries={[initialUrl]}>
         <Routes>
           <Route
             path="/assistant/:agentName"

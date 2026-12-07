@@ -17,5 +17,13 @@
 import { agentApi } from './apis';
 import { agentChatPage } from './agent-page';
 import { assistantPage } from './assistant-page';
+import { chatModalApi, chatModalHost, entityChatMenuItem } from './chat-modal';
 
-export default [agentApi, agentChatPage, assistantPage];
+export default [
+  agentApi,
+  agentChatPage,
+  assistantPage,
+  chatModalApi,
+  chatModalHost,
+  entityChatMenuItem,
+];

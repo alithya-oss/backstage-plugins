@@ -31,6 +31,7 @@ import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
 import { Config } from '@backstage/config';
 import { InputError } from '@backstage/errors';
 import { MAX_TITLE_LENGTH } from '../database';
+import { validateChatContext } from './chatContext';
 
 /**
  * @public
@@ -68,6 +69,8 @@ export async function createRouter(
       return;
     }
 
+    const context = validateChatContext(payload.context);
+
     const credentials = await httpAuth.credentials(request);
 
     const abortController = new AbortController();
@@ -80,6 +83,7 @@ export async function createRouter(
     // or ended conversation) is answered with an error status.
     const stream = await agentService.stream(payload.userMessage, {
       ...payload,
+      ...(context && { context }),
       credentials,
       signal: abortController.signal,
     });

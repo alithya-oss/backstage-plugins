@@ -17,7 +17,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import type { AppendMessage, ExternalStoreAdapter } from '@assistant-ui/react';
-import type { ConversationTurn } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import type {
+  ChatContext,
+  ConversationTurn,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { convertMessage } from './convertMessage';
 import type {
@@ -72,6 +75,11 @@ export interface UseAssistantThreadOptions {
   enabledSearchIndexes?: string[];
   /** Whether a stored conversation is being fetched. */
   isLoading?: boolean;
+  /**
+   * Where the conversation was opened from. Read when a run starts and sent
+   * with it; omitted sends nothing.
+   */
+  context?: ChatContext;
 }
 
 /** State layer of the assistant page. */
@@ -186,6 +194,7 @@ export function useAssistantThread(
           enabledActions,
           enabledSearchIndexes,
           agentName: agent,
+          context,
         } = optionsRef.current;
 
         for await (const event of agentApi.chatStream(
@@ -196,6 +205,7 @@ export function useAssistantThread(
             enabledActions,
             enabledSearchIndexes,
             toolResults: true,
+            ...(context && { context }),
           },
           controller.signal,
         )) {

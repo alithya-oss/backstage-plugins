@@ -146,6 +146,19 @@ For the old frontend system, see [README-OFS.md](./README-OFS.md).
 Note that the old frontend system is deprecated, and support for it will be
 removed from this plugin in a future release.
 
+### Chat modal
+
+The assistant also opens in a dialog from the Search page, the Software Catalog
+and catalog entity pages, through a floating **Ask the assistant** button and an
+entity page menu item. The modal knows where it was opened (the entity, the
+search term or the catalog filters), shows that as a chip the user can remove,
+and can hand the conversation over to the Assistant page. The page sends
+references only; the backend reads the entity with the user's own permissions.
+No code change is needed in an app that installs the plugin as a feature.
+Settings live under `genai.chatModal` (`enabled`, `agent`, `surfaces.<page>.agent`,
+`routes`). Apps on the old frontend system render `AgentChatModal` themselves, with
+`useAgentChatModal`. See the [Chat modal documentation](../../docs/genai/chat-modal.md).
+
 ### Creating your first agent
 
 This plugin is built around the notion of creating one or more "agents" that can be invoked. These are defined by configuration, so lets configure our first agent.

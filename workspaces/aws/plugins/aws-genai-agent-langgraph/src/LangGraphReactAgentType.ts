@@ -357,6 +357,7 @@ export class LangGraphReactAgentType implements AgentType {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      runContext?: string;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const messages: (SystemMessage | HumanMessage)[] = [];
@@ -375,9 +376,13 @@ export class LangGraphReactAgentType implements AgentType {
       await this.buildActionsTools(agentActions, peerAgentTools, credentials),
       {
         checkpointer: this.checkpointSaver,
-        prompt: this.langGraphAgentConfig.messagesMaxTokens
-          ? createPromptModifier(this.langGraphAgentConfig.messagesMaxTokens)
-          : undefined,
+        prompt:
+          this.langGraphAgentConfig.messagesMaxTokens || options.runContext
+            ? createPromptModifier(
+                this.langGraphAgentConfig.messagesMaxTokens,
+                options.runContext,
+              )
+            : undefined,
       },
     );
     const eventStreamFinalRes = agent.streamEvents(

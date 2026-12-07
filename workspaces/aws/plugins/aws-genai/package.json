@@ -50,8 +50,10 @@
   "dependencies": {
     "@alithya-oss/backstage-plugins-aws-genai-common": "workspace:^",
     "@assistant-ui/react": "^0.15.16",
+    "@backstage/catalog-model": "backstage:^",
     "@backstage/core-plugin-api": "backstage:^",
     "@backstage/frontend-plugin-api": "backstage:^",
+    "@backstage/plugin-catalog-react": "backstage:^",
     "@backstage/ui": "backstage:^",
     "@remixicon/react": "^4.9.0",
     "eventsource-parser": "^2.0.1",

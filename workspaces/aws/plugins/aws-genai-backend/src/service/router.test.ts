@@ -117,6 +117,52 @@ describe('GET /v1/agents/:agent/search-indexes', () => {
   });
 });
 
+describe('chat context', () => {
+  const credentials = mockCredentials.user();
+  const stream = jest.fn();
+  const httpCredentials = jest.fn().mockResolvedValue(credentials);
+
+  async function app() {
+    const router = await createRouter({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService: { stream } as unknown as AgentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth.mock({ credentials: httpCredentials }),
+    });
+    return express().use(router);
+  }
+
+  beforeEach(() => {
+    stream.mockReset();
+    httpCredentials.mockClear();
+    stream.mockResolvedValue(new ReadableStream({ start: c => c.close() }));
+  });
+
+  it('rejects an invalid context before credentials are used', async () => {
+    const response = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'x', agentName: 'a', context: { kind: 'nope' } });
+
+    expect(response.status).toBe(400);
+    expect(httpCredentials).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it('passes a valid context to the service and leaves requests without one unchanged', async () => {
+    const context = { kind: 'entity', entityRef: 'component:default/a' };
+    await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'x', agentName: 'a', context });
+    expect(stream.mock.calls[0][1].context).toEqual(context);
+
+    await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'x', agentName: 'a' });
+    expect(stream.mock.calls[1][1]).not.toHaveProperty('context');
+  });
+});
+
 describe('older clients', () => {
   const credentials = mockCredentials.user();
   const stream = jest.fn();

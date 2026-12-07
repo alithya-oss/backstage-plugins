@@ -84,6 +84,7 @@ export interface AgentType {
       userEntityRef?: CompoundEntityRef;
       credentials: BackstageCredentials;
       signal?: AbortSignal;
+      runContext?: string;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 }

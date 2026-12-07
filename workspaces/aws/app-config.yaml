@@ -186,6 +186,23 @@ genai:
   chat:
     # Expose the button that shows which tools an agent called
     showInformation: true
+  # Chat modal opened from the search page, the catalog and entity pages
+  chatModal:
+    enabled: true
+    # Agent the modal talks to (default: general)
+    agent: general
+    # Optional agent per page the modal is opened from
+    # surfaces:
+    #   search:
+    #     agent: general
+    #   catalog:
+    #     agent: general
+    #   entity:
+    #     agent: general
+    # Entity annotation keys the agent may read when the modal is opened from an
+    # entity page. Entities are read with the permissions of the signed-in user.
+    # Nothing outside this list is shown. Defaults to none.
+    contextAnnotations: []
   # Register the built-in catalog/TechDocs actions so agents can use them
   registerCoreActions: true
   agents:

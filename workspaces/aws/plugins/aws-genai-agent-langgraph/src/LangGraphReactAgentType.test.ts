@@ -17,6 +17,7 @@
 jest.mock('langfuse-langchain', () => ({ CallbackHandler: jest.fn() }));
 
 import { MemorySaver } from '@langchain/langgraph';
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { FakeListChatModel } from '@langchain/core/utils/testing';
 import { LangGraphReactAgentType } from './LangGraphReactAgentType';
 import { LangGraphAgentConfig } from './config';
@@ -113,6 +114,56 @@ describe('LangGraphReactAgentType model status', () => {
     }).checkModel(new AbortController().signal);
     expect(result.status).toBe('configured');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('LangGraphReactAgentType run context', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  async function run(messagesMaxTokens: number, runContext?: string) {
+    const createAgent = jest.spyOn(
+      LangGraphReactAgentType.prototype as any,
+      'createAgent',
+    );
+    const saver = new MemorySaver();
+    const agent = new LangGraphReactAgentType(
+      new FakeListChatModel({ responses: ['ok'] }),
+      {} as any,
+      [],
+      saver,
+      { messagesMaxTokens },
+      { memory: 'in-memory', recursionLimit: 25 },
+      { prompt: 'You are {username}' },
+    );
+    const reader = (
+      await agent.stream('hi', 'thread-ctx', true, [], [], {} as any, {
+        credentials: {} as any,
+        ...(runContext && { runContext }),
+      })
+    ).getReader();
+    while (!(await reader.read()).done);
+    const checkpoint = await saver.getTuple({
+      configurable: { thread_id: 'thread-ctx' },
+    });
+    const prompt = (createAgent.mock.calls[0][1] as any).prompt;
+    createAgent.mockRestore();
+    return {
+      prompt,
+      checkpoint: JSON.stringify(checkpoint?.checkpoint),
+    };
+  }
+
+  it('sets the prompt only with messagesMaxTokens or a run context, and never stores the context', async () => {
+    expect((await run(0)).prompt).toBeUndefined();
+    expect((await run(1000)).prompt).toBeInstanceOf(Function);
+
+    const { prompt, checkpoint } = await run(0, 'RUN CONTEXT');
+    const shown = await prompt({
+      messages: [new SystemMessage('system'), new HumanMessage('hi')],
+    });
+    expect(shown[0].content).toBe('system\n\nRUN CONTEXT');
+    expect(checkpoint).toContain('hi');
+    expect(checkpoint).not.toContain('RUN CONTEXT');
   });
 });
 

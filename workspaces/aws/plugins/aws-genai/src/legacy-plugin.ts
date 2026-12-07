@@ -21,7 +21,12 @@ import {
   discoveryApiRef,
   fetchApiRef,
 } from '@backstage/core-plugin-api';
-import { AgentApiClient, agentApiRef } from './api';
+import {
+  AgentApiClient,
+  agentApiRef,
+  chatModalApiRef,
+  DefaultChatModalApi,
+} from './api';
 import { rootRouteRef } from './routes';
 
 /**
@@ -40,6 +45,11 @@ export const awsGenAiPlugin = createPlugin({
       factory: ({ discoveryApi, fetchApi }) =>
         new AgentApiClient({ discoveryApi, fetchApi }),
     }),
+    createApiFactory({
+      api: chatModalApiRef,
+      deps: {},
+      factory: () => new DefaultChatModalApi(),
+    }),
   ],
 });
 
@@ -55,3 +65,9 @@ export const AgentChatPage = awsGenAiPlugin.provide(
     mountPoint: rootRouteRef,
   }),
 );
+
+export {
+  AgentChatModal,
+  useAgentChatModal,
+  type AgentChatModalProps,
+} from './components/ChatModal/AgentChatModal';

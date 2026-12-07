@@ -21,5 +21,9 @@ export {
   type UseAssistantThreadOptions,
   type UseAssistantThreadResult,
 } from './useAssistantThread';
+export {
+  useAssistantChat,
+  type UseAssistantChatOptions,
+} from './useAssistantChat';
 export { convertMessage } from './convertMessage';
 export type * from './assistantThreadTypes';
