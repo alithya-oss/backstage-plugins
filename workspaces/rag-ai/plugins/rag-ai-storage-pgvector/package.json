@@ -18,8 +18,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "github:RoadieHQ/roadie-backstage-plugins",
-    "directory": "plugins/backend/rag-ai-storage-pgvector"
+    "url": "https://github.com/alithya-oss/backstage-plugins",
+    "directory": "workspaces/rag-ai/plugins/rag-ai-storage-pgvector"
   },
   "scripts": {
     "start": "backstage-cli package start",

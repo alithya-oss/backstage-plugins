@@ -28,8 +28,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "github:RoadieHQ/roadie-backstage-plugins",
-    "directory": "plugins/backend/rag-ai-backend-embeddings-openai"
+    "url": "https://github.com/alithya-oss/backstage-plugins",
+    "directory": "workspaces/rag-ai/plugins/rag-ai-backend-embeddings-openai"
   },
   "scripts": {
     "start": "backstage-cli package start",
