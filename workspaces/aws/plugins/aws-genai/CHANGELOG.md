@@ -1,5 +1,19 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.4.0
+
+### Minor Changes
+
+- 69b831f: The Assistant page follows the look of the Software Catalog page: a header with a New chat button, a filter column with the agent, the model, search and the conversation history grouped by recency, and the conversation on the page background, with a title header and a floating composer, without a card. The deprecated `AgentChatPage` export shows this page too. The old Status and History panel is gone.
+- 69b831f: The Assistant page side panel has a New chat button and Status and History tabs. Status shows the model in use with an optional connection check, and groups tools into expandable lists with enabled counts and per-tool switches. History groups conversations by recency and lets you rename, pin and delete them.
+- 69b831f: The Assistant tools popover lists the tools discovered from the actions registry, grouped by source plugin, with each tool's ID, description and attributes. Destructive tools start switched off.
+
+### Patch Changes
+
+- Updated dependencies [69b831f]
+- Updated dependencies [69b831f]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes

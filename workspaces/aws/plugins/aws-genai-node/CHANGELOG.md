@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.3.0
+
+### Minor Changes
+
+- 69b831f: Agent types can optionally describe their model and check its connection, so the Assistant page can show model status.
+- 69b831f: Agent configuration carries the optional filter over the actions registry read from `tools`. The `actions` list is deprecated.
+
+### Patch Changes
+
+- Updated dependencies [69b831f]
+- Updated dependencies [69b831f]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.4.0
+
 ## 0.2.2
 
 ### Patch Changes
