@@ -20,6 +20,18 @@ export interface Config {
      * (Optional) Whether to register actions for core Backstage functions
      */
     registerCoreActions?: boolean;
+    /**
+     * (Optional) Chat modal settings
+     */
+    chatModal?: {
+      /**
+       * (Optional) Keys of entity annotations that may be shown to the agent
+       * when a conversation is opened from an entity page. Entities are read
+       * with the permissions of the user, and no annotation outside this list
+       * is shown. Defaults to none.
+       */
+      contextAnnotations?: string[];
+    };
 
     /**
      * (Optional) Search related settings

@@ -276,11 +276,13 @@ __metadata:
   dependencies:
     "@alithya-oss/backstage-plugins-aws-genai-common": "workspace:^"
     "@assistant-ui/react": "npm:^0.15.16"
+    "@backstage/catalog-model": "backstage:^"
     "@backstage/cli": "backstage:^"
     "@backstage/core-plugin-api": "backstage:^"
     "@backstage/dev-utils": "backstage:^"
     "@backstage/frontend-plugin-api": "backstage:^"
     "@backstage/frontend-test-utils": "backstage:^"
+    "@backstage/plugin-catalog-react": "backstage:^"
     "@backstage/test-utils": "backstage:^"
     "@backstage/ui": "backstage:^"
     "@remixicon/react": "npm:^4.9.0"

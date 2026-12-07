@@ -19,7 +19,10 @@ import { act, renderHook } from '@testing-library/react';
 import { TestApiProvider } from '@backstage/test-utils';
 import type { AppendMessage } from '@assistant-ui/react';
 import { useExternalStoreRuntime } from '@assistant-ui/react';
-import type { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import type {
+  ChatContext,
+  ChatEvent,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
 
@@ -71,7 +74,11 @@ function append(text: string): AppendMessage {
 
 function setup(
   chatStream: jest.Mock,
-  options: { enabledActions?: string[]; enabledSearchIndexes?: string[] } = {},
+  options: {
+    enabledActions?: string[];
+    enabledSearchIndexes?: string[];
+    context?: ChatContext;
+  } = {},
 ) {
   const api = { chatStream };
   const wrapper: FC<{ children: ReactNode }> = ({ children }) => (
@@ -132,6 +139,23 @@ describe('useAssistantThread', () => {
     });
   });
 
+  it('sends the context with a run only when one is given', async () => {
+    const context: ChatContext = {
+      kind: 'entity',
+      entityRef: 'component:default/payments',
+    };
+    const chatStream = jest.fn().mockImplementation(async function* none() {});
+    const withContext = setup(chatStream, { context });
+    await act(async () => {
+      await withContext.result.current.adapter.onNew(append('who owns this?'));
+    });
+    expect(chatStream.mock.calls[0][0]).toMatchObject({ context });
+    const without = setup(chatStream);
+    await act(async () => {
+      await without.result.current.adapter.onNew(append('hello'));
+    });
+    expect(chatStream.mock.calls[1][0]).not.toHaveProperty('context');
+  });
   it('renders incrementally, shows tools before their outcome, then completes', async () => {
     const stream = createStream();
     const chatStream = jest.fn().mockReturnValue(stream.iterable);

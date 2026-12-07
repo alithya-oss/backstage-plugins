@@ -16,3 +16,4 @@
 
 export * from './AgentApi';
 export * from './AgentApiClient';
+export * from './ChatModalApi';

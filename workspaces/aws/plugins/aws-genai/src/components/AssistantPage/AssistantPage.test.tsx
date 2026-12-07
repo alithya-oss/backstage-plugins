@@ -21,7 +21,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { AssistantPageContent } from './AssistantPage';
-import { withNarrowViewport } from './__testUtils__/renderPage';
+import {
+  renderPage as renderSharedPage,
+  withNarrowViewport,
+} from './__testUtils__/renderPage';
 
 /** A stream the test drives event by event. */
 function createStream() {
@@ -318,5 +321,21 @@ describe('AssistantPageContent', () => {
         screen.queryByRole('navigation', { name: 'Conversations' }),
       ).not.toBeInTheDocument();
     });
+  });
+  it('opens the conversation named by the session parameter', async () => {
+    const { api } = renderSharedPage(
+      {
+        getConversationTurns: jest.fn().mockResolvedValue([
+          { role: 'user', content: 'who owns payments?' },
+          { role: 'assistant', content: 'The payments team.' },
+        ]),
+      },
+      [],
+      '/assistant/general?session=s1',
+    );
+    expect(await screen.findByText('The payments team.')).toBeInTheDocument();
+    expect(screen.getByText('who owns payments?')).toBeInTheDocument();
+    expect(api.getConversationTurns).toHaveBeenCalledTimes(1);
+    expect(api.getConversationTurns).toHaveBeenCalledWith('general', 's1');
   });
 });

@@ -14,7 +14,13 @@
  * limitations under the License.
  */
 
-import { AgentChatPage, awsGenAiPlugin } from './legacy-plugin';
+import {
+  AgentChatModal,
+  AgentChatPage,
+  awsGenAiPlugin,
+  useAgentChatModal,
+} from './legacy-plugin';
+import { chatModalApiRef } from './api';
 import { rootRouteRef } from './routes';
 
 describe('awsGenAiPlugin (old frontend system)', () => {
@@ -22,5 +28,12 @@ describe('awsGenAiPlugin (old frontend system)', () => {
     expect(awsGenAiPlugin.getId()).toBe('aws-genai');
     expect(awsGenAiPlugin.routes.root).toBe(rootRouteRef);
     expect(AgentChatPage).toBeDefined();
+  });
+  it('should expose the chat modal and register its api', () => {
+    expect(AgentChatModal).toBeDefined();
+    expect(useAgentChatModal).toBeDefined();
+    expect(
+      Array.from(awsGenAiPlugin.getApis()).map(factory => factory.api.id),
+    ).toContain(chatModalApiRef.id);
   });
 });

@@ -14,42 +14,22 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AssistantRuntimeProvider,
-  useExternalStoreRuntime,
-} from '@assistant-ui/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Button, Container, Header, Text } from '@backstage/ui';
 import { RiAddLine, RiMenuLine } from '@remixicon/react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { agentApiRef } from '../../api';
 import { Composer } from './Composer';
 import { conversationTitle } from './filterConversations';
 import { RunErrorBanner } from './RunErrorBanner';
 import { HistorySidebar } from './HistorySidebar';
 import { Thread } from './Thread';
-import {
-  useAgentTools,
-  useConversations,
-  useModelStatus,
-  useSearchIndexes,
-} from './useAgentCatalogs';
-import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
+import { useConversations } from './useAgentCatalogs';
+import { useAssistantChat } from './useAssistantChat';
 import { useNarrowViewport } from './useNarrowViewport';
 import styles from './AssistantPage.module.css';
-import { toolKey } from './ToolGroups';
-
-/** Adds or removes `value` without mutating the set. */
-function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
-  const next = new Set(set);
-  if (present) {
-    next.add(value);
-  } else {
-    next.delete(value);
-  }
-  return next;
-}
 
 /** Props of {@link AssistantPageContent}. */
 export interface AssistantPageContentProps {
@@ -74,69 +54,22 @@ export const AssistantPageContent = ({
   }
 
   const agentApi = useApi(agentApiRef);
-  const tools = useAgentTools(agentName);
-  const indexes = useSearchIndexes(agentName);
   const conversations = useConversations(agentName);
-  const model = useModelStatus(agentName);
+  const {
+    model,
+    thread,
+    runtime,
+    composerProps,
+    error,
+    isOpeningConversation,
+    selectConversation: openConversation,
+    newConversation: startConversation,
+  } = useAssistantChat(agentName);
   const [conversationActionError, setConversationActionError] = useState<
     string | undefined
   >();
-
-  // The user switches things off, so everything the backend advertises starts
-  // enabled, including what it advertises after a retry.
-  // Destructive tools, which the backend only advertises when the adopter opted
-  // in, start disabled: the user switches them on.
-  const [switchedOff, setSwitchedOff] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
-  const [switchedOn, setSwitchedOn] = useState<ReadonlySet<string>>(new Set());
-  const disabledTools = useMemo(
-    () =>
-      new Set(
-        tools.items
-          .filter(t => {
-            const key = toolKey(t);
-            return (
-              switchedOff.has(key) ||
-              (t.attributes?.destructive === true && !switchedOn.has(key))
-            );
-          })
-          .map(toolKey),
-      ),
-    [tools.items, switchedOff, switchedOn],
-  );
-  const [disabledIndexes, setDisabledIndexes] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
-  const [isOpeningConversation, setIsOpeningConversation] = useState(false);
-  const [openError, setOpenError] = useState<string | undefined>();
   const isNarrow = useNarrowViewport();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // An unloaded catalogue sends nothing: the run falls back to everything the
-  // agent is configured with, as it did before the panel existed.
-  const enabledActions = useMemo(
-    () =>
-      tools.error || tools.isLoading
-        ? undefined
-        : tools.items.map(toolKey).filter(n => !disabledTools.has(n)),
-    [tools.items, tools.error, tools.isLoading, disabledTools],
-  );
-  const enabledSearchIndexes = useMemo(
-    () =>
-      indexes.error || indexes.isLoading
-        ? undefined
-        : indexes.items.map(i => i.type).filter(t => !disabledIndexes.has(t)),
-    [indexes.items, indexes.error, indexes.isLoading, disabledIndexes],
-  );
-
-  const thread = useAssistantThread({
-    agentName,
-    enabledActions,
-    enabledSearchIndexes,
-    isLoading: isOpeningConversation,
-  });
-  const runtime = useExternalStoreRuntime(thread.adapter);
-
   // A finished run may have created or touched a stored conversation.
   const wasRunning = useRef(false);
   const { retry: refreshConversations } = conversations;
@@ -147,48 +80,28 @@ export const AssistantPageContent = ({
     wasRunning.current = thread.isRunning;
   }, [thread.isRunning, refreshConversations]);
 
-  // Only the latest selection may apply, so a slow fetch cannot overwrite a
-  // later choice.
-  const selection = useRef(0);
-  const { setConversation, startNewConversation } = thread;
-
+  // A drawer gets out of the way of the conversation it opens.
   const selectConversation = useCallback(
     async (sessionId: string) => {
-      // A drawer gets out of the way of the conversation it opens.
       setDrawerOpen(false);
-      selection.current += 1;
-      const mine = selection.current;
-      setIsOpeningConversation(true);
-      setOpenError(undefined);
-      try {
-        const turns = await agentApi.getConversationTurns(agentName, sessionId);
-        if (mine === selection.current) {
-          setConversation(toAssistantTurns(turns ?? []), sessionId);
-        }
-      } catch (caught) {
-        if (mine === selection.current) {
-          setConversation([], undefined);
-          // Reported as page state, like a run failure.
-          setOpenError(
-            caught instanceof Error ? caught.message : String(caught),
-          );
-        }
-      } finally {
-        if (mine === selection.current) {
-          setIsOpeningConversation(false);
-        }
-      }
+      await openConversation(sessionId);
     },
-    [agentApi, agentName, setConversation],
+    [openConversation],
   );
+  // A hand-off from the chat modal arrives as `?session=<id>`; it opens once.
+  const [searchParams] = useSearchParams();
+  const handedOff = searchParams.get('session');
+  const handedOffOnce = useRef(false);
+  useEffect(() => {
+    if (handedOff && !handedOffOnce.current) {
+      handedOffOnce.current = true;
+      openConversation(handedOff);
+    }
+  }, [handedOff, openConversation]);
   const newConversation = useCallback(() => {
-    selection.current += 1;
-    setIsOpeningConversation(false);
-    setOpenError(undefined);
     setDrawerOpen(false);
-    startNewConversation();
-  }, [startNewConversation]);
-
+    startConversation();
+  }, [startConversation]);
   // A change to a stored conversation is followed by a fresh list.
   const changeConversation = useCallback(
     async (action: () => Promise<void>, failure: string) => {
@@ -235,10 +148,6 @@ export const AssistantPageContent = ({
       newConversation,
     ],
   );
-  const error =
-    thread.error ??
-    (openError ? { kind: 'agent' as const, message: openError } : undefined);
-
   const activeConversation = conversations.items.find(
     c => c.sessionId === thread.sessionId,
   );
@@ -301,19 +210,7 @@ export const AssistantPageContent = ({
               footer={
                 <>
                   {error && <RunErrorBanner error={error} />}
-                  <Composer
-                    tools={tools}
-                    indexes={indexes}
-                    disabledTools={disabledTools}
-                    disabledIndexes={disabledIndexes}
-                    onToggleTool={(key, enabled) => {
-                      setSwitchedOff(set => withMember(set, key, !enabled));
-                      setSwitchedOn(set => withMember(set, key, enabled));
-                    }}
-                    onToggleIndex={(type, enabled) =>
-                      setDisabledIndexes(set => withMember(set, type, !enabled))
-                    }
-                  />
+                  <Composer {...composerProps} />
                 </>
               }
             />

@@ -24,5 +24,47 @@ export interface Config {
        */
       showInformation?: boolean;
     };
+    /**
+     * (Optional) The chat modal that opens from the search page, the catalog
+     * and catalog entity pages.
+     */
+    chatModal?: {
+      /**
+       * Whether the chat modal and its trigger are mounted. Defaults to true.
+       * @visibility frontend
+       */
+      enabled?: boolean;
+      /**
+       * The agent the modal talks to. Defaults to `general`.
+       * @visibility frontend
+       */
+      agent?: string;
+      /**
+       * Agent overrides per page the modal is opened from.
+       * @visibility frontend
+       */
+      surfaces?: {
+        search?: {
+          /** @visibility frontend */
+          agent?: string;
+        };
+        catalog?: {
+          /** @visibility frontend */
+          agent?: string;
+        };
+        entity?: {
+          /** @visibility frontend */
+          agent?: string;
+        };
+      };
+      /**
+       * Route patterns the trigger is shown on. A pattern naming an entity
+       * (`:name`) is an entity page, a pattern under `/search` is the search
+       * page and any other is the catalog. Defaults to `/search`, `/catalog`
+       * and `/catalog/:namespace/:kind/:name`.
+       * @visibility frontend
+       */
+      routes?: string[];
+    };
   };
 }
