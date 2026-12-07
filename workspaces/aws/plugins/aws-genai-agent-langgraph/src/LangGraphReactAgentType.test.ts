@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// langfuse-langchain loads an ESM dynamic import that crashes the jest worker
+jest.mock('langfuse-langchain', () => ({ CallbackHandler: jest.fn() }));
+
 import { MemorySaver } from '@langchain/langgraph';
 import { LangGraphReactAgentType } from './LangGraphReactAgentType';
 import { LangGraphAgentConfig } from './config';
