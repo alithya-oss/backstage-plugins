@@ -102,3 +102,24 @@ For breaking changes, changeset messages should be longer and more detailed. Inc
 ## CI Pipeline
 
 CI is defined in `/.github/workflows/ci.yml`. It detects changed workspaces and runs a matrix job per workspace. Each workspace job runs `yarn install --immutable`, type checking, linting, and tests. Some workspaces opt into additional CI features via `bcp.json` (Knip reports, Playwright tests, deprecation listing, auto version bumps).
+
+## Publishing to npm
+
+Packages are published by CI (`/.github/workflows/release.yml`) with npm trusted publishing (OIDC): no npm token is stored in the repository. Do NOT run `npm publish` or `yarn npm publish` yourself outside the scripts below, and do NOT add an `NPM_TOKEN` secret or an `npmAuthToken` setting.
+
+Trusted publishing only works for packages that already exist on npm. When a workspace adds a package that has never been published, a maintainer publishes it once from their machine with the scripts below, run from the repository root with Node directly (not through `task`):
+
+```bash
+# Build origin/main in a temporary worktree, pack each package that is not on npm yet,
+# and print what would be published. Always start with a dry run.
+node scripts/npm-first-publish.js --dry-run <workspace...>
+
+# Publish those packages (uses the maintainer's `npm login` session; npm asks for 2FA).
+node scripts/npm-first-publish.js <workspace...>
+
+# Register the release workflow as trusted publisher for them (dry run without --apply).
+node scripts/npm-trust-github.js <workspace...>
+node scripts/npm-trust-github.js --apply <workspace...>
+```
+
+Both scripts need an interactive terminal and the maintainer's npm account. As an agent, run only the dry runs (`--dry-run`, or `npm-trust-github.js` without `--apply`) and hand the publishing and `--apply` commands to the user. Use `--help` on either script for all options.
