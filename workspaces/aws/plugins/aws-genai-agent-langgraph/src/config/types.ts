@@ -40,6 +40,7 @@ export interface LangGraphAgentConfig {
 export interface LangGraphAgentBedrockConfig {
   region: string;
   modelId: string;
+  profile?: string;
 }
 
 export interface LangGraphAgentOpenAIConfig {

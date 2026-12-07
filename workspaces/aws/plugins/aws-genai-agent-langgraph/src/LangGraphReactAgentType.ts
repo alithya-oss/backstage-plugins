@@ -179,7 +179,7 @@ export class LangGraphReactAgentType implements AgentType {
   }
 
   private static createBedrockModel(config: LangGraphAgentConfig) {
-    const { modelId, region } = config.bedrock!;
+    const { modelId, region, profile } = config.bedrock!;
 
     return new ChatBedrockConverse({
       model: modelId,
@@ -188,6 +188,7 @@ export class LangGraphReactAgentType implements AgentType {
       temperature: config.temperature,
       maxTokens: config.maxTokens,
       topP: config.topP,
+      profile,
     });
   }
 
