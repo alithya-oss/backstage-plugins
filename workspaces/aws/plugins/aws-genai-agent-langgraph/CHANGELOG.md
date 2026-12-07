@@ -1,5 +1,20 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.4.0
+
+### Minor Changes
+
+- 69b831f: The LangGraph agent now reports its model (provider, model ID, region or base URL) and supports an on-demand connection check for Ollama and OpenAI. Credentials and profile names are never reported.
+
+### Patch Changes
+
+- Updated dependencies [69b831f]
+- Updated dependencies [69b831f]
+- Updated dependencies [69b831f]
+- Updated dependencies [69b831f]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.4.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.4.0
+
+### Minor Changes
+
+- 69b831f: Added model status information, a pinned flag on conversations and a tool kind to distinguish actions from peer agents.
+- 69b831f: Tools now report their registry ID, source plugin and attributes (read-only, destructive, idempotent).
+
 ## 0.3.0
 
 ### Minor Changes
