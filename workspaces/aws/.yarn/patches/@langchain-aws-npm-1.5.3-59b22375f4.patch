@@ -1,0 +1,26 @@
+diff --git a/dist/chat_models.d.cts b/dist/chat_models.d.cts
+index 08cf6b3443d0b9eb19125466a2a50a16b0c4a72a..37143941c0a3ad31c346321b69c74a2dde000630 100644
+--- a/dist/chat_models.d.cts
++++ b/dist/chat_models.d.cts
+@@ -633,7 +633,7 @@ export interface ChatBedrockConverseCallOptions extends BaseChatModelCallOptions
+  *
+  * <br />
+  */
+-export declare class ChatBedrockConverse extends BaseChatModel<ChatBedrockConverseCallOptions, AIMessageChunk> implements ChatBedrockConverseInput {
++export declare class ChatBedrockConverse extends BaseChatModel<ChatBedrockConverseCallOptions, AIMessageChunk> implements Omit<ChatBedrockConverseInput, "profile"> {
+   static lc_name(): string;
+   /**
+    * Replace with any secrets this class passes to `super`.
+diff --git a/dist/chat_models.d.ts b/dist/chat_models.d.ts
+index 314958f14c7ab2f25055b29a9821b9dc846174c9..0765b9fc26274eed8aec835b57bf29a891e7d0ee 100644
+--- a/dist/chat_models.d.ts
++++ b/dist/chat_models.d.ts
+@@ -633,7 +633,7 @@ export interface ChatBedrockConverseCallOptions extends BaseChatModelCallOptions
+  *
+  * <br />
+  */
+-export declare class ChatBedrockConverse extends BaseChatModel<ChatBedrockConverseCallOptions, AIMessageChunk> implements ChatBedrockConverseInput {
++export declare class ChatBedrockConverse extends BaseChatModel<ChatBedrockConverseCallOptions, AIMessageChunk> implements Omit<ChatBedrockConverseInput, "profile"> {
+   static lc_name(): string;
+   /**
+    * Replace with any secrets this class passes to `super`.

@@ -225,7 +225,7 @@ export class LangGraphReactAgentType implements AgentType {
       },
       apiKey: apiKey,
       streaming: true,
-      modelName: modelName,
+      model: modelName,
       temperature: config.temperature,
       maxTokens: config.maxTokens,
       topP: config.topP,
@@ -375,40 +375,34 @@ export class LangGraphReactAgentType implements AgentType {
 
     messages.push(new HumanMessage(userMessage));
 
-    const agent = createReactAgent({
-      llm: this.llm,
-      tools: await this.buildActionsTools(
-        agentActions,
-        peerAgentTools,
-        credentials,
-      ),
-      checkpointSaver: this.checkpointSaver,
-      messageModifier: this.langGraphAgentConfig.messagesMaxTokens
-        ? async e => {
-            const trimmed = await trimMessages(e, {
-              maxTokens: this.langGraphAgentConfig.messagesMaxTokens,
-              strategy: 'last',
-              tokenCounter: tiktokenCounter,
-              includeSystem: true,
-              startOn: 'human',
-            });
-
-            // If there are two human messages in a row at the end
-            // then assume the first was cancelled
-            const len = trimmed.length;
-            if (
-              len >= 2 &&
-              trimmed[len - 1] instanceof HumanMessage &&
-              trimmed[len - 2] instanceof HumanMessage
-            ) {
-              trimmed.splice(len - 2, 1);
+    const agent = this.createAgent(
+      await this.buildActionsTools(agentActions, peerAgentTools, credentials),
+      {
+        checkpointer: this.checkpointSaver,
+        prompt: this.langGraphAgentConfig.messagesMaxTokens
+          ? async state => {
+              const trimmed = await trimMessages(state.messages, {
+                maxTokens: this.langGraphAgentConfig.messagesMaxTokens,
+                strategy: 'last',
+                tokenCounter: tiktokenCounter,
+                includeSystem: true,
+                startOn: 'human',
+              });
+              // If there are two human messages in a row at the end
+              // then assume the first was cancelled
+              const len = trimmed.length;
+              if (
+                len >= 2 &&
+                trimmed[len - 1] instanceof HumanMessage &&
+                trimmed[len - 2] instanceof HumanMessage
+              ) {
+                trimmed.splice(len - 2, 1);
+              }
+              return trimmed;
             }
-
-            return trimmed;
-          }
-        : undefined,
-    });
-
+          : undefined,
+      },
+    );
     const eventStreamFinalRes = agent.streamEvents(
       {
         messages,
@@ -477,15 +471,10 @@ export class LangGraphReactAgentType implements AgentType {
 
     let output: any = '';
 
-    const agent = createReactAgent({
-      llm: this.llm,
-      tools: await this.buildActionsTools(
-        agentActions,
-        peerAgentTools,
-        credentials,
-      ),
-      responseFormat,
-    });
+    const agent = this.createAgent(
+      await this.buildActionsTools(agentActions, peerAgentTools, credentials),
+      { responseFormat },
+    );
     const finalState = await agent.invoke(
       { messages },
       {
@@ -520,6 +509,13 @@ export class LangGraphReactAgentType implements AgentType {
     return {
       output,
     };
+  }
+
+  private createAgent(
+    tools: Parameters<typeof createReactAgent>[0]['tools'],
+    options: Omit<Parameters<typeof createReactAgent>[0], 'llm' | 'tools'>,
+  ) {
+    return createReactAgent({ llm: this.llm, tools, ...options });
   }
 
   private async buildActionsTools(

@@ -17,6 +17,7 @@
 jest.mock('langfuse-langchain', () => ({ CallbackHandler: jest.fn() }));
 
 import { MemorySaver } from '@langchain/langgraph';
+import { FakeListChatModel } from '@langchain/core/utils/testing';
 import { LangGraphReactAgentType } from './LangGraphReactAgentType';
 import { LangGraphAgentConfig } from './config';
 
@@ -112,5 +113,49 @@ describe('LangGraphReactAgentType model status', () => {
     }).checkModel(new AbortController().signal);
     expect(result.status).toBe('configured');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('LangGraphReactAgentType agent', () => {
+  it('streams and generates through the react agent with a checkpointer', async () => {
+    const agent = new LangGraphReactAgentType(
+      new FakeListChatModel({ responses: ['first answer'] }),
+      {} as any,
+      [],
+      new MemorySaver(),
+      { messagesMaxTokens: 1000 },
+      { memory: 'in-memory', recursionLimit: 25 },
+      { prompt: 'You are {username}' },
+    );
+    const credentials = {} as any;
+
+    const reader = (
+      await agent.stream('hi', 'thread-1', true, [], [], {} as any, {
+        credentials,
+      })
+    ).getReader();
+    const events = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      events.push(value);
+    }
+    expect(events[0]).toEqual({ type: 'ResponseEvent', sessionId: 'thread-1' });
+    expect(
+      events
+        .filter(e => e.type === 'ChunkEvent')
+        .map(e => (e as any).token)
+        .join(''),
+    ).toContain('first answer');
+
+    const result = await agent.generate(
+      'again',
+      'thread-2',
+      [],
+      [],
+      { error: jest.fn() } as any,
+      { credentials },
+    );
+    expect(result.output).toBe('first answer');
   });
 });

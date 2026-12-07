@@ -45,11 +45,9 @@ export class ResponseTransformStream extends TransformStream<
     if (event === 'on_chat_model_stream') {
       const msg = data.chunk as AIMessageChunk;
       if (!msg.tool_call_chunks?.length) {
-        const content = msg.content;
-
         controller.enqueue({
           type: 'ChunkEvent',
-          token: content.toString(),
+          token: msg.text,
         });
       }
     } else if (event === 'on_chat_model_end') {
