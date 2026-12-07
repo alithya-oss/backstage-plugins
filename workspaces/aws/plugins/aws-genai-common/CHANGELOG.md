@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.5.0
+
+### Minor Changes
+
+- 8d3d365: Chat requests accept an optional page context. No breaking changes.
+
 ## 0.4.0
 
 ### Minor Changes

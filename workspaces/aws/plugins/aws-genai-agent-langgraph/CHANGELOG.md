@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.6.0
+
+### Minor Changes
+
+- 8d3d365: The agent shows the page context to the model for one run only and does not save it in the conversation. No breaking changes.
+
+### Patch Changes
+
+- Updated dependencies [8d3d365]
+- Updated dependencies [8d3d365]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.5.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes
