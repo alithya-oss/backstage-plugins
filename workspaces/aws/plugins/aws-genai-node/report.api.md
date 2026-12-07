@@ -4,6 +4,7 @@
 
 ```ts
 import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
+import { AgentModelStatus } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { CompoundEntityRef } from '@backstage/catalog-model';
@@ -45,6 +46,8 @@ export const agentToolExtensionPoint: ExtensionPoint<AgentToolExtensionPoint>;
 
 // @public (undocumented)
 export interface AgentType {
+  checkModel?(signal: AbortSignal): Promise<AgentModelStatus>;
+  describeModel?(): AgentModelStatus;
   // (undocumented)
   generate(
     prompt: string,

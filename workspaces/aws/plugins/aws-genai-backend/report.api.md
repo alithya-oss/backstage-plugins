@@ -5,6 +5,7 @@
 ```ts
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { AgentConfig } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { AgentModelStatus } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { AgentType } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentTypeFactory } from '@alithya-oss/backstage-plugins-aws-genai-node';

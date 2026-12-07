@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestApiProvider } from '@backstage/test-utils';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -24,12 +24,20 @@ import { AssistantPageContent } from './AssistantPage';
 
 const tools = [
   {
-    name: 'search-catalog',
+    name: 'catalog:search',
     title: 'Search catalog',
     description: 'Finds entities',
   },
-  { name: 'read-techdocs', title: 'Read TechDocs' },
+  { name: 'catalog:read', title: 'Read catalog' },
+  { name: 'techdocs:read', title: 'Read TechDocs' },
+  { name: 'query-agent-helper', title: 'helper', kind: 'agent' },
 ];
+const model = {
+  provider: 'ollama',
+  modelId: 'llama3',
+  baseUrl: 'http://localhost:11434',
+  status: 'configured',
+};
 const indexes = [
   { type: 'software-catalog', title: 'Catalog', covered: true },
   { type: 'techdocs', title: 'TechDocs', covered: true },
@@ -46,6 +54,11 @@ function renderPage(overrides: Record<string, unknown> = {}) {
     getSearchIndexes: jest.fn().mockResolvedValue(indexes),
     getConversations: jest.fn().mockResolvedValue([]),
     getConversationTurns: jest.fn(),
+    getModelStatus: jest.fn().mockResolvedValue(model),
+    checkModel: jest.fn().mockResolvedValue({ ...model, status: 'connected' }),
+    renameConversation: jest.fn().mockResolvedValue(undefined),
+    setConversationPinned: jest.fn().mockResolvedValue(undefined),
+    deleteConversation: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
   render(
@@ -73,27 +86,50 @@ async function submit(text: string) {
 }
 
 describe('SidePanel', () => {
-  it('sends only the enabled tools to the next run, and an empty list when every tool is disabled', async () => {
+  it('groups and counts tools, and sends only the enabled ones to the next run', async () => {
     const user = userEvent.setup();
     const { chatStream } = renderPage();
-
+    const catalog = await screen.findByRole('button', { name: /catalog/ });
+    expect(catalog).toHaveTextContent('2 tools · 2 of 2 enabled');
+    expect(screen.getByRole('button', { name: /Agents/ })).toHaveTextContent(
+      '1 tool · 1 of 1 enabled',
+    );
+    await user.click(catalog);
     const search = await screen.findByRole('switch', {
       name: 'Search catalog',
     });
     expect(search).toBeChecked();
     expect(screen.getByText('Finds entities')).toBeInTheDocument();
     await user.click(search);
+    expect(screen.getByRole('button', { name: /catalog/ })).toHaveTextContent(
+      '1 of 2 enabled',
+    );
     await submit('one');
     expect(chatStream.mock.calls[0][0].enabledActions).toEqual([
-      'read-techdocs',
+      'catalog:read',
+      'techdocs:read',
+      'query-agent-helper',
     ]);
-
-    await user.click(screen.getByRole('switch', { name: 'Read TechDocs' }));
+    await user.click(screen.getByRole('switch', { name: 'Read catalog' }));
     await user.type(screen.getByLabelText('Type a message'), 'two{Enter}');
     expect(await screen.findAllByText('reply')).toHaveLength(2);
-    expect(chatStream.mock.calls[1][0].enabledActions).toEqual([]);
+    expect(chatStream.mock.calls[1][0].enabledActions).toEqual([
+      'techdocs:read',
+      'query-agent-helper',
+    ]);
   });
-
+  it('shows the configured model and probes the connection only on request', async () => {
+    const user = userEvent.setup();
+    const { api } = renderPage();
+    expect(await screen.findByText('llama3')).toBeInTheDocument();
+    expect(screen.getByText('ollama')).toBeInTheDocument();
+    expect(screen.getByText('http://localhost:11434')).toBeInTheDocument();
+    expect(screen.getByText('Configured')).toBeInTheDocument();
+    expect(api.checkModel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(api.checkModel).toHaveBeenCalledWith('general');
+  });
   it('sends only the enabled indexes and says the agent cannot search when none is enabled', async () => {
     const user = userEvent.setup();
     const { chatStream } = renderPage();
@@ -131,16 +167,18 @@ describe('SidePanel', () => {
     expect(
       screen.getByText('The index list is unavailable.'),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'History' }));
     expect(
-      screen.getByText('The conversation list is unavailable.'),
+      await screen.findByText('The conversation list is unavailable.'),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Status' }));
 
     await submit('hello');
     expect(chatStream.mock.calls[0][0].enabledActions).toBeUndefined();
 
     await user.click(screen.getByRole('button', { name: 'Retry tool list' }));
     expect(
-      await screen.findByRole('switch', { name: 'Search catalog' }),
+      await screen.findByRole('button', { name: /catalog/ }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('The tool list is unavailable.'),
@@ -172,9 +210,10 @@ describe('SidePanel', () => {
     });
 
     const panel = await screen.findByRole('complementary');
-    const titles = (
-      await within(panel).findAllByRole('button', { name: /chat/ })
-    ).map(b => b.textContent);
+    await user.click(await screen.findByRole('tab', { name: 'History' }));
+    const titles = (await within(panel).findAllByRole('listitem')).map(item =>
+      within(item).getAllByRole('button')[0].textContent?.trim(),
+    );
     expect(titles).toEqual(['Recent chat', 'Older chat']);
 
     await user.click(
@@ -203,17 +242,77 @@ describe('SidePanel', () => {
     await screen.findByText('reply');
     expect(chatStream.mock.calls[0][0].sessionId).toBe('recent');
 
-    await user.click(
-      within(panel).getByRole('button', { name: 'New conversation' }),
-    );
+    await user.click(within(panel).getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText('stored answer')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Type a message'), 'fresh{Enter}');
     await screen.findByText('reply');
     expect(chatStream.mock.calls[1][0].sessionId).toBeUndefined();
   });
 
+  it('groups history by recency, pinned first, and renames, pins and deletes with a refresh each time', async () => {
+    const user = userEvent.setup();
+    const now = Date.now();
+    const getConversations = jest.fn().mockResolvedValue([
+      {
+        sessionId: 'p',
+        title: 'Pinned chat',
+        lastActivity: new Date(now - 40 * 86400000).toISOString(),
+        pinned: true,
+      },
+      {
+        sessionId: 't',
+        title: 'Today chat',
+        lastActivity: new Date(now).toISOString(),
+      },
+    ]);
+    const { api } = renderPage({
+      getConversations,
+      getConversationTurns: jest.fn().mockResolvedValue([]),
+    });
+    await user.click(await screen.findByRole('tab', { name: 'History' }));
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    expect(within(pinned).getByText('Pinned chat')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Today' })).getByText(
+        'Today chat',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Today chat' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for Today chat' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Pin' }));
+    expect(api.setConversationPinned).toHaveBeenCalledWith(
+      'general',
+      't',
+      true,
+    );
+    await waitFor(() => expect(getConversations).toHaveBeenCalledTimes(2));
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for Pinned chat' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const input = screen.getByLabelText('Conversation title');
+    await user.clear(input);
+    await user.type(input, 'Renamed{Enter}');
+    expect(api.renameConversation).toHaveBeenCalledWith(
+      'general',
+      'p',
+      'Renamed',
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for Today chat' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    expect(api.deleteConversation).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(api.deleteConversation).toHaveBeenCalledWith('general', 't');
+    await waitFor(() => expect(getConversations).toHaveBeenCalledTimes(4));
+  });
   it('reports an empty conversation list without an error', async () => {
+    const user = userEvent.setup();
     renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'History' }));
     expect(
       await screen.findByText('No conversations yet.'),
     ).toBeInTheDocument();

@@ -14,6 +14,20 @@ export interface AgentClient {
   ): Promise<GenerateResponse>;
 }
 
+// @public
+export interface AgentModelStatus {
+  baseUrl?: string;
+  checkedAt?: string;
+  // (undocumented)
+  message?: string;
+  // (undocumented)
+  modelId?: string;
+  provider: string;
+  // (undocumented)
+  region?: string;
+  status: 'configured' | 'connected' | 'unreachable' | 'unknown';
+}
+
 // @public (undocumented)
 export interface AgentRequestOptions {
   // (undocumented)
@@ -24,6 +38,7 @@ export interface AgentRequestOptions {
 export interface AgentToolDescriptor {
   // (undocumented)
   description?: string;
+  kind?: 'action' | 'agent';
   name: string;
   // (undocumented)
   title: string;
@@ -68,6 +83,7 @@ export type ConversationRole = 'user' | 'assistant';
 export interface ConversationSummary {
   ended?: string;
   lastActivity: string;
+  pinned?: boolean;
   // (undocumented)
   sessionId: string;
   title?: string;
@@ -114,12 +130,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       },
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       }
     >,
     z.ZodObject<
@@ -149,14 +165,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       },
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       }
     >,
@@ -170,15 +186,15 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       },
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       }
     >,

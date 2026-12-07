@@ -25,11 +25,7 @@ import {
   SearchIndexDescriptor,
   SyncResponse,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
-import {
-  BackstageCredentials,
-  BackstageServicePrincipal,
-  BackstageUserPrincipal,
-} from '@backstage/backend-plugin-api';
+import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { Agent } from '../agent/Agent';
 
 export interface AgentService {
@@ -116,25 +112,19 @@ export interface AgentService {
     agentName: string;
     sessionId: string;
     title: string;
-    credentials: BackstageCredentials<
-      BackstageUserPrincipal | BackstageServicePrincipal
-    >;
+    credentials: BackstageCredentials;
   }): Promise<void>;
   /** Throws NotFoundError when the user owns no such conversation. */
   setConversationPinned(options: {
     agentName: string;
     sessionId: string;
     pinned: boolean;
-    credentials: BackstageCredentials<
-      BackstageUserPrincipal | BackstageServicePrincipal
-    >;
+    credentials: BackstageCredentials;
   }): Promise<void>;
   /** Throws NotFoundError when the user owns no such conversation. */
   deleteConversation(options: {
     agentName: string;
     sessionId: string;
-    credentials: BackstageCredentials<
-      BackstageUserPrincipal | BackstageServicePrincipal
-    >;
+    credentials: BackstageCredentials;
   }): Promise<void>;
 }

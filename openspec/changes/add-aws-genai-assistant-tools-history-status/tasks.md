@@ -11,9 +11,9 @@
 
 ## 2. Frontend, docs, release (FEAT-002)
 
-- [ ] 2.1 API client and mocks: model status, check, rename, pin, delete.
-- [ ] 2.2 Panel: New chat, STATUS and HISTORY tabs, model card, grouped tools, grouped history with row menu.
-- [ ] 2.3 Page wiring and refetch after mutations; deleting the active chat starts a new one.
-- [ ] 2.4 RTL tests.
-- [ ] 2.5 Docs (`assistant-page.md`, `langgraph-agent.md`), plugin READMEs.
-- [ ] 2.6 Changesets for the five packages, `yarn build:api-reports`, tsc, lint.
+- [x] 2.1 API client and mocks: model status, check, rename, pin, delete.
+- [x] 2.2 Panel: New chat, STATUS and HISTORY tabs, model card, grouped tools, grouped history with row menu.
+- [x] 2.3 Page wiring and refetch after mutations; deleting the active chat starts a new one.
+- [x] 2.4 RTL tests.
+- [x] 2.5 Docs (`assistant-page.md`, `langgraph-agent.md`), plugin READMEs.
+- [x] 2.6 Changesets for the five packages, `yarn build:api-reports`, tsc, lint.

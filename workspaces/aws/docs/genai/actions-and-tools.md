@@ -94,3 +94,9 @@ genai:
 ```
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
+
+## Tools in the Assistant page
+
+The Assistant page lists the granted actions and the peer agents the agent can
+query. Both are grouped and can be switched off for the next run from the panel.
+See [Assistant page](./assistant-page.md#side-panel).

@@ -19,6 +19,7 @@ import { DiscoveryApi, FetchApi } from '@backstage/core-plugin-api';
 import { AgentApi, ChatServiceUnavailableError } from './AgentApi';
 import type { ParsedEvent } from 'eventsource-parser/stream';
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   ChatRequest,
@@ -162,6 +163,44 @@ export class AgentApiClient implements AgentApi {
     return body?.turns;
   }
 
+  public async getModelStatus(agent: string): Promise<AgentModelStatus> {
+    const body = await this.get<{ model: AgentModelStatus }>(
+      `v1/agents/${encodeURIComponent(agent)}/model`,
+      false,
+    );
+    return body!.model;
+  }
+  public async checkModel(agent: string): Promise<AgentModelStatus> {
+    const body = await this.send<{ model: AgentModelStatus }>(
+      'POST',
+      `v1/agents/${encodeURIComponent(agent)}/model/check`,
+    );
+    return body!.model;
+  }
+  public async renameConversation(
+    agent: string,
+    sessionId: string,
+    title: string,
+  ): Promise<void> {
+    await this.send('PATCH', this.conversationPath(agent, sessionId), {
+      title,
+    });
+  }
+  public async setConversationPinned(
+    agent: string,
+    sessionId: string,
+    pinned: boolean,
+  ): Promise<void> {
+    await this.send('PATCH', this.conversationPath(agent, sessionId), {
+      pinned,
+    });
+  }
+  public async deleteConversation(
+    agent: string,
+    sessionId: string,
+  ): Promise<void> {
+    await this.send('DELETE', this.conversationPath(agent, sessionId));
+  }
   public async getUserSession(
     agent: string,
     sessionId: string,
@@ -177,6 +216,30 @@ export class AgentApiClient implements AgentApi {
     });
   }
 
+  private conversationPath(agent: string, sessionId: string): string {
+    return `v1/conversations/${encodeURIComponent(agent)}/${encodeURIComponent(
+      sessionId,
+    )}`;
+  }
+  private async send<T = undefined>(
+    method: 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: object,
+  ): Promise<T | undefined> {
+    const baseUrl = await this.getBaseUrl();
+    const response = await this.fetchApi.fetch(`${baseUrl}/${path}`, {
+      method,
+      ...(body && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    });
+    if (!response.ok) {
+      throw Error(response.statusText);
+    }
+    const hasBody = response.status !== 204;
+    return hasBody ? ((await response.json()) as T) : undefined;
+  }
   private async getBaseUrl(): Promise<string> {
     return this.discoveryApi.getBaseUrl('aws-genai');
   }

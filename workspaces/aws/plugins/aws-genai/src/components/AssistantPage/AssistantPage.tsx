@@ -30,6 +30,7 @@ import { Thread } from './Thread';
 import {
   useAgentTools,
   useConversations,
+  useModelStatus,
   useSearchIndexes,
 } from './useAgentCatalogs';
 import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
@@ -62,6 +63,10 @@ export const AssistantPageContent = () => {
   const tools = useAgentTools(agentName);
   const indexes = useSearchIndexes(agentName);
   const conversations = useConversations(agentName);
+  const model = useModelStatus(agentName);
+  const [conversationActionError, setConversationActionError] = useState<
+    string | undefined
+  >();
 
   // The user switches things off, so everything the backend advertises starts
   // enabled, including what it advertises after a retry.
@@ -150,6 +155,52 @@ export const AssistantPageContent = () => {
     startNewConversation();
   }, [startNewConversation]);
 
+  // A change to a stored conversation is followed by a fresh list.
+  const changeConversation = useCallback(
+    async (action: () => Promise<void>, failure: string) => {
+      setConversationActionError(undefined);
+      try {
+        await action();
+      } catch {
+        setConversationActionError(failure);
+      } finally {
+        refreshConversations();
+      }
+    },
+    [refreshConversations],
+  );
+  const renameConversation = useCallback(
+    (sessionId: string, title: string) =>
+      changeConversation(
+        () => agentApi.renameConversation(agentName, sessionId, title),
+        'The conversation could not be renamed.',
+      ),
+    [agentApi, agentName, changeConversation],
+  );
+  const pinConversation = useCallback(
+    (sessionId: string, pinned: boolean) =>
+      changeConversation(
+        () => agentApi.setConversationPinned(agentName, sessionId, pinned),
+        'The conversation could not be updated.',
+      ),
+    [agentApi, agentName, changeConversation],
+  );
+  const deleteConversation = useCallback(
+    (sessionId: string) =>
+      changeConversation(async () => {
+        await agentApi.deleteConversation(agentName, sessionId);
+        if (sessionId === thread.sessionId) {
+          newConversation();
+        }
+      }, 'The conversation could not be deleted.'),
+    [
+      agentApi,
+      agentName,
+      changeConversation,
+      thread.sessionId,
+      newConversation,
+    ],
+  );
   const error =
     thread.error ??
     (openError ? { kind: 'agent' as const, message: openError } : undefined);
@@ -179,6 +230,7 @@ export const AssistantPageContent = () => {
           </div>
           {(!isNarrow || panelOpen) && (
             <SidePanel
+              model={model}
               tools={tools}
               indexes={indexes}
               conversations={conversations}
@@ -194,6 +246,10 @@ export const AssistantPageContent = () => {
               isOpeningConversation={isOpeningConversation}
               onSelectConversation={selectConversation}
               onNewConversation={newConversation}
+              onRenameConversation={renameConversation}
+              onPinConversation={pinConversation}
+              onDeleteConversation={deleteConversation}
+              conversationActionError={conversationActionError}
             />
           )}
         </div>

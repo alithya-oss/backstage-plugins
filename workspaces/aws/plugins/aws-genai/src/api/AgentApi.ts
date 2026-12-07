@@ -16,6 +16,7 @@
 
 import { createApiRef } from '@backstage/core-plugin-api';
 import {
+  AgentModelStatus,
   AgentToolDescriptor,
   ChatEvent,
   ChatRequest,
@@ -71,6 +72,24 @@ export interface AgentApi {
     agent: string,
     sessionId: string,
   ): Promise<ConversationTurn[] | undefined>;
+  /** The model the agent uses, as configured. Makes no call to the model. */
+  getModelStatus(agent: string): Promise<AgentModelStatus>;
+  /** Asks the backend to probe the model service and reports the outcome. */
+  checkModel(agent: string): Promise<AgentModelStatus>;
+  /** Renames one of the signed-in user's conversations. */
+  renameConversation(
+    agent: string,
+    sessionId: string,
+    title: string,
+  ): Promise<void>;
+  /** Pins or unpins one of the signed-in user's conversations. */
+  setConversationPinned(
+    agent: string,
+    sessionId: string,
+    pinned: boolean,
+  ): Promise<void>;
+  /** Deletes a conversation and its messages for good. */
+  deleteConversation(agent: string, sessionId: string): Promise<void>;
 }
 
 /**

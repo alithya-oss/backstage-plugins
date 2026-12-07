@@ -73,6 +73,10 @@ function renderPage(stream = createStream()) {
             getAgentTools: async () => [],
             getSearchIndexes: async () => [],
             getConversations: async () => [],
+            getModelStatus: async () => ({
+              provider: 'ollama',
+              status: 'configured',
+            }),
           } as any,
         ],
       ]}

@@ -156,4 +156,45 @@ describe('AgentApiClient', () => {
       await client.getConversationTurns('general', 'gone'),
     ).toBeUndefined();
   });
+  it('reads the model status, checks it on request, and changes conversations', async () => {
+    const model = { provider: 'ollama', modelId: 'm', status: 'configured' };
+    const fetch = jest
+      .fn()
+      .mockImplementation(async (url: string, init?: { method?: string }) => {
+        if (url.endsWith('/agents/general/model/check'))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ model: { ...model, status: 'connected' } }),
+          };
+        if (url.endsWith('/agents/general/model'))
+          return { ok: true, status: 200, json: async () => ({ model }) };
+        if (
+          init?.method === 'PATCH' &&
+          url.endsWith('/conversations/general/gone')
+        )
+          return { ok: false, status: 404, statusText: 'Not Found' };
+        return { ok: true, status: 204 };
+      });
+    const client = createClient(fetch);
+    expect(await client.getModelStatus('general')).toEqual(model);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await client.checkModel('general')).status).toBe('connected');
+    expect(fetch.mock.calls[1][1].method).toBe('POST');
+    await client.renameConversation('general', 's 1', 'New title');
+    expect(fetch.mock.calls[2][0]).toBe(
+      'http://backend/api/aws-genai/v1/conversations/general/s%201',
+    );
+    expect(fetch.mock.calls[2][1].method).toBe('PATCH');
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
+      title: 'New title',
+    });
+    await client.setConversationPinned('general', 's', true);
+    expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ pinned: true });
+    await client.deleteConversation('general', 's');
+    expect(fetch.mock.calls[4][1].method).toBe('DELETE');
+    await expect(
+      client.renameConversation('general', 'gone', 'x'),
+    ).rejects.toThrow('Not Found');
+  });
 });
