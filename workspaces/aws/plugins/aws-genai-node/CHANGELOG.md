@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.5.0
+
+### Minor Changes
+
+- 8d3d365: Agent types receive an optional run context text. This is additive and existing agent types keep working.
+
+### Patch Changes
+
+- Updated dependencies [8d3d365]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

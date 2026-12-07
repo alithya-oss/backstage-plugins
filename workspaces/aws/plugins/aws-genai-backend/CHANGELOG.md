@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.6.0
+
+### Minor Changes
+
+- 8d3d365: Chat requests may carry the page the user is on. Entities are read with the user's own catalog permissions and the context is never saved in conversation history or titles. Entity annotations are shown to the agent only when listed in `genai.chatModal.contextAnnotations`. No breaking changes and no configuration is required.
+
+### Patch Changes
+
+- Updated dependencies [8d3d365]
+- Updated dependencies [8d3d365]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.5.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes

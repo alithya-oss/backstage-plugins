@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.5.0
+
+### Minor Changes
+
+- 8d3d365: Added a chat modal that opens from the Search page, the Software Catalog and catalog entity pages, with the entity, search term or filters as removable context. It can be configured under `genai.chatModal`, hands the conversation over to the Assistant page, and is available to the old frontend system as `AgentChatModal`. The Assistant page now opens a conversation from a link. No breaking changes and no configuration is required.
+
+### Patch Changes
+
+- Updated dependencies [8d3d365]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
