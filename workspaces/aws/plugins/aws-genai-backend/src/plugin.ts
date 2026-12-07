@@ -39,6 +39,7 @@ import {
   createTechDocsReadAction,
   createTechDocsSearchAction,
 } from './actions';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { readConfig } from './config/config';
 
 /**
@@ -80,6 +81,7 @@ export const awsGenAiPlugin = createBackendPlugin({
         database: coreServices.database,
         actionsRegistry: actionsRegistryServiceRef,
         actions: actionsServiceRef,
+        catalog: catalogServiceRef,
       },
       async init({
         logger,
@@ -92,6 +94,7 @@ export const awsGenAiPlugin = createBackendPlugin({
         database,
         actionsRegistry,
         actions,
+        catalog,
       }) {
         const sessionStore = await DatabaseSessionStore.create({
           database,
@@ -105,6 +108,7 @@ export const awsGenAiPlugin = createBackendPlugin({
           logger,
           sessionStore,
           actions,
+          catalog,
         });
 
         const genaiConfig = readConfig(config);

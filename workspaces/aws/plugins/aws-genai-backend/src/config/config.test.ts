@@ -15,7 +15,24 @@
  */
 
 import { ConfigReader } from '@backstage/config';
-import { readAgentsConfig, readSearchIndexes } from './config';
+import {
+  readAgentsConfig,
+  readChatContextAnnotations,
+  readSearchIndexes,
+} from './config';
+
+describe('readChatContextAnnotations', () => {
+  it('defaults to none and reads the configured keys', () => {
+    expect(readChatContextAnnotations(new ConfigReader({}))).toEqual([]);
+    expect(
+      readChatContextAnnotations(
+        new ConfigReader({
+          genai: { chatModal: { contextAnnotations: ['a/b'] } },
+        }),
+      ),
+    ).toEqual(['a/b']);
+  });
+});
 
 describe('readSearchIndexes', () => {
   it('lists the configured indexes', () => {

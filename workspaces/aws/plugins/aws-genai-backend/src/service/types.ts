@@ -17,6 +17,7 @@
 import {
   AgentModelStatus,
   AgentToolDescriptor,
+  ChatContext,
   ChatEvent,
   ChatSession,
   ConversationSummary,
@@ -50,6 +51,7 @@ export interface AgentService {
       credentials: BackstageCredentials;
       signal?: AbortSignal;
       enabledActions?: string[];
+      context?: ChatContext;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 

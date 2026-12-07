@@ -28,6 +28,7 @@ import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
 import {
   readAgentsConfig,
+  readChatContextAnnotations,
   readSearchIndexes,
   SearchIndexConfig,
 } from '../config/config';
@@ -40,6 +41,7 @@ import {
 import {
   AgentModelStatus,
   AgentToolDescriptor,
+  ChatContext,
   ChatEvent,
   ChatSession,
   ConversationSummary,
@@ -52,6 +54,8 @@ import { SessionStore } from '../database';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { recordTurns } from './recordTurns';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
+import { CatalogService } from '@backstage/plugin-catalog-node';
+import { createChatContextResolver } from './chatContext';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
@@ -70,6 +74,10 @@ export class DefaultAgentService implements AgentService {
     private readonly agents: Map<string, Agent>,
     private readonly sessionStore: SessionStore,
     private readonly searchIndexes: SearchIndexConfig[] = [],
+    private readonly resolveContext?: (
+      context: ChatContext,
+      credentials: BackstageCredentials,
+    ) => Promise<string | undefined>,
   ) {}
 
   static async fromConfig(
@@ -81,6 +89,7 @@ export class DefaultAgentService implements AgentService {
       logger: LoggerService;
       sessionStore: SessionStore;
       actions: ActionsService;
+      catalog?: CatalogService;
     },
   ) {
     const agentTypeFactoryMap = new Map(
@@ -131,6 +140,13 @@ export class DefaultAgentService implements AgentService {
       agents,
       options.sessionStore,
       readSearchIndexes(config),
+      options.catalog
+        ? createChatContextResolver({
+            catalog: options.catalog,
+            logger: options.logger,
+            contextAnnotations: readChatContextAnnotations(config),
+          })
+        : undefined,
     );
 
     return service;
@@ -151,6 +167,7 @@ export class DefaultAgentService implements AgentService {
       >;
       signal?: AbortSignal;
       enabledActions?: string[];
+      context?: ChatContext;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const {
@@ -160,6 +177,7 @@ export class DefaultAgentService implements AgentService {
       signal,
       enabledActions,
       enabledSearchIndexes,
+      context,
     } = options;
 
     let newSession = false;
@@ -195,6 +213,13 @@ export class DefaultAgentService implements AgentService {
       session = sessionResult;
     }
 
+    // Shown to the model for this run only. Turns and titles keep the raw
+    // user message.
+    const runContext =
+      context && this.resolveContext
+        ? await this.resolveContext(context, credentials)
+        : undefined;
+
     const stream = await agent.stream(
       userMessage,
       session.sessionId,
@@ -204,6 +229,7 @@ export class DefaultAgentService implements AgentService {
         userEntityRef,
         credentials,
         signal,
+        ...(runContext !== undefined && { runContext }),
         ...(enabledActions !== undefined && { enabledActions }),
         ...(enabledSearchIndexes && {
           searchScope: {
