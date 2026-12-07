@@ -50,6 +50,7 @@
     "@backstage/plugin-events-backend-module-github": "backstage:^",
     "@backstage/plugin-events-backend-module-gitlab": "backstage:^",
     "@backstage/plugin-kubernetes-backend": "backstage:^",
+    "@backstage/plugin-mcp-actions-backend": "backstage:^",
     "@backstage/plugin-permission-backend": "backstage:^",
     "@backstage/plugin-permission-backend-module-allow-all-policy": "backstage:^",
     "@backstage/plugin-permission-common": "backstage:^",

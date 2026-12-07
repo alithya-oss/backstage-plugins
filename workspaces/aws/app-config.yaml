@@ -47,10 +47,12 @@ backend:
     client: better-sqlite3
     connection: ':memory:'
   # Plugins whose actions are exposed to the actions registry, consumed by the
-  # GenAI agents configured under `genai.agents`
+  # GenAI agents configured under `genai.agents` and served as MCP tools by
+  # the MCP actions backend (/api/mcp-actions/v1)
   actions:
     pluginSources:
       - 'catalog'
+      - 'scaffolder'
       - 'aws-genai'
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
