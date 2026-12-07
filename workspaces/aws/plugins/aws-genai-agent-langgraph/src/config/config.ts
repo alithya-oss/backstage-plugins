@@ -79,6 +79,7 @@ export function readLangGraphAgentBedrockConfig(
   return {
     modelId: config.getString('modelId'),
     region: config.getString('region'),
+    profile: config.getOptionalString('profile'),
   };
 }
 

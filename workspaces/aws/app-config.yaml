@@ -156,9 +156,6 @@ aws:
         - '012345678901'
       regions:
         - us-east-1
-  # Identity Manager subdomain
-  # sso:
-  #   subdomain: example
   costInsights:
     costExplorer:
       accountId: '012345678901'

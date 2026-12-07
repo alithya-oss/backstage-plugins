@@ -76,6 +76,12 @@ export interface Config {
              * @see https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html
              */
             modelId: string;
+            /**
+             * (Optional) AWS CLI profile used to authenticate to Amazon Bedrock.
+             * Supports SSO, credential_process and static credential profiles.
+             * Falls back to the default AWS SDK credential chain when not set.
+             */
+            profile?: string;
           };
           /**
            * (Optional) Specific configuration for OpenAI

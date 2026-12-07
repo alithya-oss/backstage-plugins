@@ -53,6 +53,7 @@ genai:
         bedrock:
           modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0' # (Required) Bedrock model ID
           region: us-west-2 # (Required) Bedrock AWS region
+          profile: my-profile # (Optional) AWS CLI profile used to authenticate the Bedrock client
         # OpenAI only
         openai:
           apiKey: ${OPENAI_API_KEY} # (Required) OpenAI model name
@@ -61,4 +62,21 @@ genai:
         ollama:
           model: ${OLLAMA_MODEL} # (Required) Ollama model name
           baseUrl: ${OLLAMA_BASE_URL} # (Required) Base URL for Ollama
+```
+
+#### Bedrock credentials
+
+By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.
+
+For local development, put per-developer settings such as the profile in `app-config.local.yaml`, which is gitignored:
+
+```yaml
+genai:
+  agents:
+    default:
+      langgraph:
+        bedrock:
+          modelId: 'global.amazon.nova-2-lite-v1:0'
+          region: ca-central-1
+          profile: my-profile
 ```
