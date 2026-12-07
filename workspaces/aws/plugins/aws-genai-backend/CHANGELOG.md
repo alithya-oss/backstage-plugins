@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.4.1
+
+### Patch Changes
+
+- dfd421a: Conversation history order is now stable when conversations share the same timestamp.
+
 ## 0.4.0
 
 ### Minor Changes
