@@ -95,6 +95,12 @@ function renderPage(stream = createStream(), title?: string) {
   return { stream, chatStream, unmount };
 }
 
+const readBlob = (blob: Blob) =>
+  new Promise<string>(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsText(blob);
+  });
 const chunk = (token: string): ChatEvent => ({ type: 'ChunkEvent', token });
 
 describe('AssistantPageContent', () => {
@@ -282,6 +288,48 @@ describe('AssistantPageContent', () => {
     await user.click(screen.getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText('answer')).not.toBeInTheDocument();
     expect(await screen.findByText('How can I help?')).toBeInTheDocument();
+  });
+  it('renders tables and code blocks, and offers copy and download of a finished answer only', async () => {
+    const user = userEvent.setup();
+    const createObjectURL = jest.fn().mockReturnValue('blob:answer');
+    const revokeObjectURL = jest.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const clicked: string[] = [];
+    jest
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function click(this: HTMLAnchorElement) {
+        clicked.push(this.download);
+      });
+    const markdown =
+      '| Name | Size |\n| --- | --- |\n| a | 1 |\n\n```ts\nconst x = 1;\n```';
+    const { stream } = renderPage();
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'hi{Enter}',
+    );
+    await stream.push(chunk(markdown));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Size' })).toBeVisible();
+    expect(screen.getByText('const x = 1;').tagName).toBe('CODE');
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    await stream.close();
+
+    await user.click(await screen.findByRole('button', { name: 'Copy' }));
+    expect(await window.navigator.clipboard.readText()).toBe(markdown);
+
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    expect(await readBlob(blob)).toBe(markdown);
+    expect(clicked[0]).toMatch(/^new-chat-\d{4}-\d{2}-\d{2}-\d{4}\.md$/);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:answer');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Download conversation' }),
+    );
+    const all = await readBlob(createObjectURL.mock.calls[1][0] as Blob);
+    expect(all).toContain('## You\n\nhi');
+    expect(all).toContain(`## Assistant\n\n${markdown}`);
   });
   it('shows the agent name or the given title in the header and the conversation title in the card', async () => {
     const { unmount } = renderPage();

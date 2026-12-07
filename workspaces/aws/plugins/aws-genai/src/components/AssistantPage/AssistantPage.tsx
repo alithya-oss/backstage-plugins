@@ -28,6 +28,7 @@ import { Composer } from './Composer';
 import { conversationTitle } from './filterConversations';
 import { RunErrorBanner } from './RunErrorBanner';
 import { HistorySidebar } from './HistorySidebar';
+import { DownloadConversation } from './MessageActions';
 import { Thread } from './Thread';
 import {
   useAgentTools,
@@ -296,8 +297,10 @@ export const AssistantPageContent = ({
               <Text as="h3" variant="title-x-small" weight="bold">
                 {cardTitle}
               </Text>
+              <DownloadConversation title={cardTitle} />
             </div>
             <Thread
+              title={cardTitle}
               footer={
                 <>
                   {error && <RunErrorBanner error={error} />}

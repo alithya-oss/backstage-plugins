@@ -94,9 +94,23 @@
     background-color: transparent;
   }
 
+  .markdown .codeBlock {
+    position: relative;
+  }
+  .markdown .codeBlock pre {
+    margin: var(--bui-space-3) 0;
+    padding-right: var(--bui-space-10, 2.5rem);
+  }
+  .markdown .copyCode {
+    position: absolute;
+    top: var(--bui-space-2);
+    right: var(--bui-space-2);
+  }
   .markdown table {
     margin: var(--bui-space-3) 0;
-    width: 100%;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
   }
 

@@ -118,7 +118,9 @@ button, a filter column on the left (read-only Agent and Model fields, search, a
 All/Pinned filter and the conversations grouped by recency with rename, pin and
 delete), and the conversation without a card, centered on the page background (your messages as pills, the
 answers as plain markdown) under a plain title header, and a floating composer at its bottom, with a **+**
-popover for the grouped tools and search indexes and their per-tool switches. The
+popover for the grouped tools and search indexes and their per-tool switches. Answers render as GitHub-flavoured
+markdown (code blocks have a copy button) and each completed answer can be copied or downloaded as a `.md` file;
+**Download conversation** saves the whole conversation. The
 Model field opens the model status with an opt-in connection check. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:

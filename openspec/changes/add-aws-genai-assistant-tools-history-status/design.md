@@ -72,3 +72,9 @@ are reproduced with CSS modules and `--bui-*` tokens because they are bound to t
 entity list and MUI; no dependency is added. The legacy `AgentPage` passes its `title`
 to `AssistantPageContent` so a single header renders. The tools popover logic is not
 touched.
+
+**Markdown answers (FEAT-005).** `MarkdownContent` gains an opt-in `copyableCode`
+flag (used for answers only, since tool results already have their own copy
+button). `MessageActions` reads the answer text from the assistant-ui message
+state and is empty while the message is running. Downloads go through a Blob and
+an object URL; the name is `<slug of title>-YYYY-MM-DD-HHmm.md` in local time.
