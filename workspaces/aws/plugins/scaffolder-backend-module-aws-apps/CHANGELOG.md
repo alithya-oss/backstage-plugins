@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps
 
+## 0.4.5
+
+### Patch Changes
+
+- e7d1d3a: Fix the repository URL in the package metadata.
+
 ## 0.4.4
 
 ### Patch Changes
