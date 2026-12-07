@@ -12,7 +12,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alithya-oss/backtage-plugins",
+    "url": "https://github.com/alithya-oss/backstage-plugins",
     "directory": "workspaces/tech-insights/plugins/tech-insights-backend-module-catalog-entities"
   },
   "backstage": {
