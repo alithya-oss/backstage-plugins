@@ -29,16 +29,12 @@ import { ChatOpenAI } from '@langchain/openai';
 import { ChatOllama } from '@langchain/ollama';
 import { BaseCheckpointSaver, MemorySaver } from '@langchain/langgraph';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import {
-  HumanMessage,
-  SystemMessage,
-  trimMessages,
-} from '@langchain/core/messages';
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool, ToolInterface } from '@langchain/core/tools';
 import {
+  createPromptModifier,
   InvokeAgentTool,
   ResponseTransformStream,
-  tiktokenCounter,
 } from './util';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import {
@@ -380,26 +376,7 @@ export class LangGraphReactAgentType implements AgentType {
       {
         checkpointer: this.checkpointSaver,
         prompt: this.langGraphAgentConfig.messagesMaxTokens
-          ? async state => {
-              const trimmed = await trimMessages(state.messages, {
-                maxTokens: this.langGraphAgentConfig.messagesMaxTokens,
-                strategy: 'last',
-                tokenCounter: tiktokenCounter,
-                includeSystem: true,
-                startOn: 'human',
-              });
-              // If there are two human messages in a row at the end
-              // then assume the first was cancelled
-              const len = trimmed.length;
-              if (
-                len >= 2 &&
-                trimmed[len - 1] instanceof HumanMessage &&
-                trimmed[len - 2] instanceof HumanMessage
-              ) {
-                trimmed.splice(len - 2, 1);
-              }
-              return trimmed;
-            }
+          ? createPromptModifier(this.langGraphAgentConfig.messagesMaxTokens)
           : undefined,
       },
     );
