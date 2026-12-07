@@ -9,6 +9,10 @@ Features:
 1. Optionally use the Backstage sqlite/Postgres database as a checkpoint store
 1. Integrate with [LangFuse](https://github.com/langfuse/langfuse) for observability
 
+## Requirements
+
+This package uses LangChain.js 1.x and LangGraph.js 1.x. It requires Node.js 22 or later (the OpenAI client needs it). Custom tools and agent types passed to the GenAI plugins must be built with `@langchain/core` 1.x.
+
 ## Configuration
 
 This agent can be configured at two different levels, global and per-agent
@@ -67,6 +71,8 @@ genai:
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.
+
+In this release, a bearer token set in the environment (`AWS_BEARER_TOKEN_BEDROCK`, or `BEDROCK_AWS_ACCESS_KEY_ID` with `BEDROCK_AWS_SECRET_ACCESS_KEY`) takes precedence over `profile`. Unset these variables if you want the profile to be used.
 
 For local development, put per-developer settings such as the profile in `app-config.local.yaml`, which is gitignored:
 

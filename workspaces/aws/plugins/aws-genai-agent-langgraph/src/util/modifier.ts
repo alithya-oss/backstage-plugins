@@ -17,8 +17,10 @@
 import { encodingForModel } from '@langchain/core/utils/tiktoken';
 import {
   BaseMessage,
+  HumanMessage,
   MessageContent,
   MessageContentText,
+  trimMessages,
 } from '@langchain/core/messages';
 
 async function strTokenCounter(
@@ -56,4 +58,32 @@ export async function tiktokenCounter(
   }
 
   return numTokens;
+}
+
+/**
+ * Builds the `prompt` function of the react agent: keeps the last messages
+ * within `maxTokens` and drops a cancelled human message that is directly
+ * followed by another one.
+ */
+export function createPromptModifier(maxTokens: number) {
+  return async (state: { messages: BaseMessage[] }) => {
+    const trimmed = await trimMessages(state.messages, {
+      maxTokens,
+      strategy: 'last',
+      tokenCounter: tiktokenCounter,
+      includeSystem: true,
+      startOn: 'human',
+    });
+    // If there are two human messages in a row at the end
+    // then assume the first was cancelled
+    const len = trimmed.length;
+    if (
+      len >= 2 &&
+      trimmed[len - 1] instanceof HumanMessage &&
+      trimmed[len - 2] instanceof HumanMessage
+    ) {
+      trimmed.splice(len - 2, 1);
+    }
+    return trimmed;
+  };
 }
