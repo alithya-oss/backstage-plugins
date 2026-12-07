@@ -2,6 +2,16 @@
 
 This a backend plugin package for Backstage related to Generative AI. For more information see the [documentation](../aws-genai/README.md).
 
+## Chat context
+
+`POST /v1/chat` accepts an optional `context` with references only: an entity
+reference, or a search term and filters, or catalog filters. Invalid values are
+refused with 400. For an entity the backend reads it with the credentials of the
+caller, so catalog permissions apply, and gives the agent a text of at most 2000
+characters for that run. It is not stored in the conversation or its title. Only
+the annotation keys listed in `genai.chatModal.contextAnnotations` (default none)
+are shown. See the [Chat modal documentation](../../docs/genai/chat-modal.md).
+
 ## Assistant page routes
 
 Besides chat, the backend serves the routes behind the Assistant page, all

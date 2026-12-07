@@ -87,6 +87,15 @@ genai:
           profile: my-profile
 ```
 
+### Page context
+
+When a conversation is opened from the [chat modal](chat-modal.md), the backend
+passes a short text about the page to the agent for that run only. The LangGraph
+agent adds it to the system message the model sees on that call. It is not added
+to the saved conversation, so it is not kept between runs, does not count against
+`messagesMaxTokens` and does not appear in history or titles. Custom agent types
+receive the text as an optional run context.
+
 ### Model status
 
 The Assistant page shows the model of the agent. The LangGraph agent type

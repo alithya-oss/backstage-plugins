@@ -11,6 +11,7 @@ import { AgentType } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentTypeFactory } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { BackendFeature } from '@backstage/backend-plugin-api';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
+import { ChatContext } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatSession } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { CompoundEntityRef } from '@backstage/catalog-model';

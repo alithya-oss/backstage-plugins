@@ -50,6 +50,7 @@ To explore support for other models/providers please raise a GitHub issue.
 
 1. [Installation](installation.md): install and configure the plugin and your first agent.
 1. [Actions and tools](actions-and-tools.md): give agents access to Backstage data and let agents talk to each other.
+1. [Chat modal](chat-modal.md): ask the assistant from the Search page, the catalog and entity pages.
 1. [LangGraph agent](langgraph-agent.md): full configuration reference for the provided agent implementation.
 1. [Prompting tips](prompting-tips.md): various tips on how to configure the agent system prompt.
 1. [Agent implementation](agent-types.md): provide an implementation for how an agent responds to prompts.

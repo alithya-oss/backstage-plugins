@@ -128,6 +128,17 @@ the two indexes covered by the built-in search actions: `software-catalog` and
 run. An agent can never reach an action its `genai.agents.<name>.tools` filter does
 not grant.
 
+## Opening a conversation from a link
+
+The page reads an optional `?session=<id>` query parameter once on load and opens
+that conversation, if it belongs to the user. The [chat modal](chat-modal.md) uses
+it for **Open in Assistant**. Without the parameter the page behaves as before.
+
+## Chat modal
+
+The same conversation is available in a dialog on the Search page, the catalog
+and entity pages. See [Chat modal](chat-modal.md).
+
 ## Deployment order
 
 Every change is additive, but the order matters. Deploy the backend first:

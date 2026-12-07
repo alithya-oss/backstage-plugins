@@ -6,10 +6,15 @@
 import { AnyRouteRefParams } from '@backstage/frontend-plugin-api';
 import { ApiFactory } from '@backstage/frontend-plugin-api';
 import { BackstagePlugin } from '@backstage/core-plugin-api';
+import type { ChatContext } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
+import { Entity } from '@backstage/catalog-model';
+import { EntityContextMenuItemData } from '@backstage/plugin-catalog-react/alpha';
+import { EntityContextMenuItemParams } from '@backstage/plugin-catalog-react/alpha';
 import { ExtensionBlueprintParams } from '@backstage/frontend-plugin-api';
 import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExtensionInput } from '@backstage/frontend-plugin-api';
+import { FilterPredicate } from '@backstage/filter-predicates';
 import { IconElement } from '@backstage/frontend-plugin-api';
 import { JSX as JSX_2 } from 'react';
 import { JSX as JSX_3 } from 'react/jsx-runtime';
@@ -18,6 +23,20 @@ import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
+
+// @public @deprecated
+export const AgentChatModal: (input: AgentChatModalProps) => JSX_3.Element;
+
+// @public @deprecated
+export interface AgentChatModalProps {
+  agentName?: string;
+  context?: ChatContext;
+  // (undocumented)
+  isOpen: boolean;
+  // (undocumented)
+  onClose: () => void;
+  surface: 'search' | 'catalog' | 'entity';
+}
 
 // @public @deprecated (undocumented)
 export const AgentChatPage: AgentPageImpl;
@@ -79,6 +98,67 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
         params: ApiFactory<TApi, TImpl, TDeps>,
       ) => ExtensionBlueprintParams<ApiFactory>;
     }>;
+    'api:aws-genai/chat-modal': OverridableExtensionDefinition<{
+      kind: 'api';
+      name: 'chat-modal';
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<
+        ApiFactory<
+          unknown,
+          unknown,
+          {
+            [x: string]: unknown;
+          }
+        >,
+        'core.api.factory',
+        {}
+      >;
+      inputs: {};
+      params: <
+        TApi,
+        TImpl extends TApi,
+        TDeps extends { [name in string]: unknown },
+      >(
+        params: ApiFactory<TApi, TImpl, TDeps>,
+      ) => ExtensionBlueprintParams<ApiFactory>;
+    }>;
+    'app-root-element:aws-genai/chat-modal': OverridableExtensionDefinition<{
+      kind: 'app-root-element';
+      name: 'chat-modal';
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {};
+      params: {
+        element: JSX.Element;
+      };
+    }>;
+    'entity-context-menu-item:aws-genai/chat-modal': OverridableExtensionDefinition<{
+      kind: 'entity-context-menu-item';
+      name: 'chat-modal';
+      config: {
+        filter: FilterPredicate | undefined;
+      };
+      configInput: {
+        filter?: FilterPredicate | undefined;
+      };
+      output:
+        | ExtensionDataRef<
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
+          >;
+      inputs: {};
+      params: EntityContextMenuItemParams;
+    }>;
     'page:aws-genai': OverridableExtensionDefinition<{
       kind: 'page';
       name: undefined;
@@ -91,6 +171,7 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
         title?: string | undefined;
       };
       output:
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
@@ -99,7 +180,6 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             string,
             'core.title',
@@ -181,6 +261,7 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
         title?: string | undefined;
       };
       output:
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
@@ -189,7 +270,6 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             string,
             'core.title',
@@ -262,6 +342,17 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
   }
 >;
 export default awsGenAiPlugin_2;
+
+// @public @deprecated
+export function useAgentChatModal(
+  initial: Omit<AgentChatModalProps, 'isOpen' | 'onClose'>,
+): {
+  open: (
+    next?: Partial<Omit<AgentChatModalProps, 'isOpen' | 'onClose'>>,
+  ) => void;
+  close: () => void;
+  modal: JSX_3.Element;
+};
 
 // (No @packageDocumentation comment for this package)
 ```

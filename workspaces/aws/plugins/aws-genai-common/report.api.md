@@ -51,6 +51,22 @@ export interface AgentToolDescriptor {
   title: string;
 }
 
+// @public
+export type ChatContext =
+  | {
+      kind: 'entity';
+      entityRef: string;
+    }
+  | {
+      kind: 'search';
+      searchTerm?: string;
+      filters?: Record<string, string[]>;
+    }
+  | {
+      kind: 'catalog';
+      filters?: Record<string, string[]>;
+    };
+
 // @public (undocumented)
 export type ChatEvent = z.TypeOf<typeof EventSchema>;
 
@@ -58,6 +74,7 @@ export type ChatEvent = z.TypeOf<typeof EventSchema>;
 export interface ChatRequest {
   // (undocumented)
   agentName: string;
+  context?: ChatContext;
   enabledActions?: string[];
   enabledSearchIndexes?: string[];
   // (undocumented)
@@ -137,12 +154,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       },
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       }
     >,
     z.ZodObject<
@@ -172,14 +189,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       },
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       }
     >,
@@ -193,15 +210,15 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       },
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       }
     >,

@@ -1,0 +1,115 @@
+# Chat modal
+
+The chat modal is the Assistant conversation in a dialog that opens on top of
+the Search page, the Software Catalog and any catalog entity page, so users can
+ask a question without leaving the page. It knows where it was opened and can
+hand the conversation over to the [Assistant page](assistant-page.md).
+
+## Surfaces and trigger
+
+The new frontend system mounts the modal for you. No code change is needed
+when your app uses `app.packages: all` or installs the plugin as a feature.
+
+| Page                              | Trigger                                                       |
+| --------------------------------- | ------------------------------------------------------------- |
+| `/search`                         | Floating **Ask the assistant** button                         |
+| `/catalog`                        | Floating **Ask the assistant** button                         |
+| `/catalog/:namespace/:kind/:name` | Floating button and an **Ask the assistant** entity menu item |
+
+On other routes no floating button is rendered. The dialog traps focus, closes
+on Escape, returns focus to the trigger and is full screen on narrow viewports.
+Closing it while an answer streams does not stop the run.
+
+## Context
+
+The modal shows a removable chip above the composer with what the question is
+about, and offers starter prompts that match it.
+
+| Surface | Context sent to the backend            |
+| ------- | -------------------------------------- |
+| entity  | the entity reference                   |
+| search  | the search term and the active filters |
+| catalog | the active catalog filters             |
+
+The browser sends references only, never entity data. The backend validates
+them, reads the entity with the **signed-in user's own credentials** (so
+catalog permissions apply) and gives the agent a short, bounded text for that
+one run. An entity the user cannot read, or that cannot be found in time, is
+reported to the agent as unreadable and the run continues without it.
+
+The context is not stored in the conversation turn, the conversation title or
+the agent's saved history. Removing the chip makes the next request carry no
+context.
+
+By default the agent sees only the kind, name, title, description, owner,
+type, lifecycle, system and tags of the entity. To also show chosen annotations,
+list their keys:
+
+```yaml
+genai:
+  chatModal:
+    contextAnnotations:
+      - backstage.io/source-location
+```
+
+No annotation outside this list is ever shown to the agent.
+
+## Configuration
+
+```yaml
+genai:
+  chatModal:
+    enabled: true # false removes the button and the modal
+    agent: general # default agent
+    surfaces: # optional per-page agent
+      search:
+        agent: general
+      catalog:
+        agent: general
+      entity:
+        agent: general
+    routes: # optional, replaces the default route patterns
+      - /search
+      - /catalog
+      - /catalog/:namespace/:kind/:name
+    contextAnnotations: []
+```
+
+In `routes`, a pattern that contains `:name` is an entity page, a pattern under
+`/search` is the search page and any other pattern is the catalog. The configured
+agent is checked like any agent name: an unknown agent is shown as a run error.
+The modal does not let the user pick the agent.
+
+## Open in Assistant
+
+Once the backend has created the conversation, **Open in Assistant** appears in
+the header. It opens the Assistant page with that conversation loaded
+(`/aws-genai-assistant/<agent>?session=<id>`) and closes the modal. Modal
+conversations are saved like any other and show in the Assistant page history.
+The page context is not kept on the saved conversation, so follow-up questions
+asked on the Assistant page have no context.
+
+## Old frontend system
+
+Nothing is mounted automatically. Render the modal where you want it:
+
+```tsx
+import { useAgentChatModal } from '@alithya-oss/backstage-plugins-aws-genai';
+
+const { open, modal } = useAgentChatModal({
+  surface: 'entity',
+  context: { kind: 'entity', entityRef },
+});
+
+<Button onClick={() => open()}>Ask the assistant</Button>;
+{
+  modal;
+}
+```
+
+## Limits
+
+- The modal has no history column. Use the Assistant page to rename, pin or
+  delete conversations.
+- The agent cannot be changed inside the modal.
+- Deploy the backend first: an older backend ignores the context field.
