@@ -174,6 +174,13 @@ graph TB
 
 ---
 
+### Première publication d'un nouveau package
+
+La publication de confiance npm (OIDC) ne fonctionne que pour un package déjà présent sur npm. Pour un nouveau package, un mainteneur connecté (`npm login`) exécute une fois :
+
+1. `node scripts/npm-first-publish.js [--dry-run] <workspace...>` (ou `task npm:first-publish -- <workspace...>`) : construit `origin/main` dans un worktree temporaire et publie les packages absents de npm.
+2. `node scripts/npm-trust-github.js --apply <workspace...>` (ou `task npm:trust -- --apply <workspace...>`) : enregistre `release.yml` comme éditeur de confiance. Sans `--apply`, le script affiche seulement ce qu'il ferait.
+
 ### 4. Version Bump (`version-bump.yml`)
 
 | Propriété   | Valeur                                                                                              |
