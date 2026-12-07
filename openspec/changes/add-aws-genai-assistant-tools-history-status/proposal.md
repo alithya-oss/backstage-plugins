@@ -64,3 +64,29 @@ No backend or public API change; every PR #298 capability is kept.
 - **L5 Old panel**: the Status/History tabbed panel and its tests are removed.
 - **L6 Legacy page**: the deprecated `AgentChatPage` renders the Assistant page; the route provides `:agentName`.
 - Assumptions accepted: no sidebar footer (no avatar, name or settings gear); the filter icon toggles All/Pinned; the kebab menu holds only "New chat".
+
+## Follow-up: tools discovered from the actions registry
+
+User request: "the list of tools should be discovered using the action registry".
+The tools an agent can use, and those the Assistant UI lists, come from the
+actions registry (all `backend.actions.pluginSources`) instead of a hard-coded
+name list. Decisions approved by the user:
+
+- **T1**: `genai.agents.<name>.tools` as an object (`include`, `exclude`,
+  `attributes`) replaces the `actions` name list. A list under `tools` stays the
+  deprecated toolkit tools. Default: every action except destructive ones and
+  `aws-genai` actions. Exclude wins over include.
+- **T2**: destructive actions are hidden by default; when an adopter opts in they
+  show with their switch off. No confirmation UI.
+- **T3**: legacy `actions` bare names map to the unique registry ID ending in
+  that name, as `include` entries, with a deprecation warning. Ambiguous or
+  unmatched names are skipped with a warning. `tools` wins over `actions`.
+  Removal is planned for the next release.
+- **T4**: `aws-genai` actions are excluded by default so an agent cannot call
+  itself; `include: ['aws-genai:*']` re-includes them. Peer agents stay their own
+  group.
+  Impact: `aws-genai-backend` (discovery and filtering, config schema),
+  `aws-genai-node` (`AgentConfig.actionFilter`), `aws-genai-common`
+  (`AgentToolDescriptor` gains `id`, `pluginId`, `attributes`), `aws-genai` (tools
+  grouped by source plugin). Breaking for configs: an agent with neither `actions`
+  nor `tools` now gets every non-destructive action.

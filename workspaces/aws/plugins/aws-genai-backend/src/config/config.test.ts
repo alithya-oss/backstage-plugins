@@ -15,7 +15,7 @@
  */
 
 import { ConfigReader } from '@backstage/config';
-import { readSearchIndexes } from './config';
+import { readAgentsConfig, readSearchIndexes } from './config';
 
 describe('readSearchIndexes', () => {
   it('lists the configured indexes', () => {
@@ -53,4 +53,43 @@ describe('readSearchIndexes', () => {
       ]);
     },
   );
+});
+
+describe('readAgentsConfig', () => {
+  const agent = { description: 'd', prompt: 'p' };
+
+  it('reads tools as a toolkit list, or as a filter over the actions registry', () => {
+    const config = new ConfigReader({
+      genai: {
+        agents: {
+          list: {
+            ...agent,
+            tools: ['agent:other'],
+            actions: ['search-catalog'],
+          },
+          filter: {
+            ...agent,
+            tools: {
+              include: ['catalog:*'],
+              exclude: ['catalog:unregister-*'],
+              attributes: { destructive: false },
+            },
+          },
+          none: agent,
+        },
+      },
+    });
+    const [list, filter, none] = readAgentsConfig(config);
+    expect(list).toMatchObject({
+      tools: ['agent:other'],
+      actions: ['search-catalog'],
+    });
+    expect(filter.tools).toEqual([]);
+    expect(filter.actionFilter).toEqual({
+      include: ['catalog:*'],
+      exclude: ['catalog:unregister-*'],
+      attributes: { destructive: false },
+    });
+    expect(none.actionFilter).toBeUndefined();
+  });
 });

@@ -14,5 +14,5 @@ authenticated and scoped to the signed-in user:
 - `PATCH /v1/conversations/:agent/:sessionId` with `{ "title"?, "pinned"? }`
   renames or pins a conversation. `DELETE` on the same path removes the
   conversation and its messages permanently (hard delete).
-- `GET /v1/agents/:agent/tools` also lists the peer agents of the agent.
+- `GET /v1/agents/:agent/tools` lists the actions discovered from the actions registry (with ID, plugin and attributes), selected by the agent's `tools` filter, and the peer agents of the agent.
   A new database migration adds `chat_sessions.pinned` and runs on start-up.

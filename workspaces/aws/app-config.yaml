@@ -199,9 +199,17 @@ genai:
 
         The current user is {username} and you can provide that information if
         asked.
-      actions:
-        - search-catalog
-        - search-techdocs
+      # Tools are discovered from the actions registry (backend.actions.pluginSources).
+      # By default destructive actions and aws-genai actions are left out; the
+      # core search actions of this plugin are opted in explicitly.
+      tools:
+        include:
+          - 'catalog:*'
+          - 'aws-genai:search-catalog'
+          - 'aws-genai:search-techdocs'
+          - 'aws-genai:read-techdocs'
+        exclude:
+          - 'catalog:unregister-*'
       langgraph:
         # Prune message history based on the context window of the chosen model
         messagesMaxTokens: 150000

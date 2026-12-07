@@ -90,6 +90,25 @@ export interface GenAIConfig {
 }
 
 /**
+ * Selects, from the actions registry, the actions an agent may use. Patterns
+ * are globs on the action ID, for example `catalog:*`.
+ *
+ * @public
+ */
+export interface AgentActionFilter {
+  /** Only actions matching one of these patterns. Absent means every action. */
+  include?: string[];
+  /** Actions matching one of these patterns are removed. Wins over `include`. */
+  exclude?: string[];
+  /** Only actions whose attributes equal every attribute set here. */
+  attributes?: {
+    readOnly?: boolean;
+    destructive?: boolean;
+    idempotent?: boolean;
+  };
+}
+
+/**
  * @public
  */
 export interface AgentConfig {
@@ -97,7 +116,17 @@ export interface AgentConfig {
   description: string;
   prompt: string;
   type?: string;
+  /** Built-in toolkit tools, such as `agent:<name>`. */
   tools: string[];
+  /**
+   * Filter over the actions registry, from `tools` given as an object.
+   */
+  actionFilter?: AgentActionFilter;
+  /**
+   * Bare action names from the legacy `actions` list.
+   *
+   * @deprecated Use `actionFilter`, configured as `tools.include`.
+   */
   actions: string[];
   peerAgents: string[];
   config: Config;

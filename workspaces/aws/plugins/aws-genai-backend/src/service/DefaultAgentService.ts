@@ -348,12 +348,15 @@ export class DefaultAgentService implements AgentService {
     }
     return agent;
   }
-  getSearchIndexes(agentName: string): SearchIndexDescriptor[] {
+  async getSearchIndexes(
+    agentName: string,
+    credentials: BackstageCredentials,
+  ): Promise<SearchIndexDescriptor[]> {
     const agent = this.getActualAgent(agentName);
 
     return describeSearchIndexes(
       this.searchIndexes,
-      agent.getActionAllowlist(),
+      await agent.getGrantedActionNames(credentials),
     );
   }
 

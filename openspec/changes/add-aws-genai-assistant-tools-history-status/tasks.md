@@ -26,3 +26,11 @@
 - [x] 3.4 Composer: floating card, tools popover and chip, read-only model selector, disclaimer.
 - [x] 3.5 Remove the Status/History panel; point `AgentChatPage` at the Assistant page.
 - [x] 3.6 RTL tests, docs, README, changeset.
+
+## 4. Tools from the actions registry (FEAT-004)
+
+- [x] 4.1 Record decisions T1 to T4 (proposal, design, `.agents/tasks/genai-tools-registry/decisions.md`).
+- [x] 4.2 Backend: `selectActions` filter, legacy mapping, config reading, `config.d.ts`, tests with a mocked registry.
+- [x] 4.3 Common/node types: tool `id`, `pluginId`, `attributes`; `actionFilter` on `AgentConfig`; API reports.
+- [x] 4.4 Frontend: tools grouped by source plugin with ID, attributes, destructive off by default; RTL test.
+- [x] 4.5 Docs, READMEs, `app-config.yaml`, changesets with migration notes.

@@ -36,3 +36,20 @@ runs on page load. The legacy `AgentChatPage` export SHALL render the same page.
 
 - **WHEN** the user switches a tool off in the popover
 - **THEN** the next run is sent without that tool
+
+### Requirement: Tools grouped by source plugin
+
+The tools popover SHALL group registry tools by the plugin that registered them,
+show each tool's registry ID, title, description and attributes, keep peer agents
+in their own group and keep the per-tool switches. Destructive tools SHALL start
+switched off.
+
+#### Scenario: Grouping and identity
+
+- **WHEN** the agent has tools from `catalog` and `scaffolder`
+- **THEN** the popover shows a group per plugin listing each tool's ID and attributes
+
+#### Scenario: Destructive tool
+
+- **WHEN** a destructive tool is offered
+- **THEN** its switch starts off and the run omits it until the user switches it on

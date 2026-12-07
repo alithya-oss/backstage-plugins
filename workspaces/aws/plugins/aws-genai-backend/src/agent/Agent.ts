@@ -17,6 +17,7 @@
 import { SearchIndexConfig } from '../config/config';
 import { applySearchIndexScope } from '../search';
 import { Toolkit } from '../tools/Toolkit';
+import { selectActions } from '../tools/actionFilter';
 import {
   BackstageCredentials,
   LoggerService,
@@ -50,6 +51,8 @@ export interface SearchScope {
 }
 
 export class Agent {
+  private readonly warned = new Set<string>();
+
   constructor(
     private readonly agentConfig: AgentConfig,
     private readonly agentType: AgentType,
@@ -94,10 +97,13 @@ export class Agent {
   }
 
   /**
-   * Names of the registry actions the agent's configuration grants.
+   * IDs and names of the registry actions the agent's configuration grants.
    */
-  public getActionAllowlist(): string[] {
-    return [...this.agentConfig.actions];
+  public async getGrantedActionNames(
+    credentials: BackstageCredentials,
+  ): Promise<string[]> {
+    const granted = await this.getGrantedActions(credentials);
+    return granted.flatMap(action => [action.id, action.name]);
   }
 
   public getDescription() {
@@ -115,8 +121,8 @@ export class Agent {
       signal?: AbortSignal;
       searchScope?: SearchScope;
       /**
-       * Names of the allowlisted actions this run may use. Absent means every
-       * granted action, empty means none.
+       * IDs of the granted actions this run may use. Absent means every
+       * granted action, empty means none. A bare action name also matches.
        */
       enabledActions?: string[];
     },
@@ -127,7 +133,11 @@ export class Agent {
 
     const granted = await this.getGrantedActions(credentials);
     const selected = enabledActions
-      ? granted.filter(action => enabledActions.includes(action.name))
+      ? granted.filter(
+          action =>
+            enabledActions.includes(action.id) ||
+            enabledActions.includes(action.name),
+        )
       : granted;
     const actions = applySearchIndexScope(
       selected,
@@ -172,7 +182,7 @@ export class Agent {
 
   /**
    * The tools this agent may offer a run: the registered actions its
-   * configured allowlist names, then the peer agents it is configured with.
+   * configured filter selects, then the peer agents it is configured with.
    */
   public async listTools(
     credentials: BackstageCredentials,
@@ -186,9 +196,12 @@ export class Agent {
       ...actions.map(
         (action): AgentToolDescriptor => ({
           name: action.name,
+          id: action.id,
+          pluginId: action.pluginId,
           title: action.title,
           description: action.description,
           kind: 'action',
+          attributes: action.attributes,
         }),
       ),
       ...peers.map(
@@ -220,29 +233,17 @@ export class Agent {
   }
 
   /**
-   * Intersects the registered actions with the agent's allowlist. Shared by
-   * runs and by the tool catalogue, so both always agree.
+   * Selects the registered actions the agent's filter grants. Shared by runs
+   * and by the tool catalogue, so both always agree.
    */
   private async getGrantedActions(credentials: BackstageCredentials) {
     const actionList = await this.actions.list({ credentials });
-    const actionNames = [...this.agentConfig.actions];
-
-    const actions = actionList.actions.filter(action => {
-      const index = actionNames.indexOf(action.name);
-
-      if (index >= 0) {
-        actionNames.splice(index, 1);
-
-        return true;
-      }
-
-      return false;
-    });
-    actionNames.forEach(name => {
-      this.logger.warn(`Action ${name} not found`);
-    });
-
-    return actions;
+    return selectActions(
+      actionList.actions,
+      this.agentConfig,
+      this.logger,
+      this.warned,
+    );
   }
 
   private getPeerAgentTools(

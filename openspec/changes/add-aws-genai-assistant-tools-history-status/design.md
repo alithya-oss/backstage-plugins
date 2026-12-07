@@ -43,3 +43,18 @@ disables at the bottom. The composer is a floating card (`+`, tools chip, read-o
 model button, Send/Cancel) with a disclaimer line. The enabled tool/index lists are
 still computed once in `AssistantPageContent`. The legacy export has no old default
 agent name to fall back to (the old page threw without `:agentName`), so it uses the route.
+
+## Tools from the actions registry
+
+`Agent.getGrantedActions` lists the registry through the actions service and
+applies `selectActions` (`src/tools/actionFilter.ts`): exclude, then include
+(globs on the action ID), then attributes, then the defaults (no destructive, no
+`aws-genai` unless an include matches). Legacy `actions` names are resolved
+against the same list. The tool catalogue, runs and search-index coverage all use
+this one function, so they agree. `AgentToolDescriptor` keeps `name` for older
+clients and adds `id`, `pluginId` and `attributes`. The frontend keys switches and
+`enabledActions` by `id` (falling back to `name`), groups by `pluginId`, and starts
+destructive tools switched off. The backend matches `enabledActions` by id or name.
+`getSearchIndexes` is now async because coverage depends on the registry.
+`tools` is read as an object filter or a string list (toolkit tools), so the
+existing toolkit configuration keeps working.

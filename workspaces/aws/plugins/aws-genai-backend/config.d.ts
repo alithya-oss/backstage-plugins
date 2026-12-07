@@ -58,13 +58,46 @@ export interface Config {
          */
         prompt: string;
         /**
-         * (Optional) List of registry actions the agent has access to
+         * (Optional) Bare names of the registry actions the agent has access
+         * to.
+         *
+         * @deprecated Use `tools.include`. A bare name is mapped to the unique
+         * registry action ID ending in that name. Ignored when `tools` is an
+         * object.
          */
         actions?: string[];
         /**
-         * (Optional) List of tools the agent has access to
+         * (Optional) Tools the agent has access to. As a list, the built-in
+         * toolkit tools, such as `agent:<name>`. As an object, a filter over
+         * the actions registry (all `backend.actions.pluginSources`). Without a
+         * filter the agent gets every registry action except destructive ones
+         * and those of the `aws-genai` plugin.
          */
-        tools?: string[];
+        tools?:
+          | string[]
+          | {
+              /**
+               * (Optional) Globs on action IDs, such as `catalog:*`. Only
+               * matching actions are offered. An include that matches a
+               * destructive action, or an `aws-genai` action, opts it in.
+               */
+              include?: string[];
+              /**
+               * (Optional) Globs on action IDs. Matching actions are removed.
+               * Wins over `include`.
+               */
+              exclude?: string[];
+              /**
+               * (Optional) Only actions whose registry attributes equal every
+               * attribute set here. Setting `destructive: true` opts into
+               * destructive actions.
+               */
+              attributes?: {
+                readOnly?: boolean;
+                destructive?: boolean;
+                idempotent?: boolean;
+              };
+            };
         /**
          * (Optional) Params that will be passed to the agent type for this agent
          */

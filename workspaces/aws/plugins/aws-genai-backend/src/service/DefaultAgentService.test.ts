@@ -291,17 +291,17 @@ describe('DefaultAgentService', () => {
       );
     });
 
-    it('reports which indexes the agent allowlist covers', () => {
-      (agentMock as any).getActionAllowlist = jest
+    it('reports which indexes the agent granted actions cover', async () => {
+      (agentMock as any).getGrantedActionNames = jest
         .fn()
-        .mockReturnValue(['search-techdocs']);
+        .mockResolvedValue(['techdocs:search-techdocs', 'search-techdocs']);
 
-      expect(service.getSearchIndexes('testAgent')).toEqual([
+      expect(await service.getSearchIndexes('testAgent', credentials)).toEqual([
         { type: 'techdocs', title: 'TechDocs', covered: true },
       ]);
-      expect(() => service.getSearchIndexes('nope')).toThrow(
-        'Agent nope not found',
-      );
+      await expect(
+        service.getSearchIndexes('nope', credentials),
+      ).rejects.toThrow('Agent nope not found');
     });
   });
 

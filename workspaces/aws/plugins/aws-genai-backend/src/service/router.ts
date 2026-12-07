@@ -121,7 +121,7 @@ export async function createRouter(
 
   router.get('/v1/agents/:agent/search-indexes', async (request, response) => {
     // Credentials are resolved the way the chat endpoint resolves them.
-    await httpAuth.credentials(request);
+    const credentials = await httpAuth.credentials(request);
 
     const { agent } = request.params;
 
@@ -130,7 +130,9 @@ export async function createRouter(
       return;
     }
 
-    response.json({ indexes: agentService.getSearchIndexes(agent) });
+    response.json({
+      indexes: await agentService.getSearchIndexes(agent, credentials),
+    });
   });
 
   router.post('/v1/generate', async (request, response) => {

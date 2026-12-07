@@ -105,8 +105,15 @@ export interface ChatSession {
  * @public
  */
 export interface AgentToolDescriptor {
-  /** Name of the underlying action, as named by the agent's allowlist. */
+  /**
+   * Name of the underlying action. Use `id` to identify the tool when it is
+   * present, as names are only unique within a plugin.
+   */
   name: string;
+  /** ID of the action in the actions registry, such as `catalog:get-entity`. */
+  id?: string;
+  /** Plugin that registered the action. */
+  pluginId?: string;
   title: string;
   description?: string;
   /**
@@ -114,6 +121,12 @@ export interface AgentToolDescriptor {
    * predates this field advertises.
    */
   kind?: 'action' | 'agent';
+  /** Registry attributes of the action. Absent for agents. */
+  attributes?: {
+    readOnly: boolean;
+    destructive: boolean;
+    idempotent: boolean;
+  };
 }
 
 /**

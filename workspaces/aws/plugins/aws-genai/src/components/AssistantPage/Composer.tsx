@@ -20,6 +20,7 @@ import { ModelSelector } from './ModelSelector';
 import { ToolsPopover, type ComposerToolsProps } from './ComposerToolsPopover';
 import type { ModelStatusState } from './useAgentCatalogs';
 import styles from './Composer.module.css';
+import { toolKey } from './ToolGroups';
 /** What the composer controls besides the text. */
 export interface ComposerProps extends ComposerToolsProps {
   model: ModelStatusState;
@@ -35,7 +36,9 @@ export const Composer = ({ model, ...toolProps }: ComposerProps) => {
   const isRunning = useAuiState(state => state.thread.isRunning);
   const isEmpty = useAuiState(state => state.composer.isEmpty);
   const { tools, disabledTools } = toolProps;
-  const enabled = tools.items.filter(t => !disabledTools.has(t.name)).length;
+  const enabled = tools.items.filter(
+    t => !disabledTools.has(toolKey(t)),
+  ).length;
   const chip =
     tools.items.length > 0
       ? `${enabled} of ${tools.items.length} tools`

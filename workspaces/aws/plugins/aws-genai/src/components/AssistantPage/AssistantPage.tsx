@@ -37,6 +37,7 @@ import {
 import { toAssistantTurns, useAssistantThread } from './useAssistantThread';
 import { useNarrowViewport } from './useNarrowViewport';
 import styles from './AssistantPage.module.css';
+import { toolKey } from './ToolGroups';
 
 /** Adds or removes `value` without mutating the set. */
 function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
@@ -82,8 +83,26 @@ export const AssistantPageContent = () => {
 
   // The user switches things off, so everything the backend advertises starts
   // enabled, including what it advertises after a retry.
-  const [disabledTools, setDisabledTools] = useState<ReadonlySet<string>>(
+  // Destructive tools, which the backend only advertises when the adopter opted
+  // in, start disabled: the user switches them on.
+  const [switchedOff, setSwitchedOff] = useState<ReadonlySet<string>>(
     new Set(),
+  );
+  const [switchedOn, setSwitchedOn] = useState<ReadonlySet<string>>(new Set());
+  const disabledTools = useMemo(
+    () =>
+      new Set(
+        tools.items
+          .filter(t => {
+            const key = toolKey(t);
+            return (
+              switchedOff.has(key) ||
+              (t.attributes?.destructive === true && !switchedOn.has(key))
+            );
+          })
+          .map(toolKey),
+      ),
+    [tools.items, switchedOff, switchedOn],
   );
   const [disabledIndexes, setDisabledIndexes] = useState<ReadonlySet<string>>(
     new Set(),
@@ -109,7 +128,7 @@ export const AssistantPageContent = () => {
     () =>
       tools.error || tools.isLoading
         ? undefined
-        : tools.items.map(t => t.name).filter(n => !disabledTools.has(n)),
+        : tools.items.map(toolKey).filter(n => !disabledTools.has(n)),
     [tools.items, tools.error, tools.isLoading, disabledTools],
   );
   const enabledSearchIndexes = useMemo(
@@ -271,9 +290,10 @@ export const AssistantPageContent = () => {
               indexes={indexes}
               disabledTools={disabledTools}
               disabledIndexes={disabledIndexes}
-              onToggleTool={(name, enabled) =>
-                setDisabledTools(set => withMember(set, name, !enabled))
-              }
+              onToggleTool={(key, enabled) => {
+                setSwitchedOff(set => withMember(set, key, !enabled));
+                setSwitchedOn(set => withMember(set, key, enabled));
+              }}
               onToggleIndex={(type, enabled) =>
                 setDisabledIndexes(set => withMember(set, type, !enabled))
               }

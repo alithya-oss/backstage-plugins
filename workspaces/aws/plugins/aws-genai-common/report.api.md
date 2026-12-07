@@ -36,10 +36,17 @@ export interface AgentRequestOptions {
 
 // @public
 export interface AgentToolDescriptor {
+  attributes?: {
+    readOnly: boolean;
+    destructive: boolean;
+    idempotent: boolean;
+  };
   // (undocumented)
   description?: string;
+  id?: string;
   kind?: 'action' | 'agent';
   name: string;
+  pluginId?: string;
   // (undocumented)
   title: string;
 }

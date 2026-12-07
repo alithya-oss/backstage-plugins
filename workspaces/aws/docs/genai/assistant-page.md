@@ -76,11 +76,14 @@ The composer is a floating card with the input, a **+** button and a chip
 and Send (Cancel while a run is in flight). A line under the card reminds you that
 the assistant can make mistakes and acts only through the tools you enable.
 
-- **Tools.** The popover groups tools by the prefix of the action id (for example
-  `catalog`), with peer agents in an **Agents** group. Each group expands, shows
+- **Tools.** The popover lists the actions discovered from the actions registry,
+  grouped by the plugin that registered them (for example `catalog`), with peer
+  agents in an **Agents** group. Each tool shows its registry ID, title,
+  description and attributes (read-only, destructive, idempotent). Each group expands, shows
   how many tools it holds and how many are enabled (`3 tools · 2 of 3 enabled`),
-  and each tool has its own switch. A switch limits the next run only; it never
-  grants an action the agent's allowlist does not already grant. The same popover
+  and each tool has its own switch. Destructive tools, which only appear when the
+  adopter opted in, start switched off. A switch limits the next run only; it never
+  grants an action the agent's `tools` filter does not already grant. The same popover
   lists the **search indexes** with their switches.
 - **Model.** The button shows the model ID. It is read-only: the agent comes from
   the page's route, so the model cannot be switched. Its popover shows the
@@ -121,8 +124,8 @@ genai:
 registry actions that read the index. When the block is unset, the page offers
 the two indexes covered by the built-in search actions: `software-catalog` and
 `techdocs`. Switching an index off removes the actions that read it from the next
-run. An agent can never reach an action its `genai.agents.<name>.actions`
-allowlist does not grant.
+run. An agent can never reach an action its `genai.agents.<name>.tools` filter does
+not grant.
 
 ## Deployment order
 
@@ -137,7 +140,7 @@ An older frontend keeps working against a newer backend, because it sends none o
 the new request fields and receives none of the new events. A newer frontend
 against an older backend asks for endpoints that do not exist. No configuration is
 required: without `genai.search.indexes` the two core indexes are offered, and
-without `enabledActions` a run reaches everything its allowlist already allowed.
+without `enabledActions` a run reaches everything the agent's tool filter already allowed.
 
 ## Not included
 

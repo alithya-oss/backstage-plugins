@@ -19,15 +19,15 @@ import { SearchIndexConfig } from '../config/config';
 
 /**
  * Describes the configured search indexes for an agent, reporting for each
- * whether any action in the agent's allowlist reads it.
+ * whether any action the agent is granted, by ID or name, reads it.
  */
 export function describeSearchIndexes(
   indexes: SearchIndexConfig[],
-  actionAllowlist: string[],
+  grantedActions: string[],
 ): SearchIndexDescriptor[] {
   return indexes.map(index => ({
     type: index.type,
     title: index.title,
-    covered: index.actions.some(action => actionAllowlist.includes(action)),
+    covered: index.actions.some(action => grantedActions.includes(action)),
   }));
 }

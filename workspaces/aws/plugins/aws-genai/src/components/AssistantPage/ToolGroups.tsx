@@ -29,18 +29,41 @@ interface ToolGroup {
   title: string;
   tools: AgentToolDescriptor[];
 }
-/** The part of an action id before the first `:` or `.`, e.g. `catalog`. */
-function prefixOf(name: string): string {
-  const match = /^[^:.]+(?=[:.])/.exec(name);
+/**
+ * What identifies a tool in the switches and in a run: the registry id, or the
+ * name for a tool from a server that does not send ids, and for peer agents.
+ */
+export function toolKey(tool: AgentToolDescriptor): string {
+  return tool.id ?? tool.name;
+}
+/** The source plugin of an action, e.g. `catalog`. */
+function sourceOf(tool: AgentToolDescriptor): string {
+  if (tool.pluginId) {
+    return tool.pluginId;
+  }
+  const match = /^[^:.]+(?=[:.])/.exec(tool.id ?? tool.name);
   return match ? match[0] : 'other';
 }
-/** Peer agents form one group; actions group by the prefix of their id. */
+/** The registry attributes a tool has, as labels. */
+function attributeLabels(tool: AgentToolDescriptor): string[] {
+  const attributes = tool.attributes;
+  if (!attributes) {
+    return [];
+  }
+  return [
+    attributes.readOnly && 'read-only',
+    attributes.destructive && 'destructive',
+    attributes.idempotent && 'idempotent',
+  ].filter((label): label is string => Boolean(label));
+}
+/** Peer agents form one group; actions group by their source plugin. */
 export function groupTools(tools: readonly AgentToolDescriptor[]): ToolGroup[] {
   const groups = new Map<string, ToolGroup>();
   for (const tool of tools) {
     const isAgent = tool.kind === 'agent';
-    const id = isAgent ? 'agents' : `action:${prefixOf(tool.name)}`;
-    const title = isAgent ? 'Agents' : prefixOf(tool.name);
+    const source = sourceOf(tool);
+    const id = isAgent ? 'agents' : `action:${source}`;
+    const title = isAgent ? 'Agents' : source;
     const group = groups.get(id) ?? { id, title, tools: [] };
     group.tools.push(tool);
     groups.set(id, group);
@@ -67,7 +90,7 @@ export const ToolGroups = ({
   <AccordionGroup allowsMultiple>
     {groupTools(tools).map(group => {
       const enabled = group.tools.filter(
-        t => !disabledTools.has(t.name),
+        t => !disabledTools.has(toolKey(t)),
       ).length;
       return (
         <Accordion key={group.id}>
@@ -78,20 +101,30 @@ export const ToolGroups = ({
             } enabled`}
           />
           <AccordionPanel>
-            {group.tools.map(tool => (
-              <div key={tool.name} className={styles.toggle}>
-                <Switch
-                  label={tool.title}
-                  isSelected={!disabledTools.has(tool.name)}
-                  onChange={on => onToggleTool(tool.name, on)}
-                />
-                {tool.description && (
-                  <Text as="p" variant="body-small" color="secondary">
-                    {tool.description}
-                  </Text>
-                )}
-              </div>
-            ))}
+            {group.tools.map(tool => {
+              const key = toolKey(tool);
+              const labels = attributeLabels(tool);
+              return (
+                <div key={key} className={styles.toggle}>
+                  <Switch
+                    label={tool.title}
+                    isSelected={!disabledTools.has(key)}
+                    onChange={on => onToggleTool(key, on)}
+                  />
+                  {tool.id && (
+                    <Text as="p" variant="body-small" color="secondary">
+                      <code>{tool.id}</code>
+                      {labels.length > 0 && ` · ${labels.join(', ')}`}
+                    </Text>
+                  )}
+                  {tool.description && (
+                    <Text as="p" variant="body-small" color="secondary">
+                      {tool.description}
+                    </Text>
+                  )}
+                </div>
+              );
+            })}
           </AccordionPanel>
         </Accordion>
       );

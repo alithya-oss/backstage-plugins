@@ -15,9 +15,21 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { StructuredToolInterface } from '@langchain/core/tools';
 import { ToolInterface } from '@langchain/core/tools';
 
+// @public
+export interface AgentActionFilter {
+  attributes?: {
+    readOnly?: boolean;
+    destructive?: boolean;
+    idempotent?: boolean;
+  };
+  exclude?: string[];
+  include?: string[];
+}
+
 // @public (undocumented)
 export interface AgentConfig {
-  // (undocumented)
+  actionFilter?: AgentActionFilter;
+  // @deprecated
   actions: string[];
   // (undocumented)
   config: Config;
@@ -29,7 +41,6 @@ export interface AgentConfig {
   peerAgents: string[];
   // (undocumented)
   prompt: string;
-  // (undocumented)
   tools: string[];
   // (undocumented)
   type?: string;

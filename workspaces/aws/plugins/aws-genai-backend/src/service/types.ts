@@ -36,7 +36,10 @@ export interface AgentService {
   /**
    * The search indexes the named agent's tools may reach.
    */
-  getSearchIndexes(agentName: string): SearchIndexDescriptor[];
+  getSearchIndexes(
+    agentName: string,
+    credentials: BackstageCredentials,
+  ): Promise<SearchIndexDescriptor[]>;
 
   stream(
     userMessage: string,
