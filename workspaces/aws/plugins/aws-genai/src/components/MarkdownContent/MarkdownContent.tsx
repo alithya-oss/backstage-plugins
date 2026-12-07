@@ -19,7 +19,33 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import { ButtonIcon } from '@backstage/ui';
 import { RiCheckLine, RiFileCopyLine } from '@remixicon/react';
 import remarkGfm from 'remark-gfm';
+import hljs from 'highlight.js/lib/core';
+import bash from 'highlight.js/lib/languages/bash';
+import dockerfile from 'highlight.js/lib/languages/dockerfile';
+import diff from 'highlight.js/lib/languages/diff';
+import go from 'highlight.js/lib/languages/go';
+import java from 'highlight.js/lib/languages/java';
+import javascript from 'highlight.js/lib/languages/javascript';
+import json from 'highlight.js/lib/languages/json';
+import markdown from 'highlight.js/lib/languages/markdown';
+import python from 'highlight.js/lib/languages/python';
+import sql from 'highlight.js/lib/languages/sql';
+import typescript from 'highlight.js/lib/languages/typescript';
+import yaml from 'highlight.js/lib/languages/yaml';
 import styles from './MarkdownContent.module.css';
+
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('dockerfile', dockerfile);
+hljs.registerLanguage('diff', diff);
+hljs.registerLanguage('go', go);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('markdown', markdown);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('sql', sql);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('yaml', yaml);
 
 /**
  * Props for {@link MarkdownContent}.
@@ -40,6 +66,25 @@ function textOf(node: ReactNode): string {
   }
   return '';
 }
+
+const HighlightedCode: Components['code'] = ({ className, children }) => {
+  const language = /language-([\w+-]+)/.exec(className ?? '')?.[1];
+  if (language && hljs.getLanguage(language)) {
+    const html = hljs.highlight(textOf(children).replace(/\n$/, ''), {
+      language,
+      ignoreIllegals: true,
+    }).value;
+    return (
+      <code
+        className={`hljs language-${language}`}
+        // highlight.js escapes the source text before wrapping tokens in spans.
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+  return <code className={className}>{children}</code>;
+};
 
 const CodeBlockWithCopy: Components['pre'] = ({ children }) => {
   const [copied, setCopied] = useState(false);
@@ -69,7 +114,11 @@ const CodeBlockWithCopy: Components['pre'] = ({ children }) => {
   );
 };
 
-const components: Components = { pre: CodeBlockWithCopy };
+const components: Components = { code: HighlightedCode };
+const copyableComponents: Components = {
+  ...components,
+  pre: CodeBlockWithCopy,
+};
 
 /**
  * Renders GitHub flavored markdown styled with Backstage UI design tokens.
@@ -88,7 +137,7 @@ export const MarkdownContent = ({
   >
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
-      components={copyableCode ? components : undefined}
+      components={copyableCode ? copyableComponents : components}
     >
       {content}
     </ReactMarkdown>
