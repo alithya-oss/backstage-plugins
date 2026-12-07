@@ -10,7 +10,7 @@ vars:
     - rag-ai
     - tech-insights
     - time-saver
-  YARN_VERSION: 4.13.0
+  YARN_VERSION: 4.19.0
 
 tasks:
   default:
