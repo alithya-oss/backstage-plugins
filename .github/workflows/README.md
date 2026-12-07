@@ -39,3 +39,10 @@ Handles version bumping for specific workspaces. It creates a new branch for the
 ## [automate-staleness.yml](./automate-staleness.yml)
 
 This workflow marks issues and pull requests (PRs) as stale after a period of inactivity. If no further activity occurs, they will be closed after an additional period. The process is executed regularly as a cron job.
+
+## First publish of a new package
+
+npm trusted publishing (used by [release_workspace.yml](./release_workspace.yml)) only works for packages that already exist on npm. For a new package, a maintainer must run, once, from a machine logged in with `npm login`:
+
+1. `node scripts/npm-first-publish.js [--dry-run] <workspace...>` builds `origin/main` in a temporary worktree and publishes the packages that are not on npm yet (also available as `task npm:first-publish -- <workspace...>`).
+2. `node scripts/npm-trust-github.js --apply <workspace...>` registers `release.yml` as trusted publisher for them (also available as `task npm:trust -- --apply <workspace...>`). Without `--apply` it only reports what it would do.

@@ -7,6 +7,7 @@ vars:
     - aws
     - changelog
     - confluence
+    - mcp-chat
     - rag-ai
     - tech-insights
     - time-saver
@@ -74,6 +75,20 @@ tasks:
         yarn backstage-cli repo test --coverage --maxWorkers=3
         {{end}}
 
+  npm:first-publish:
+    summary: |
+      First publish of packages that are not on npm yet (build origin/main in a temporary worktree).
+      Usage: task npm:first-publish -- --dry-run aws
+             task npm:first-publish -- aws mcp-chat
+    cmds:
+      - node scripts/npm-first-publish.js {{.CLI_ARGS}}
+  npm:trust:
+    summary: |
+      Register the release workflow as npm trusted publisher (dry run unless --apply is passed).
+      Usage: task npm:trust -- aws
+             task npm:trust -- --apply aws
+    cmds:
+      - node scripts/npm-trust-github.js {{.CLI_ARGS}}
   sync:repo-tools:
     summary: Download backstage-community repository tools
     env:
