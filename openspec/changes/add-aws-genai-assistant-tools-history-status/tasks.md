@@ -43,3 +43,10 @@
 - [x] 5.4 Composer: model selector moved to the Model field, floating at the bottom of the centered column.
 - [x] 5.5 Legacy `AgentPage` passes `title` to the content.
 - [x] 5.6 RTL tests, docs, README, changeset.
+
+## 6. Markdown answers (FEAT-005)
+
+- [x] 6.1 Answers render as GFM (tables scroll, code blocks with a copy button); the agent already passes the configured prompt through.
+- [x] 6.2 Copy and Download icon buttons under each completed answer, hidden while streaming; file named from the conversation title plus a timestamp.
+- [x] 6.3 Download conversation in the title header (`## You` / `## Assistant` sections).
+- [x] 6.4 RTL test, docs, README, changeset.

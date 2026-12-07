@@ -69,6 +69,16 @@ assistant's answers are not in a bubble but run the width of the column as
 formatted markdown (headings, tables, code). A round button above the composer
 scrolls back down when you have scrolled up.
 
+Answers render as GitHub-flavoured markdown: headings, lists, tables, links,
+inline code and fenced code blocks, each code block with a copy button. Once an
+answer is complete, a row of icon buttons under it offers **Copy** (the raw
+markdown to the clipboard) and **Download** (a `.md` file named from the
+conversation title and the time, such as `release-notes-draft-2026-12-07-0512.md`).
+The row is not shown while the answer streams. **Download conversation**, next
+to the title, saves every message as one file with `## You` and `## Assistant`
+sections. Ask for markdown in the agent `prompt`, as in the default prompt in
+`app-config.yaml`; the agent passes the prompt to the model unchanged.
+
 ### Composer
 
 The composer is docked at the bottom of the card with the input, a **+** button

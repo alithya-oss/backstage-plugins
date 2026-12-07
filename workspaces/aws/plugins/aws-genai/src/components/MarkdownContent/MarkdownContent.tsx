@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import ReactMarkdown from 'react-markdown';
+import { isValidElement, useState, type ReactNode } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import { ButtonIcon } from '@backstage/ui';
+import { RiCheckLine, RiFileCopyLine } from '@remixicon/react';
 import remarkGfm from 'remark-gfm';
 import styles from './MarkdownContent.module.css';
 
@@ -25,7 +28,48 @@ export interface MarkdownContentProps {
   /** GitHub flavored markdown to render. */
   content: string;
   className?: string;
+  /** Adds a copy button to fenced code blocks. */
+  copyableCode?: boolean;
 }
+
+function textOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textOf(node.props.children);
+  }
+  return '';
+}
+
+const CodeBlockWithCopy: Components['pre'] = ({ children }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await window.navigator.clipboard.writeText(
+        textOf(children).replace(/\n$/, ''),
+      );
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // The clipboard is not available.
+    }
+  };
+  return (
+    <div className={styles.codeBlock}>
+      <pre>{children}</pre>
+      <ButtonIcon
+        className={styles.copyCode}
+        variant="tertiary"
+        size="small"
+        aria-label={copied ? 'Copied code' : 'Copy code'}
+        icon={copied ? <RiCheckLine /> : <RiFileCopyLine />}
+        onPress={copy}
+      />
+    </div>
+  );
+};
+
+const components: Components = { pre: CodeBlockWithCopy };
 
 /**
  * Renders GitHub flavored markdown styled with Backstage UI design tokens.
@@ -37,10 +81,16 @@ export interface MarkdownContentProps {
 export const MarkdownContent = ({
   content,
   className,
+  copyableCode,
 }: MarkdownContentProps) => (
   <div
     className={className ? `${styles.markdown} ${className}` : styles.markdown}
   >
-    <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={copyableCode ? components : undefined}
+    >
+      {content}
+    </ReactMarkdown>
   </div>
 );

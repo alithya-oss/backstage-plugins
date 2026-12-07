@@ -121,7 +121,9 @@ answers as plain markdown) under a plain title header, and a floating composer a
 popover for the grouped tools and search indexes and their per-tool switches. A
 model selector next to Send shows the model name; its popover shows the agent and
 the model status with an opt-in connection check. The chat modal has the same
-selector in its composer and a status chip in its header. The deprecated `AgentChatPage` export of
+selector in its composer and a status chip in its header. Answers render as GitHub-flavoured
+markdown (code blocks have syntax highlighting and a copy button) and each completed answer can be copied or
+downloaded as a `.md` file; **Download conversation** saves the whole conversation. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 

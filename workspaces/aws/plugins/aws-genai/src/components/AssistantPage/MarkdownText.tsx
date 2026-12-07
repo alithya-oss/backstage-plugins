@@ -23,4 +23,4 @@ import { MarkdownContent } from '../MarkdownContent';
  * received so far.
  */
 export const MarkdownText: TextMessagePartComponent = ({ text }) =>
-  text ? <MarkdownContent content={text} /> : null;
+  text ? <MarkdownContent content={text} copyableCode /> : null;
