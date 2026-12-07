@@ -116,23 +116,6 @@
     gap: var(--bui-space-2);
     padding: var(--bui-space-2);
   }
-  .profile {
-    display: flex;
-    align-items: center;
-    gap: var(--bui-space-2);
-    min-width: 0;
-    padding: var(--bui-space-2);
-    border-top: 1px solid var(--bui-border-1);
-  }
-  .sidebar[data-collapsed='true'] .profile {
-    display: none;
-  }
-  .profileName {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   /* Under the narrow breakpoint (see NARROW_QUERY in useNarrowViewport.ts) an
      open sidebar floats over the conversation instead of squeezing it. */
   @media (max-width: 900px) {

@@ -37,7 +37,7 @@ to an admin-configured URL, only on user request, with a short timeout.
 Approved L1 to L6 as in the proposal. History moves to a left `<nav>` sidebar
 (search by title, All/Pinned filter, collapse to a rail remembered in
 `localStorage` key `aws-genai.sidebar.collapsed`, floating drawer under 900 px,
-avatar and name from the identity API with a "Signed in" fallback). The thread is a
+no profile footer). The thread is a
 48rem centered column with a `ThreadPrimitive.ScrollToBottom` button the primitive
 disables at the bottom. The composer is a floating card (`+`, tools chip, read-only
 model button, Send/Cancel) with a disclaimer line. The enabled tool/index lists are

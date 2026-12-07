@@ -21,7 +21,7 @@
 ## 3. Gemini-style layout (FEAT-003)
 
 - [x] 3.1 Record decisions L1 to L6 (proposal, design, `.agents/tasks/aws-genai-gemini-layout/design.md`).
-- [x] 3.2 History sidebar: search, All/Pinned filter, collapse, per-row menu, recency groups, profile footer.
+- [x] 3.2 History sidebar: search, All/Pinned filter, collapse, per-row menu, recency groups.
 - [x] 3.3 Thread: centered column, user pills, bubble-less markdown, scroll-to-bottom.
 - [x] 3.4 Composer: floating card, tools popover and chip, read-only model selector, disclaimer.
 - [x] 3.5 Remove the Status/History panel; point `AgentChatPage` at the Assistant page.

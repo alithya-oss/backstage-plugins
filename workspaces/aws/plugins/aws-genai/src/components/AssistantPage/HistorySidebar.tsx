@@ -13,15 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { identityApiRef, useApiHolder } from '@backstage/core-plugin-api';
-import { Avatar, Button, ButtonIcon, Text, TextField } from '@backstage/ui';
+import { useMemo, useState } from 'react';
+import { Button, ButtonIcon, Text, TextField } from '@backstage/ui';
 import {
   RiEditLine,
   RiFilter3Line,
   RiLayoutLeftLine,
   RiSearchLine,
-  RiUserLine,
 } from '@remixicon/react';
 import type { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ConversationHistory } from './ConversationHistory';
@@ -49,42 +47,6 @@ export interface HistorySidebarProps {
   /** Failure of the last rename, pin or delete, when there was one. */
   conversationActionError?: string;
 }
-/** The signed-in user, when the identity API can tell. */
-const Profile = () => {
-  const identityApi = useApiHolder().get(identityApiRef);
-  const [profile, setProfile] = useState<{ name?: string; picture?: string }>();
-  useEffect(() => {
-    let current = true;
-    identityApi
-      ?.getProfileInfo()
-      .then(info => {
-        if (current) {
-          setProfile({ name: info.displayName, picture: info.picture });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [identityApi]);
-  return (
-    <div className={styles.profile}>
-      {profile?.name ? (
-        <Avatar
-          src={profile.picture ?? ''}
-          name={profile.name}
-          size="small"
-          purpose="decoration"
-        />
-      ) : (
-        <RiUserLine aria-hidden size={20} />
-      )}
-      <Text as="span" variant="body-medium" className={styles.profileName}>
-        {profile?.name ?? 'Signed in'}
-      </Text>
-    </div>
-  );
-};
 /**
  * The full-height sidebar of the page: the agent's name with search and
  * collapse controls, a New chat entry and the conversations grouped by
@@ -229,7 +191,6 @@ export const HistorySidebar = (props: HistorySidebarProps) => {
           onDelete={props.onDeleteConversation}
         />
       </div>
-      <Profile />
     </nav>
   );
 };

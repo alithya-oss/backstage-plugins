@@ -55,8 +55,7 @@ local calendar. The search matches conversation titles. The menu on each row
 offers **Rename**, **Pin** or **Unpin**, and **Delete**. Deleting asks for
 confirmation and is permanent: the conversation and its messages are removed and
 cannot be resumed. Deleting the conversation you are viewing starts a new chat.
-Conversations belong to the signed-in user, whose avatar and name sit at the
-bottom of the sidebar.
+Conversations belong to the signed-in user.
 
 Collapsing the sidebar leaves a narrow rail with the toggle and a New chat
 button. The choice is remembered in the browser. Under 900 px the sidebar starts

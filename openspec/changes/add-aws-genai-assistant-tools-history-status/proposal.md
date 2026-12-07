@@ -63,4 +63,4 @@ No backend or public API change; every PR #298 capability is kept.
 - **L4 Mic and attachments**: omitted.
 - **L5 Old panel**: the Status/History tabbed panel and its tests are removed.
 - **L6 Legacy page**: the deprecated `AgentChatPage` renders the Assistant page; the route provides `:agentName`.
-- Assumptions accepted: sidebar footer with avatar and name and no settings gear; the filter icon toggles All/Pinned; the kebab menu holds only "New chat".
+- Assumptions accepted: no sidebar footer (no avatar, name or settings gear); the filter icon toggles All/Pinned; the kebab menu holds only "New chat".

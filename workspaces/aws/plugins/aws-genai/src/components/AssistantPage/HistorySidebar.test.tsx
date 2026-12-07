@@ -15,7 +15,6 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { identityApiRef } from '@backstage/core-plugin-api';
 import {
   renderPage,
   submit,
@@ -275,22 +274,13 @@ describe('HistorySidebar', () => {
       'The conversation could not be renamed.',
     );
   });
-  it('says there are no conversations yet, and shows the signed-in user', async () => {
-    renderPage({}, [
-      [
-        identityApiRef,
-        { getProfileInfo: async () => ({ displayName: 'Ada Lovelace' }) },
-      ],
-    ]);
+  it('says there are no conversations yet and has no profile footer', async () => {
+    renderPage();
     expect(
       await screen.findByText('No conversations yet.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/unavailable/)).not.toBeInTheDocument();
-    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
-  });
-  it('falls back to a generic name when there is no identity', async () => {
-    renderPage();
-    expect(await screen.findByText('Signed in')).toBeInTheDocument();
+    expect(screen.queryByText('Signed in')).not.toBeInTheDocument();
     await submit('hi');
   });
 });
