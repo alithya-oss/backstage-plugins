@@ -149,7 +149,10 @@ function renderEntity(entity: Entity, contextAnnotations: string[]): string {
       lines.push(`annotation ${key}: ${annotation}`);
     }
   }
-  return lines.filter(Boolean).join('\n');
+  return lines
+    .filter(Boolean)
+    .join('\n')
+    .replace(/<(\/?)entity\b/gi, '<\\$1entity');
 }
 
 function cap(text: string): string {
