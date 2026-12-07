@@ -130,12 +130,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        type: 'ChunkEvent';
         token: string;
+        type: 'ChunkEvent';
       },
       {
-        type: 'ChunkEvent';
         token: string;
+        type: 'ChunkEvent';
       }
     >,
     z.ZodObject<
@@ -165,14 +165,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        name: string;
         type: 'ToolEvent';
+        name: string;
         id?: string | undefined;
       },
       {
         input: string;
-        name: string;
         type: 'ToolEvent';
+        name: string;
         id?: string | undefined;
       }
     >,
@@ -186,15 +186,15 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
+        output: string;
         type: 'ToolResultEvent';
         id: string;
-        output: string;
         isError: boolean;
       },
       {
+        output: string;
         type: 'ToolResultEvent';
         id: string;
-        output: string;
         isError: boolean;
       }
     >,
