@@ -15,12 +15,12 @@
     "prettier:fix": "prettier --write ."
   },
   "type": "module",
-  "packageManager": "yarn@4.14.1",
+  "packageManager": "yarn@4.19.0",
   "devDependencies": {
     "@backstage-community/cli": "portal:./workspaces/repo-tools/packages/cli",
     "@backstage/cli": "^0.32.0",
-    "@changesets/parse": "^0.4.0",
-    "@manypkg/get-packages": "^2.2.2",
+    "@changesets/parse": "^1.0.0",
+    "@manypkg/get-packages": "^3.0.0",
     "@octokit/rest": "^20.1.1",
     "@spotify/eslint-plugin": "^15.0.0",
     "array-to-table": "^1.0.1",
@@ -31,13 +31,16 @@
     "eslint-plugin-testing-library": "^6.0.0",
     "fs-extra": "11.3.4",
     "husky": "^9.0.11",
-    "js-yaml": "^4.1.0",
-    "lint-staged": "^16.0.0",
+    "js-yaml": "^4.2.0",
+    "lint-staged": "^17.0.0",
     "lodash.escaperegexp": "^4.1.2",
     "node-fetch": "^2.6.7",
     "prettier": "^2.3.2",
     "semver": "^7.7.2",
-    "ts-morph": "^21.0.1"
+    "ts-morph": "^28.0.0"
+  },
+  "resolutions": {
+    "got": "^11.8.6"
   },
   "prettier": "@backstage/cli/config/prettier",
   "lint-staged": {
