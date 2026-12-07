@@ -26,16 +26,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref }}
 
-      - name: Calculate number of commits in PR
-        id: calculate-commits
-        env:
-          COMMITS: ${{ github.event.pull_request.commits }}
-        run: echo "NUMBER_OF_COMMITS=$(($COMMITS + 1))" >> $GITHUB_ENV
       - name: Checkout head branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
-          # Needed for diff
-          fetch-depth: ${{ env.NUMBER_OF_COMMITS }}
+          # Full history so `git diff origin/<base>...` can find the merge base
+          # even when the base branch moved ahead of the PR branch.
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -53,6 +49,7 @@ jobs:
     name: Workspace ${{ matrix.workspace }}, CI step for node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     needs: find-changed-workspaces
+    if: ${{ needs.find-changed-workspaces.outputs.workspaces != '[]' }}
     strategy:
       matrix:
         workspace: ${{ fromJSON(needs.find-changed-workspaces.outputs.workspaces) }}
@@ -131,6 +128,7 @@ jobs:
     name: Workspace ${{ matrix.workspace }}, Verify step
     runs-on: ubuntu-latest
     needs: find-changed-workspaces
+    if: ${{ needs.find-changed-workspaces.outputs.workspaces != '[]' }}
     strategy:
       matrix:
         workspace: ${{ fromJSON(needs.find-changed-workspaces.outputs.workspaces) }}
@@ -154,12 +152,23 @@ jobs:
     if: ${{ always() }}
     name: check all required jobs
     runs-on: ubuntu-latest
-    needs: [ci, verify]
+    needs: [find-changed-workspaces, ci, verify]
     steps:
+      - name: Show job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS"
+      # `ci` and `verify` are legitimately skipped when no workspace changed
+      # (e.g. a PR touching only .github/), so only treat a skip as a failure
+      # when there were workspaces to build.
       - run: exit 1
         if: >-
           ${{
                contains(needs.*.result, 'failure')
             || contains(needs.*.result, 'cancelled')
-            || contains(needs.*.result, 'skipped')
+            || needs.find-changed-workspaces.result != 'success'
+            || (
+                 needs.find-changed-workspaces.outputs.workspaces != '[]'
+              && contains(needs.*.result, 'skipped')
+            )
           }}
