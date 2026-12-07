@@ -41,6 +41,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write # passed to release_workspace.yml for npm trusted publishing
     needs: find-changed-workspaces
     if: ${{ needs.find-changed-workspaces.outputs.workspaces != '[]' }}
     strategy:
