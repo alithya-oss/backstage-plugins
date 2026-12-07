@@ -49,6 +49,7 @@ jobs:
     name: Workspace ${{ matrix.workspace }}, CI step for node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     needs: find-changed-workspaces
+    if: ${{ needs.find-changed-workspaces.outputs.workspaces != '[]' }}
     strategy:
       matrix:
         workspace: ${{ fromJSON(needs.find-changed-workspaces.outputs.workspaces) }}
@@ -127,6 +128,7 @@ jobs:
     name: Workspace ${{ matrix.workspace }}, Verify step
     runs-on: ubuntu-latest
     needs: find-changed-workspaces
+    if: ${{ needs.find-changed-workspaces.outputs.workspaces != '[]' }}
     strategy:
       matrix:
         workspace: ${{ fromJSON(needs.find-changed-workspaces.outputs.workspaces) }}
@@ -152,6 +154,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [find-changed-workspaces, ci, verify]
     steps:
+      - name: Show job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS"
       # `ci` and `verify` are legitimately skipped when no workspace changed
       # (e.g. a PR touching only .github/), so only treat a skip as a failure
       # when there were workspaces to build.
