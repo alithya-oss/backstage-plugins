@@ -65,7 +65,11 @@ describe('LangGraphReactAgentType model status', () => {
     });
     expect(
       makeAgent({
-        bedrock: { modelId: 'model-1', region: 'eu-west-1' },
+        bedrock: {
+          modelId: 'model-1',
+          region: 'eu-west-1',
+          profile: 'secret-profile',
+        },
       }).describeModel(),
     ).toEqual({
       provider: 'bedrock',

@@ -1,13 +1,13 @@
 ## 1. Backend (FEAT-001)
 
-- [ ] 1.1 Common types: `kind` on tool descriptor, `pinned` on summary, `AgentModelStatus`.
-- [ ] 1.2 Node: optional `describeModel` and `checkModel` on `AgentType`.
-- [ ] 1.3 LangGraph: implement both, secrets never exposed, Bedrock makes no call, with tests.
-- [ ] 1.4 Migration `20260901_conversation_pinned.js` and store methods (rename, pin, delete, pinned-first order) with tests.
-- [ ] 1.5 `Agent.listTools` returns peer agents with kind `agent`; tests.
-- [ ] 1.6 Service methods (model status, cached check, rename, pin, delete).
-- [ ] 1.7 Routes and route tests.
-- [ ] 1.8 Verify: package tests, `yarn tsc`, `yarn lint`, prettier.
+- [x] 1.1 Common types: `kind` on tool descriptor, `pinned` on summary, `AgentModelStatus`.
+- [x] 1.2 Node: optional `describeModel` and `checkModel` on `AgentType`.
+- [x] 1.3 LangGraph: implement both, secrets never exposed, Bedrock makes no call, with tests.
+- [x] 1.4 Migration `20260901_conversation_pinned.js` and store methods (rename, pin, delete, pinned-first order) with tests.
+- [x] 1.5 `Agent.listTools` returns peer agents with kind `agent`; tests.
+- [x] 1.6 Service methods (model status, cached check, rename, pin, delete).
+- [x] 1.7 Routes and route tests.
+- [x] 1.8 Verify: package tests, `yarn tsc`, `yarn lint`, prettier.
 
 ## 2. Frontend, docs, release (FEAT-002)
 
