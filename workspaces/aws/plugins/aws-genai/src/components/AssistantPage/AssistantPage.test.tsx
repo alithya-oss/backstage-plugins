@@ -254,4 +254,29 @@ describe('AssistantPageContent', () => {
       'The chat service is unavailable',
     );
   });
+  it('lays the conversation out like a chat app: user pill, plain assistant markdown, scroll control, kebab menu', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage();
+    const scroll = await screen.findByRole('button', {
+      name: 'Scroll to bottom',
+    });
+    // A thread that is at its bottom has nothing to scroll to.
+    expect(scroll).toBeDisabled();
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'question{Enter}',
+    );
+    await stream.push(chunk('**answer**'));
+    await stream.close();
+    const pill = (await screen.findByText('question')).closest('div');
+    expect(pill?.className).toMatch(/userBubble/);
+    const answer = await screen.findByText('answer');
+    expect(answer.closest('[class*="userBubble"]')).toBeNull();
+    expect(answer.closest('[class*="assistantTurn"]')).not.toBeNull();
+    expect(screen.getByRole('main')).toContainElement(answer);
+    await user.click(screen.getByRole('button', { name: 'More options' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New chat' }));
+    expect(screen.queryByText('answer')).not.toBeInTheDocument();
+    expect(await screen.findByText('How can I help?')).toBeInTheDocument();
+  });
 });

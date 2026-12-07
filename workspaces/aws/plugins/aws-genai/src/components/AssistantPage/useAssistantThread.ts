@@ -33,7 +33,7 @@ function textOf(content: AppendMessage['content']): string {
 }
 
 /**
- * Builds page turns from a stored conversation, so the side panel can hand a
+ * Builds page turns from a stored conversation, so the sidebar can hand a
  * selected conversation to {@link UseAssistantThreadResult.setConversation}
  * without inventing turn ids.
  */

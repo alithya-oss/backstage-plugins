@@ -25,8 +25,9 @@ import {
 } from '@backstage/ui';
 import { RiMoreLine, RiPushpinLine } from '@remixicon/react';
 import type { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { conversationTitle } from './filterConversations';
 import { groupConversations } from './groupConversations';
-import styles from './SidePanel.module.css';
+import styles from './HistorySidebar.module.css';
 /** Props of {@link ConversationHistory}. */
 export interface ConversationHistoryProps {
   conversations: readonly ConversationSummary[];
@@ -37,7 +38,6 @@ export interface ConversationHistoryProps {
   onPin: (sessionId: string, pinned: boolean) => void;
   onDelete: (sessionId: string) => void;
 }
-const titleOf = (c: ConversationSummary) => c.title ?? 'Untitled conversation';
 const Row = ({
   conversation,
   props,
@@ -47,7 +47,7 @@ const Row = ({
 }) => {
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view');
   const [draft, setDraft] = useState('');
-  const title = titleOf(conversation);
+  const title = conversationTitle(conversation);
   if (mode === 'rename') {
     const save = () => {
       const next = draft.trim();
@@ -111,24 +111,27 @@ const Row = ({
       </div>
     );
   }
+  const label = `${title}${conversation.ended ? ' (ended)' : ''}`;
   return (
     <div className={styles.row}>
       <button
         type="button"
         className={styles.conversation}
+        title={label}
         aria-current={
           conversation.sessionId === props.activeSessionId ? 'true' : undefined
         }
         disabled={props.isOpeningConversation}
         onClick={() => props.onSelect(conversation.sessionId)}
       >
-        {conversation.pinned && <RiPushpinLine size={14} aria-hidden />} {title}
-        {conversation.ended ? ' (ended)' : ''}
+        {conversation.pinned && <RiPushpinLine size={14} aria-hidden />}
+        <span className={styles.conversationTitle}>{label}</span>
       </button>
       <MenuTrigger>
         <ButtonIcon
           size="small"
           variant="tertiary"
+          className={styles.rowMenu}
           aria-label={`Actions for ${title}`}
           icon={<RiMoreLine />}
         />
@@ -153,8 +156,9 @@ const Row = ({
   );
 };
 /**
- * The stored conversations grouped by recency, pinned first. Each row opens
- * its conversation and has a menu to rename, pin or delete it.
+ * The stored conversations grouped by recency, pinned first. Each row is one
+ * truncated line that opens its conversation, with a menu to rename, pin or
+ * delete it.
  */
 export const ConversationHistory = (props: ConversationHistoryProps) => {
   const groups = useMemo(

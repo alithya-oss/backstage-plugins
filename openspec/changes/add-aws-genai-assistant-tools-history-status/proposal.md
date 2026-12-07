@@ -45,3 +45,22 @@ migration `20260901_conversation_pinned.js`), `aws-genai-common` (types),
 `aws-genai-node` (optional `AgentType` methods), `aws-genai-agent-langgraph`
 (model description and check). Adopters: additive; one new migration runs on
 start. Third-party agent types keep compiling. Changesets for all five packages.
+
+## Follow-up: Gemini-style layout
+
+The Assistant page is re-laid out like a chat app (user request: "i want a similar
+layout as Gemini"). The tabbed Status/History panel is replaced by a left history
+sidebar, a centered conversation (user pills, bubble-less markdown, scroll-to-bottom)
+and a floating composer holding the tools, model status and connection check.
+No backend or public API change; every PR #298 capability is kept.
+
+### Decisions approved by the user (layout)
+
+- **L1 Tools**: a "+" popover in the composer with grouped, scrollable sections and
+  an "n of m tools" chip; per-tool and per-index switches stay.
+- **L2 Model status**: inside the model selector popover, with the opt-in Check connection.
+- **L3 Model selector**: read-only (model id and status, no switching); the agent name is the sidebar title.
+- **L4 Mic and attachments**: omitted.
+- **L5 Old panel**: the Status/History tabbed panel and its tests are removed.
+- **L6 Legacy page**: the deprecated `AgentChatPage` renders the Assistant page; the route provides `:agentName`.
+- Assumptions accepted: sidebar footer with avatar and name and no settings gear; the filter icon toggles All/Pinned; the kebab menu holds only "New chat".

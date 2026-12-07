@@ -1,5 +1,6 @@
 @layer components {
   .root {
+    position: relative;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -10,10 +11,24 @@
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--bui-space-4);
     min-height: 0;
     padding: var(--bui-space-4);
     overflow-y: auto;
+  }
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-6);
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+  .empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+    padding-block: var(--bui-space-12, 4rem);
+    text-align: center;
   }
 
   .userTurn {
@@ -24,7 +39,8 @@
   .userBubble {
     max-width: 80%;
     padding: var(--bui-space-2) var(--bui-space-3);
-    border-radius: var(--bui-radius-3);
+    padding-inline: var(--bui-space-4);
+    border-radius: var(--bui-radius-4);
     background-color: var(--bui-bg-neutral-2);
     color: var(--bui-fg-primary);
     white-space: pre-wrap;
@@ -32,7 +48,33 @@
   }
 
   .assistantTurn {
-    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .scrollToBottom {
+    position: absolute;
+    bottom: var(--bui-space-3);
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    transform: translateX(-50%);
+    border: 1px solid var(--bui-border-1);
+    border-radius: 50%;
+    background-color: var(--bui-bg-neutral-1);
+    color: var(--bui-fg-primary);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+    cursor: pointer;
+    &:disabled {
+      display: none;
+    }
+    &:hover {
+      background-color: var(--bui-bg-neutral-2);
+    }
   }
 
   .interrupted {

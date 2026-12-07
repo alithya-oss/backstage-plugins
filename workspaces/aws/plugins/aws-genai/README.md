@@ -112,11 +112,14 @@ link to a concrete agent path from your app's nav content, for example:
 ### Assistant page
 
 A second chat page, built with Assistant UI, is mounted per agent at
-`/aws-genai-assistant/:agentName` next to the historical page. Its side panel
-has a **New chat** button, a **Status** tab (model, provider, region or base URL
-with an opt-in connection check, grouped tools with per-tool switches, search
-indexes) and a **History** tab (conversations grouped by recency, with rename,
-pin and delete). Add a sidebar entry for each page; the plugin
+`/aws-genai-assistant/:agentName` next to the historical page. It is laid out
+like a chat app: a history sidebar on the left (search, collapse, **New chat**,
+conversations grouped by recency with rename, pin and delete), a centered
+conversation with your messages as pills and the answers as plain markdown, and a
+floating composer with a **+** popover for the grouped tools and search indexes
+and their per-tool switches, and a model button whose popover shows the model
+status with an opt-in connection check. The deprecated `AgentChatPage` export of
+the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 
 ```tsx
@@ -128,7 +131,7 @@ contributes none because the routes need an agent name:
 />
 ```
 
-The search indexes offered in the panel come from the optional
+The search indexes offered in the tools popover come from the optional
 `genai.search.indexes` block (`type`, `title`, `actions`). Unset, the page offers
 `software-catalog` and `techdocs`.
 

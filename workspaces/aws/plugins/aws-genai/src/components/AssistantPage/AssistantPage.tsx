@@ -20,12 +20,13 @@ import {
   useExternalStoreRuntime,
 } from '@assistant-ui/react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Button } from '@backstage/ui';
+import { ButtonIcon, Menu, MenuItem, MenuTrigger } from '@backstage/ui';
+import { RiMoreLine } from '@remixicon/react';
 import { useParams } from 'react-router-dom';
 import { agentApiRef } from '../../api';
 import { Composer } from './Composer';
 import { RunErrorBanner } from './RunErrorBanner';
-import { SidePanel } from './SidePanel';
+import { HistorySidebar } from './HistorySidebar';
 import { Thread } from './Thread';
 import {
   useAgentTools,
@@ -48,10 +49,21 @@ function withMember(set: ReadonlySet<string>, value: string, present: boolean) {
   return next;
 }
 
+const COLLAPSED_KEY = 'aws-genai.sidebar.collapsed';
+/** The remembered sidebar state, or `fallback` when none can be read. */
+function readCollapsed(fallback: boolean): boolean {
+  try {
+    const stored = window.localStorage.getItem(COLLAPSED_KEY);
+    return stored === null ? fallback : stored === 'true';
+  } catch {
+    return fallback;
+  }
+}
 /**
- * Body of the Assistant UI page: the conversation thread, the run failure when
- * there is one, the composer, and the side panel, over the runtime that
- * {@link useAssistantThread} feeds.
+ * Body of the Assistant UI page, laid out like a chat app: the history sidebar
+ * on the left, and beside it the conversation thread in a centered column,
+ * the run failure when there is one and the floating composer, over the
+ * runtime that {@link useAssistantThread} feeds.
  */
 export const AssistantPageContent = () => {
   const { agentName } = useParams() as { agentName?: string };
@@ -78,8 +90,18 @@ export const AssistantPageContent = () => {
   );
   const [isOpeningConversation, setIsOpeningConversation] = useState(false);
   const [openError, setOpenError] = useState<string | undefined>();
-  const [panelOpen, setPanelOpen] = useState(false);
   const isNarrow = useNarrowViewport();
+  const [collapsed, setCollapsed] = useState(() => readCollapsed(isNarrow));
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(current => {
+      try {
+        window.localStorage.setItem(COLLAPSED_KEY, String(!current));
+      } catch {
+        // The choice just is not remembered.
+      }
+      return !current;
+    });
+  }, []);
 
   // An unloaded catalogue sends nothing: the run falls back to everything the
   // agent is configured with, as it did before the panel existed.
@@ -123,6 +145,10 @@ export const AssistantPageContent = () => {
 
   const selectConversation = useCallback(
     async (sessionId: string) => {
+      // A floating sidebar gets out of the way of the conversation it opens.
+      if (isNarrow) {
+        setCollapsed(true);
+      }
       selection.current += 1;
       const mine = selection.current;
       setIsOpeningConversation(true);
@@ -146,7 +172,7 @@ export const AssistantPageContent = () => {
         }
       }
     },
-    [agentApi, agentName, setConversation],
+    [agentApi, agentName, setConversation, isNarrow],
   );
   const newConversation = useCallback(() => {
     selection.current += 1;
@@ -208,32 +234,41 @@ export const AssistantPageContent = () => {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div className={styles.page}>
-        {isNarrow && (
-          <div className={styles.toggleBar}>
-            <Button
-              size="small"
-              variant="secondary"
-              aria-expanded={panelOpen}
-              onPress={() => setPanelOpen(open => !open)}
-            >
-              {panelOpen ? 'Hide settings' : 'Show settings'}
-            </Button>
+        <HistorySidebar
+          title={agentName}
+          conversations={conversations}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleCollapsed}
+          activeSessionId={thread.sessionId}
+          isOpeningConversation={isOpeningConversation}
+          onSelectConversation={selectConversation}
+          onNewConversation={newConversation}
+          onRenameConversation={renameConversation}
+          onPinConversation={pinConversation}
+          onDeleteConversation={deleteConversation}
+          conversationActionError={conversationActionError}
+        />
+        <main className={styles.main}>
+          <div className={styles.topBar}>
+            <MenuTrigger>
+              <ButtonIcon
+                size="small"
+                variant="tertiary"
+                aria-label="More options"
+                icon={<RiMoreLine />}
+              />
+              <Menu onAction={key => key === 'new' && newConversation()}>
+                <MenuItem id="new">New chat</MenuItem>
+              </Menu>
+            </MenuTrigger>
           </div>
-        )}
-        <div className={styles.layout}>
-          <div className={styles.conversation}>
-            <Thread />
-            <div className={styles.footer}>
-              {error && <RunErrorBanner error={error} />}
-              <Composer />
-            </div>
-          </div>
-          {(!isNarrow || panelOpen) && (
-            <SidePanel
+          <Thread />
+          <div className={styles.footer}>
+            {error && <RunErrorBanner error={error} />}
+            <Composer
               model={model}
               tools={tools}
               indexes={indexes}
-              conversations={conversations}
               disabledTools={disabledTools}
               disabledIndexes={disabledIndexes}
               onToggleTool={(name, enabled) =>
@@ -242,17 +277,9 @@ export const AssistantPageContent = () => {
               onToggleIndex={(type, enabled) =>
                 setDisabledIndexes(set => withMember(set, type, !enabled))
               }
-              activeSessionId={thread.sessionId}
-              isOpeningConversation={isOpeningConversation}
-              onSelectConversation={selectConversation}
-              onNewConversation={newConversation}
-              onRenameConversation={renameConversation}
-              onPinConversation={pinConversation}
-              onDeleteConversation={deleteConversation}
-              conversationActionError={conversationActionError}
             />
-          )}
-        </div>
+          </div>
+        </main>
       </div>
     </AssistantRuntimeProvider>
   );

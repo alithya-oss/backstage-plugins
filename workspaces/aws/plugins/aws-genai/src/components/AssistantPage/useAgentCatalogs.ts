@@ -24,7 +24,7 @@ import type {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef } from '../../api';
 
-/** A remote list as the side panel shows it. */
+/** A remote list as the page shows it. */
 export interface CatalogState<T> {
   items: T[];
   isLoading: boolean;

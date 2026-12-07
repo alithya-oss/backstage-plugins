@@ -31,3 +31,15 @@ title trimmed 1..80 else 400; not-owned or unknown yields 404.
 
 Hard delete is irreversible (documented). The model check is an outbound request
 to an admin-configured URL, only on user request, with a short timeout.
+
+## Layout (Gemini-style) decisions
+
+Approved L1 to L6 as in the proposal. History moves to a left `<nav>` sidebar
+(search by title, All/Pinned filter, collapse to a rail remembered in
+`localStorage` key `aws-genai.sidebar.collapsed`, floating drawer under 900 px,
+avatar and name from the identity API with a "Signed in" fallback). The thread is a
+48rem centered column with a `ThreadPrimitive.ScrollToBottom` button the primitive
+disables at the bottom. The composer is a floating card (`+`, tools chip, read-only
+model button, Send/Cancel) with a disclaimer line. The enabled tool/index lists are
+still computed once in `AssistantPageContent`. The legacy export has no old default
+agent name to fall back to (the old page threw without `:agentName`), so it uses the route.

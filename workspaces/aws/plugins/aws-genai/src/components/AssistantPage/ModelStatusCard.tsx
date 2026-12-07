@@ -15,7 +15,7 @@
  */
 import { Badge, Button, Text } from '@backstage/ui';
 import type { ModelStatusState } from './useAgentCatalogs';
-import styles from './SidePanel.module.css';
+import styles from './panels.module.css';
 
 const BADGE: Record<string, string> = {
   configured: 'Configured',

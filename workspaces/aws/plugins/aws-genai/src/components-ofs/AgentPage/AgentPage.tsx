@@ -15,7 +15,7 @@
  */
 
 import { FullPage, Header } from '@backstage/ui';
-import { AgentPageContent } from '../../components/AgentPage';
+import { AssistantPageContent } from '../../components/AssistantPage';
 import styles from './AgentPage.module.css';
 
 /**
@@ -40,7 +40,7 @@ export function AgentPageImpl({ title = 'Chat Assistant' }: AgentPageProps) {
   return (
     <FullPage className={styles.page}>
       <Header title={title} />
-      <AgentPageContent />
+      <AssistantPageContent />
     </FullPage>
   );
 }

@@ -22,7 +22,7 @@ import {
   Text,
 } from '@backstage/ui';
 import type { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
-import styles from './SidePanel.module.css';
+import styles from './panels.module.css';
 
 interface ToolGroup {
   id: string;

@@ -1,9 +1,12 @@
 # Assistant page
 
 The plugin ships a second chat page next to the historical one. It is built with
-[Assistant UI](https://www.assistant-ui.com/) and adds a side panel to switch the
+[Assistant UI](https://www.assistant-ui.com/) and adds a history sidebar and a composer to switch the
 agent's tools and search indexes on or off for the next run, to see which model
-the agent uses, and to manage past conversations. The historical chat page is unchanged and stays available.
+the agent uses, and to manage past conversations. The historical chat page at
+`/aws-genai/:agentName` keeps its own UI. The deprecated `AgentChatPage` export of
+the old frontend system renders this page, so it needs the `:agentName` route
+parameter.
 
 ## Route and navigation
 
@@ -35,41 +38,70 @@ entries should use distinct icons:
 An application that upgrades the plugin and mounts only the historical page
 behaves as before.
 
-## Side panel
+## Layout
 
-A **New chat** button sits at the top of the panel, above two tabs.
+The page is laid out like a chat app and fills the content area of Backstage,
+in the light and the dark theme.
 
-### Status tab
+### History sidebar
 
-- **Model.** Shows the provider, the model ID, the region (Bedrock) or base URL
-  (OpenAI, Ollama) and a badge. On load the badge reads _Configured_: it reflects
-  the configuration and no call is made. **Check connection** asks the backend to
-  probe the model service and turns the badge into _Connected_ or _Unreachable_.
-  The probe runs only when you press the button, times out after 5 seconds and its
-  result is cached for 30 seconds. Bedrock is never probed, because that would
-  cost tokens, so it stays _Configured_. API keys, AWS profile names and
-  credentials are never sent to the browser, and the base URL is shown without
-  user information or query string.
-- **Tools.** Tools are grouped by the prefix of the action id (for example
-  `catalog`), and peer agents form an **Agents** group. Each group expands, shows
-  how many tools it holds and how many are enabled (`3 tools · 2 of 3 enabled`),
-  and each tool has its own switch. A switch limits the next run only; it never
-  grants an action the agent's allowlist does not already grant.
-- **Search indexes** and a row of chips for the tool groups that are enabled.
-
-### History tab
-
-Conversations are grouped as **Pinned**, **Today**, **Yesterday**, **Previous 7
-days** and **Earlier**, and the group names follow your local calendar. The row
-menu offers **Rename**, **Pin** or **Unpin**, and **Delete**. Deleting asks for
+A full-height sidebar on the left carries the agent's name with a **search** and
+a **collapse** button, a **New chat** entry, and the conversations under **All**
+(the filter button next to it switches between **All** and **Pinned**). Each
+conversation is one line, truncated with an ellipsis, and the open one is a
+highlighted pill. Conversations are grouped as **Pinned**, **Today**,
+**Yesterday**, **Previous 7 days** and **Earlier**, and the group names follow your
+local calendar. The search matches conversation titles. The menu on each row
+offers **Rename**, **Pin** or **Unpin**, and **Delete**. Deleting asks for
 confirmation and is permanent: the conversation and its messages are removed and
 cannot be resumed. Deleting the conversation you are viewing starts a new chat.
-Conversations belong to the signed-in user.
+Conversations belong to the signed-in user, whose avatar and name sit at the
+bottom of the sidebar.
+
+Collapsing the sidebar leaves a narrow rail with the toggle and a New chat
+button. The choice is remembered in the browser. Under 900 px the sidebar starts
+collapsed and opens over the conversation.
+
+### Conversation
+
+The conversation is a centered column. Your messages are right-aligned pills; the
+assistant's answers are not in a bubble but run the width of the column as
+formatted markdown (headings, tables, code). A round button above the composer
+scrolls back down when you have scrolled up. The menu at the top right offers
+**New chat**.
+
+### Composer
+
+The composer is a floating card with the input, a **+** button and a chip
+(for example `3 of 4 tools`) that both open the tools popover, the model button
+and Send (Cancel while a run is in flight). A line under the card reminds you that
+the assistant can make mistakes and acts only through the tools you enable.
+
+- **Tools.** The popover groups tools by the prefix of the action id (for example
+  `catalog`), with peer agents in an **Agents** group. Each group expands, shows
+  how many tools it holds and how many are enabled (`3 tools · 2 of 3 enabled`),
+  and each tool has its own switch. A switch limits the next run only; it never
+  grants an action the agent's allowlist does not already grant. The same popover
+  lists the **search indexes** with their switches.
+- **Model.** The button shows the model ID. It is read-only: the agent comes from
+  the page's route, so the model cannot be switched. Its popover shows the
+  provider, the model ID, the region (Bedrock) or base URL (OpenAI, Ollama) and a
+  badge. On load the badge reads _Configured_: it reflects the configuration and
+  no call is made. **Check connection** asks the backend to probe the model
+  service and turns the badge into _Connected_ or _Unreachable_. The probe runs
+  only when you press the button, times out after 5 seconds and its result is
+  cached for 30 seconds. Bedrock is never probed, because that would cost tokens,
+  so it stays _Configured_. API keys, AWS profile names and credentials are never
+  sent to the browser, and the base URL is shown without user information or
+  query string.
+
+The page has no microphone or attachment controls, because the backend does not
+support them.
 
 ## Search indexes
 
 Backstage cannot list the indexes a search backend has collators for, so the
-indexes offered in the side panel are declared in configuration:
+indexes offered in the tools popover are declared in configuration:
 
 ```yaml
 genai:
