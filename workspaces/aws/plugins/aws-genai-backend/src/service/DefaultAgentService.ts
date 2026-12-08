@@ -83,6 +83,7 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { builtInSourceExtractors, extractSources } from './sources';
 import { validateRunRequest } from './run/validateRunRequest';
+import { RunLock } from './run/RunLock';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
 /** Times a superseded approval is rejected again because the model asked for another. */
@@ -187,7 +188,7 @@ export class DefaultAgentService implements AgentService {
   private readonly audit: ApprovalAudit;
 
   /** Sessions with a run in flight; a second run on one is refused. */
-  private readonly inFlight = new Set<string>();
+  private readonly runLock = new RunLock();
 
   static async fromConfig(
     config: Config,
@@ -338,17 +339,7 @@ export class DefaultAgentService implements AgentService {
       }
       session = sessionResult;
     }
-    // One run at a time per conversation: the checkpoint and the stored turns
-    // would interleave otherwise.
-    if (this.inFlight.has(session.sessionId)) {
-      throw new ConflictError(
-        `Session ${session.sessionId} already has a run in flight`,
-      );
-    }
-    this.inFlight.add(session.sessionId);
-    const release = () => {
-      this.inFlight.delete(session.sessionId);
-    };
+    const release = this.runLock.acquire(session.sessionId);
     try {
       const storesTurns = credentials.principal.type === 'user';
       const searchScope = enabledSearchIndexes && {

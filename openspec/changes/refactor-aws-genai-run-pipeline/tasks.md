@@ -10,7 +10,7 @@
 ## 2. Extract the steps
 
 - [x] 2.1 `run/validateRunRequest.ts` with unit tests; `stream()` calls it in place of its guard block
-- [ ] 2.2 `run/RunLock.ts` with unit tests (held → 409, double release is harmless); `stream()` uses it in place of the `inFlight` set
+- [x] 2.2 `run/RunLock.ts` with unit tests (held → 409, double release is harmless); `stream()` uses it in place of the `inFlight` set
 - [ ] 2.3 `run/RunPlanner.ts` holding `planRun`, `branchToContinue`, `prepareResume`, `findPausedTurn` and `supersedePending`, returning one `RunPlan`; unit tests for fresh, resume, supersede, edit, regenerate and continue-head plans
 - [ ] 2.4 `run/startAgentRun.ts`: page context and the `agent.stream()` call from a `RunPlan`
 - [ ] 2.5 `run/decorateRunStream.ts`: sources, then output cut, then audit, with a unit test on the order
