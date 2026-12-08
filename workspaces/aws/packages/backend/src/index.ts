@@ -98,4 +98,9 @@ backend.add(import('@backstage/plugin-events-backend'));
 backend.add(import('@backstage/plugin-events-backend-module-github'));
 backend.add(import('@backstage/plugin-events-backend-module-gitlab'));
 
+backend.add(
+  import(
+    '@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search'
+  ),
+);
 backend.start();
