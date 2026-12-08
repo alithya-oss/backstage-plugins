@@ -2,9 +2,9 @@
 
 This experimental Backstage plugin helps build generative AI assistants in a manner that can leverage the broader Backstage plugin ecosystem. It relies on "tool use" to provide LLMs with access to existing Backstage backend plugins so that the models can access data via Backstage such as the catalog, TechDocs, CI/CD, Kubernetes resources etc.
 
-![Screenshot](../../docs/genai/images/hero.png)
+![The Assistant page showing a conversation with a tool call and the floating composer, light theme](../../docs/genai/images/hero.png)
 
-_The screenshot shows the deprecated historical chat page._
+_The screenshot shows the Assistant page. The historical chat page is deprecated._
 
 Features:
 

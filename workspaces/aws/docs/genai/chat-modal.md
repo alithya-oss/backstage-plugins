@@ -13,6 +13,10 @@ hand the conversation over to the [Assistant page](assistant-page.md).
 
 ## Surfaces and trigger
 
+![The chat modal opened over the catalog page, light theme](images/chat-modal-light.png)
+
+![The chat modal opened over the catalog page, dark theme](images/chat-modal-dark.png)
+
 The new frontend system mounts the modal for you. No code change is needed
 when your app uses `app.packages: all` or installs the plugin as a feature.
 

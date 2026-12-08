@@ -60,6 +60,14 @@ behaves as before, but the historical page is deprecated.
 
 ## Layout
 
+![The Assistant page with no conversation open: suggestions, the history sidebar and the composer, light theme](images/assistant-empty-light.png)
+
+![The Assistant page with no conversation open, dark theme](images/assistant-empty-dark.png)
+
+![The tools popover opened from the + button, listing the tools and search indexes the next run may use](images/assistant-tools-light.png)
+
+![A run in flight: the composer shows the round red Stop button](images/assistant-stop-light.png)
+
 The page follows the Software Catalog page and fills the content area of Backstage,
 in the light and the dark theme. A header shows the agent's name with a primary
 **New chat** button. Below it, a filter column on the left and the

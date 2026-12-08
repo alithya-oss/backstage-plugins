@@ -2,9 +2,11 @@
 
 This experimental Backstage plugin helps build generative AI assistants in a manner that can leverage the broader Backstage plugin ecosystem. It relies on "tool use" to provide LLMs with access to existing Backstage backend plugins so that the models can access data via Backstage such as the catalog, TechDocs, CI/CD, Kubernetes resources etc.
 
-![Screenshot](images/hero.png)
+![The Assistant page showing a conversation with a tool call and the floating composer, light theme](images/hero.png)
 
-> The screenshot shows the deprecated historical chat page. It is replaced by the [Assistant page](assistant-page.md) and the [chat modal](chat-modal.md).
+![The Assistant page showing the same conversation in the dark theme](images/hero-dark.png)
+
+> The screenshots show the [Assistant page](assistant-page.md). The historical chat page is deprecated. The [chat modal](chat-modal.md) offers the same chat from other pages.
 
 Features:
 
