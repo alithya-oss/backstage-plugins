@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.9.0
+
+### Minor Changes
+
+- fa01ee1: Agents can offer `suggestions` for an empty conversation and, with `followUps` enabled, up to three follow-up prompts after each answer, at the cost of one short extra model call. Deploy the backend before the frontend.
+
+### Patch Changes
+
+- Updated dependencies [fa01ee1]
+- Updated dependencies [fa01ee1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.8.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.7.0
+
 ## 0.8.0
 
 ### Minor Changes

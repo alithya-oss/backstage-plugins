@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.8.0
+
+### Minor Changes
+
+- fa01ee1: The Assistant page and chat modal offer the agent's suggestions in an empty conversation and its follow-ups after each answer. Deploy the backend first.
+
+### Patch Changes
+
+- Updated dependencies [fa01ee1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

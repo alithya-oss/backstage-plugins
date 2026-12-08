@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.7.0
+
+### Minor Changes
+
+- fa01ee1: Agent types can propose follow-up prompts for an answer.
+
+### Patch Changes
+
+- Updated dependencies [fa01ee1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.8.0
+
 ## 0.6.0
 
 ### Minor Changes

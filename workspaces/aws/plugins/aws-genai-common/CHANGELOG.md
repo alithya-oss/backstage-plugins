@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.8.0
+
+### Minor Changes
+
+- fa01ee1: Answers can be followed by suggested follow-up prompts. A chat request can ask for them.
+
 ## 0.7.0
 
 ### Minor Changes
