@@ -30,7 +30,12 @@ export type ChatContext =
  *
  * @public
  */
-export type ChatFeature = 'toolResults' | 'reasoning' | 'approvals' | 'done';
+export type ChatFeature =
+  | 'toolResults'
+  | 'reasoning'
+  | 'approvals'
+  | 'sources'
+  | 'done';
 
 /**
  * A user's decision on one approval request.
@@ -243,15 +248,34 @@ export interface ToolApproval {
 }
 
 /**
+ * A source an answer cites, such as a TechDocs page or a catalog entity.
+ *
+ * @public
+ */
+export interface ConversationSource {
+  /** Identifies the source within the answer. Equal ids are one source. */
+  id: string;
+  /** What the source is, such as `techdocs` or `catalog`. */
+  kind: string;
+  title: string;
+  /** An `http(s)` URL, or a path relative to the Backstage app. */
+  url?: string;
+  entityRef?: string;
+  snippet?: string;
+  /** Identifier of the tool invocation the source was found by. */
+  toolCallId?: string;
+}
+/**
  * One ordered part of a stored assistant turn. Parts keep the order in which
- * the run produced reasoning, text and tool calls.
+ * the run produced reasoning, text, tool calls and sources.
  *
  * @public
  */
 export type ConversationPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
-  | ({ type: 'tool-call' } & ToolInvocation);
+  | ({ type: 'tool-call' } & ToolInvocation)
+  | ({ type: 'source' } & ConversationSource);
 
 /**
  * @public

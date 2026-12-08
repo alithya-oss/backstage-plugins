@@ -321,6 +321,14 @@ genai:
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
 
+### Sources and tool displays
+
+Answers list the sources they cite, and catalog and TechDocs results show as
+lists of links. With the new frontend system, a plugin can add a display for its
+own tools with `AssistantToolUiBlueprint`. See
+[Sources](../../docs/genai/actions-and-tools.md#sources) and
+[Tool displays](../../docs/genai/actions-and-tools.md#tool-displays).
+
 ## Further reading
 
 The full documentation for this plugin is published with TechDocs from

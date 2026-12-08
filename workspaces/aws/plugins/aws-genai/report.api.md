@@ -7,10 +7,12 @@ import { AnyRouteRefParams } from '@backstage/frontend-plugin-api';
 import { ApiFactory } from '@backstage/frontend-plugin-api';
 import { BackstagePlugin } from '@backstage/core-plugin-api';
 import type { ChatContext } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import type { ComponentType } from 'react';
 import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { Entity } from '@backstage/catalog-model';
 import { EntityContextMenuItemData } from '@backstage/plugin-catalog-react/alpha';
 import { EntityContextMenuItemParams } from '@backstage/plugin-catalog-react/alpha';
+import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
 import { ExtensionBlueprintParams } from '@backstage/frontend-plugin-api';
 import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExtensionInput } from '@backstage/frontend-plugin-api';
@@ -22,6 +24,7 @@ import { OverridableExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
+import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 
 // @public @deprecated
@@ -49,6 +52,30 @@ export interface AgentPageProps {
   // (undocumented)
   title?: string;
 }
+
+// @public
+export const AssistantToolUiBlueprint: ExtensionBlueprint<{
+  kind: 'assistant-tool-ui';
+  params: {
+    tools: string[];
+    component: () => Promise<ToolUiComponent>;
+  };
+  output: ExtensionDataRef<
+    ToolUiRegistration,
+    'aws-genai.assistant-tool-ui',
+    {}
+  >;
+  inputs: {};
+  config: {};
+  configInput: {};
+  dataRefs: {
+    toolUi: ConfigurableExtensionDataRef<
+      ToolUiRegistration,
+      'aws-genai.assistant-tool-ui',
+      {}
+    >;
+  };
+}>;
 
 // @public @deprecated (undocumented)
 export const awsGenAiPlugin: BackstagePlugin<
@@ -90,6 +117,44 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
         {}
       >;
       inputs: {};
+      params: <
+        TApi,
+        TImpl extends TApi,
+        TDeps extends { [name in string]: unknown },
+      >(
+        params: ApiFactory<TApi, TImpl, TDeps>,
+      ) => ExtensionBlueprintParams<ApiFactory>;
+    }>;
+    'api:aws-genai/assistant-tool-uis': OverridableExtensionDefinition<{
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<
+        ApiFactory<
+          unknown,
+          unknown,
+          {
+            [x: string]: unknown;
+          }
+        >,
+        'core.api.factory',
+        {}
+      >;
+      inputs: {
+        toolUis: ExtensionInput<
+          ConfigurableExtensionDataRef<
+            ToolUiRegistration,
+            'aws-genai.assistant-tool-ui',
+            {}
+          >,
+          {
+            singleton: false;
+            optional: false;
+            internal: false;
+          }
+        >;
+      };
+      kind: 'api';
+      name: 'assistant-tool-uis';
       params: <
         TApi,
         TImpl extends TApi,
@@ -342,6 +407,22 @@ const awsGenAiPlugin_2: OverridableFrontendPlugin<
   }
 >;
 export default awsGenAiPlugin_2;
+
+// @public
+export type ToolUiComponent = ComponentType<ToolCallMessagePartProps>;
+
+// @public
+export const toolUiDataRef: ConfigurableExtensionDataRef<
+  ToolUiRegistration,
+  'aws-genai.assistant-tool-ui',
+  {}
+>;
+
+// @public
+export interface ToolUiRegistration {
+  component: () => Promise<ToolUiComponent>;
+  tools: string[];
+}
 
 // @public @deprecated
 export function useAgentChatModal(

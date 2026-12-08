@@ -17,10 +17,12 @@
 import { agentApi } from './apis';
 import { agentChatPage } from './agent-page';
 import { assistantPage } from './assistant-page';
+import { assistantToolUiApi } from './tool-ui';
 import { chatModalApi, chatModalHost, entityChatMenuItem } from './chat-modal';
 
 export default [
   agentApi,
+  assistantToolUiApi,
   agentChatPage,
   assistantPage,
   chatModalApi,

@@ -39,6 +39,7 @@ const FEATURES: ChatFeature[] = [
   'toolResults',
   'reasoning',
   'approvals',
+  'sources',
   'done',
 ];
 
@@ -158,12 +159,14 @@ export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
       isError: invocation.isError,
       approval: invocation.approval,
     }));
-    const parts = turn.parts?.map(
-      (part): AssistantPart =>
-        part.type === 'tool-call'
-          ? { type: 'tool-call', id: part.id }
-          : { type: part.type, text: part.text },
-    );
+    const parts = turn.parts?.map((part): AssistantPart => {
+      if (part.type === 'tool-call') {
+        return { type: 'tool-call', id: part.id };
+      }
+      return part.type === 'source'
+        ? part
+        : { type: part.type, text: part.text };
+    });
     return {
       id: `stored-${index}`,
       role: 'assistant',
@@ -452,6 +455,19 @@ export function useAssistantThread(
                   : invocation,
               ),
             }));
+          } else if (event.type === 'SourceEvent') {
+            const { type: _type, ...source } = event;
+            patchTurn(assistantId, turn =>
+              turn.parts?.some(p => p.type === 'source' && p.id === source.id)
+                ? turn
+                : {
+                    ...turn,
+                    parts: [
+                      ...(turn.parts ?? []),
+                      { type: 'source', ...source },
+                    ],
+                  },
+            );
           } else if (event.type === 'DoneEvent') {
             finish = event.finishReason;
           } else if (event.type === 'ErrorEvent') {

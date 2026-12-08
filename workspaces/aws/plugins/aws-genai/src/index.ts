@@ -18,3 +18,8 @@
 export * from './legacy';
 
 export { awsGenAiPlugin as default } from './plugin';
+export { AssistantToolUiBlueprint, toolUiDataRef } from './extensions/tool-ui';
+export type {
+  ToolUiComponent,
+  ToolUiRegistration,
+} from './components/ToolUi/types';

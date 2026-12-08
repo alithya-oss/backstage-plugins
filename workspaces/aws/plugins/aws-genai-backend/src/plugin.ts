@@ -25,6 +25,8 @@ import {
   agentToolExtensionPoint,
   agentTypeExtensionPoint,
   AgentTypeFactory,
+  genaiSourceExtractorsExtensionPoint,
+  GenaiSourceExtractor,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { ToolInterface } from '@langchain/core/tools';
 import { DatabaseSessionStore } from './database';
@@ -69,6 +71,12 @@ export const awsGenAiPlugin = createBackendPlugin({
       },
     });
 
+    const sourceExtractors: GenaiSourceExtractor[] = [];
+    env.registerExtensionPoint(genaiSourceExtractorsExtensionPoint, {
+      addSourceExtractors(...extractors: GenaiSourceExtractor[]) {
+        sourceExtractors.push(...extractors);
+      },
+    });
     env.registerInit({
       deps: {
         logger: coreServices.logger,

@@ -323,6 +323,7 @@ __metadata:
     react-router-dom: "npm:^6.3.0"
     remark-gfm: "npm:^4.0.1"
     ts-pattern: "npm:^5.5.0"
+    zod: "npm:^3.23.8"
   peerDependencies:
     react: ^18
     react-dom: ^18
