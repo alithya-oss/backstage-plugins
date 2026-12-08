@@ -6,6 +6,10 @@
     min-height: 0;
   }
 
+  .deprecation {
+    flex: 0 0 auto;
+    margin: var(--bui-space-4) var(--bui-space-4) 0;
+  }
   .history {
     flex: 1 1 auto;
     min-height: 0;
