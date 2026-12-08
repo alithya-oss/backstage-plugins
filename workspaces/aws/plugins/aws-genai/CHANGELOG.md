@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.6.0
+
+### Minor Changes
+
+- b331965: The Assistant page and chat modal show reasoning, text and tool calls in the order they arrive, with a collapsible reasoning block, tool titles and Running, Failed or Done states. Streaming re-renders once per frame. Cancel keeps the partial answer, marked Stopped, and an answer whose connection dropped is marked interrupted. Deploy the backend first.
+
+### Patch Changes
+
+- Updated dependencies [b331965]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.6.0
+
 ## 0.5.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "description": "Brave web search action for the GenAI AWS plugins for Backstage",
   "main": "src/index.ts",

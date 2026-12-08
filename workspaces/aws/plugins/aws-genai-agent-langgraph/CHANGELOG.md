@@ -1,5 +1,17 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.7.0
+
+### Minor Changes
+
+- b331965: Tool calls now report their result, and a failing tool returns its error to the model instead of ending the run. A new opt-in `reasoning` setting per agent shows the model's reasoning for Claude on Amazon Bedrock, OpenAI reasoning models and Ollama; unsupported combinations are rejected at startup. Conversation trimming no longer fails on reasoning or tool content.
+
+### Patch Changes
+
+- Updated dependencies [b331965]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.6.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.5.1
+
 ## 0.6.0
 
 ### Minor Changes
