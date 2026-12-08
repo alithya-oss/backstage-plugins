@@ -23,6 +23,7 @@ import {
   markdownFileName,
   messageText,
 } from './markdownExport';
+import { BranchAction, BranchPicker } from './BranchControls';
 import styles from './Thread.module.css';
 
 /** An icon button that tells what it does in a tooltip and to assistive tech. */
@@ -70,6 +71,7 @@ export const MessageActions = ({ title }: { title: string }) => {
   };
   return (
     <div className={styles.actions}>
+      <BranchPicker />
       <ActionButton
         label={copied ? 'Copied' : 'Copy'}
         icon={copied ? <RiCheckLine /> : <RiFileCopyLine />}
@@ -80,6 +82,7 @@ export const MessageActions = ({ title }: { title: string }) => {
         icon={<RiDownloadLine />}
         onPress={() => downloadMarkdown(markdown, markdownFileName(title))}
       />
+      <BranchAction kind="reload" />
     </div>
   );
 };

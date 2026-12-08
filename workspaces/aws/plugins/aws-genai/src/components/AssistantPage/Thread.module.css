@@ -38,7 +38,7 @@
   }
 
   .userBubble {
-    max-width: 80%;
+    max-width: 100%;
     padding: var(--bui-space-2) var(--bui-space-3);
     padding-inline: var(--bui-space-4);
     border-radius: var(--bui-radius-4);
@@ -138,5 +138,58 @@
   }
   .suggestion:hover {
     background-color: var(--bui-bg-neutral-2);
+  }
+  .userActions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--bui-space-1);
+    margin-top: var(--bui-space-1);
+  }
+  .userColumn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 80%;
+  }
+  .editColumn {
+    width: 80%;
+  }
+  .branches {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bui-space-1);
+  }
+  .editComposer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-2);
+    width: 100%;
+    padding: var(--bui-space-2) var(--bui-space-3);
+    border: 1px solid var(--bui-border-1);
+    border-radius: var(--bui-radius-4);
+    background-color: var(--bui-bg-neutral-1);
+  }
+  .editComposer:focus-within {
+    border-color: var(--bui-ring);
+  }
+  .editInput {
+    width: 100%;
+    min-height: var(--bui-space-8);
+    border: 0;
+    background: transparent;
+    color: var(--bui-fg-primary);
+    font-family: var(--bui-font-regular);
+    font-size: var(--bui-font-size-3);
+    line-height: 1.5;
+    resize: none;
+  }
+  .editInput:focus-visible {
+    outline: none;
+  }
+  .editActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--bui-space-2);
   }
 }

@@ -28,6 +28,8 @@ describe('conversation history routes', () => {
     stream: jest.fn(),
     getConversations: jest.fn(),
     getConversationTurns: jest.fn(),
+    getConversationBranches: jest.fn(),
+    setConversationHead: jest.fn(),
     renameConversation: jest.fn(),
     setConversationPinned: jest.fn(),
     deleteConversation: jest.fn(),
@@ -165,6 +167,92 @@ describe('conversation history routes', () => {
     );
   });
 
+  it('lists every branch, moves the head and validates branch requests', async () => {
+    const branches = {
+      sessionId: 's1',
+      headId: 'a2',
+      turns: [
+        {
+          id: 'u1',
+          parentId: null,
+          role: 'user',
+          content: 'q',
+          canBranch: true,
+        },
+        { id: 'a1', parentId: 'u1', role: 'assistant', content: 'x' },
+        { id: 'a2', parentId: 'u1', role: 'assistant', content: 'y' },
+      ],
+    };
+    agentService.getConversationBranches.mockResolvedValueOnce(branches as any);
+    const all = await request(await app()).get(
+      '/v1/conversations/agent/s1?branches=all',
+    );
+    expect(all.status).toBe(200);
+    expect(all.body).toEqual(branches);
+    expect(agentService.getConversationTurns).not.toHaveBeenCalled();
+    agentService.getConversationBranches.mockResolvedValueOnce(undefined);
+    expect(
+      (await request(await app()).get('/v1/conversations/agent/x?branches=all'))
+        .status,
+    ).toBe(404);
+
+    const head = await request(await app())
+      .put('/v1/conversations/agent/s1/head')
+      .send({ messageId: 'a1' });
+    expect(head.status).toBe(204);
+    expect(agentService.setConversationHead).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 's1', messageId: 'a1' }),
+    );
+    for (const body of [{}, { messageId: 5 }, { messageId: 'a b' }]) {
+      expect(
+        (
+          await request(await app())
+            .put('/v1/conversations/agent/s1/head')
+            .send(body)
+        ).status,
+      ).toBe(400);
+    }
+    agentService.setConversationHead.mockRejectedValueOnce(
+      new NotFoundError('no'),
+    );
+    expect(
+      (
+        await request(await app())
+          .put('/v1/conversations/agent/s1/head')
+          .send({ messageId: 'gone' })
+      ).status,
+    ).toBe(404);
+
+    const server = await app();
+    const chat = (body: object) =>
+      request(server)
+        .post('/v1/chat')
+        .send({ agentName: 'agent', sessionId: 's1', ...body });
+    for (const body of [
+      { regenerate: true },
+      { regenerate: true, parentMessageId: 'u1', userMessage: 'again' },
+      { regenerate: 'yes', parentMessageId: 'u1' },
+      { userMessage: 'hi', parentMessageId: 7 },
+      { userMessage: 'hi', messageIds: { user: 'same', assistant: 'same' } },
+      { userMessage: 'hi', messageIds: { user: 'no spaces' } },
+      { userMessage: 'hi', messageIds: { other: 'x' } },
+      {
+        resume: { approvals: [{ approvalId: 'a', decision: 'approve' }] },
+        parentMessageId: 'a1',
+      },
+    ]) {
+      expect((await chat(body)).status).toBe(400);
+    }
+    expect(agentService.stream).not.toHaveBeenCalled();
+    agentService.stream.mockRejectedValueOnce(new ConflictError('gone'));
+    expect(
+      (await chat({ regenerate: true, parentMessageId: 'u1' })).status,
+    ).toBe(409);
+    expect(agentService.stream).toHaveBeenCalledWith(
+      '',
+      expect.objectContaining({ regenerate: true, parentMessageId: 'u1' }),
+    );
+  });
   it('reads and checks the model, answering 404 for an unknown agent', async () => {
     const model = { provider: 'ollama', status: 'configured' as const };
     agentService.getModelStatus.mockReturnValue(model);

@@ -173,6 +173,8 @@ export class Agent {
       resume?: AgentApprovalDecision[];
       /** Whether a user can answer an approval request in this run. */
       approval?: { interactive: boolean };
+      /** Starts the run from this checkpoint, which forks the conversation. */
+      checkpointId?: string;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     // The selections are applied here, so the agent type never sees the fields.
@@ -194,6 +196,34 @@ export class Agent {
     );
   }
 
+  /** Whether the agent type can start a run from an earlier checkpoint. */
+  public canBranch(): boolean {
+    return (
+      this.agentType.getCheckpointId !== undefined &&
+      this.agentType.hasCheckpoint !== undefined
+    );
+  }
+  /**
+   * The latest checkpoint of a conversation, or its first one, before any
+   * message. Undefined when there is none or the agent type cannot branch.
+   */
+  public async getCheckpointId(
+    sessionId: string,
+    position: 'latest' | 'first',
+  ): Promise<string | undefined> {
+    return this.canBranch()
+      ? this.agentType.getCheckpointId!(sessionId, position)
+      : undefined;
+  }
+  /** Whether a run can still start from the checkpoint. */
+  public async hasCheckpoint(
+    sessionId: string,
+    checkpointId: string,
+  ): Promise<boolean> {
+    return this.canBranch()
+      ? this.agentType.hasCheckpoint!(sessionId, checkpointId)
+      : false;
+  }
   /**
    * The approvals a conversation is paused on, each with whether its action is
    * still available to a run with these selections. Empty when the agent type

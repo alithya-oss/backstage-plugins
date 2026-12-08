@@ -24,6 +24,7 @@ import {
   ChatEvent,
   ChatRequest,
   ChatSession,
+  ConversationBranches,
   ConversationSummary,
   ConversationTurn,
   EndSessionRequest,
@@ -171,6 +172,24 @@ export class AgentApiClient implements AgentApi {
     return body?.turns;
   }
 
+  public async getConversationBranches(
+    agent: string,
+    sessionId: string,
+  ): Promise<ConversationBranches | undefined> {
+    return this.get<ConversationBranches>(
+      `${this.conversationPath(agent, sessionId)}?branches=all`,
+      true,
+    );
+  }
+  public async setConversationHead(
+    agent: string,
+    sessionId: string,
+    messageId: string,
+  ): Promise<void> {
+    await this.send('PUT', `${this.conversationPath(agent, sessionId)}/head`, {
+      messageId,
+    });
+  }
   public async getModelStatus(agent: string): Promise<AgentModelStatus> {
     const body = await this.get<{ model: AgentModelStatus }>(
       `v1/agents/${encodeURIComponent(agent)}/model`,
@@ -230,7 +249,7 @@ export class AgentApiClient implements AgentApi {
     )}`;
   }
   private async send<T = undefined>(
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     body?: object,
   ): Promise<T | undefined> {

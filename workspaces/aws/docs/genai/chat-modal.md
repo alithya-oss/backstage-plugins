@@ -137,3 +137,5 @@ const { open, modal } = useAgentChatModal({
 - The modal shows reasoning, tool calls and stopped answers the same way as the
   [Assistant page](assistant-page.md#streaming-reasoning-and-tools), and asks for
   approval of a tool call with the same Approve and Deny card.
+- Edit, Regenerate and the version picker work as on the
+  [Assistant page](assistant-page.md#editing-and-regenerating).

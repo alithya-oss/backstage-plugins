@@ -96,6 +96,16 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
       expect(
         await knex.schema.hasColumn('chat_session_messages', 'parts'),
       ).toBe(true);
+      expect(
+        await knex.schema.hasColumn('chat_session_messages', 'parent_id'),
+      ).toBe(true);
+      await knex.migrate.down({ directory: migrationsDir });
+      expect(
+        await knex.schema.hasColumn('chat_session_messages', 'parent_id'),
+      ).toBe(false);
+      expect(
+        await knex.schema.hasColumn('chat_sessions', 'head_message_id'),
+      ).toBe(false);
       await knex.migrate.down({ directory: migrationsDir });
       expect(
         await knex.schema.hasColumn('chat_session_messages', 'parts'),
@@ -147,8 +157,154 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
       expect(await store.updateTurn('agent', 's1', alice, 1, patch)).toBe(true);
       const turns = await store.getTurns('agent', 's1', alice);
       expect(turns).toHaveLength(2);
-      expect(turns![1]).toEqual({ ...patch });
+      expect(turns![1]).toEqual({
+        ...patch,
+        id: expect.any(String),
+        parentId: turns![0].id,
+      });
     });
+    itDb('backfills stored turns into one branch', async () => {
+      const knex: Knex = await databases.init(databaseId);
+      const [, pending] = await knex.migrate.list({
+        directory: migrationsDir,
+      });
+      const before = pending.filter(
+        (m: { file: string }) => m.file < '20261001',
+      );
+      for (let i = 0; i < before.length; i++) {
+        await knex.migrate.up({ directory: migrationsDir });
+      }
+      await knex('chat_sessions').insert({
+        session_id: 'old',
+        principal: 'user:default/alice',
+        agent: 'agent',
+      });
+      await knex('chat_session_messages').insert(
+        ['q1', 'a1', 'q2', 'a2'].map((content, sequence) => ({
+          session_id: 'old',
+          sequence,
+          role: sequence % 2 ? 'assistant' : 'user',
+          content,
+        })),
+      );
+      await knex.migrate.latest({ directory: migrationsDir });
+      const store = await DatabaseSessionStore.create({
+        database: { getClient: async () => knex } as any,
+      });
+      const alice = 'user:default/alice';
+      const branches = await store.getBranches('agent', 'old', alice);
+      expect(branches!.headId).toBe('old:3');
+      expect(branches!.turns.map(t => [t.id, t.parentId])).toEqual([
+        ['old:0', null],
+        ['old:1', 'old:0'],
+        ['old:2', 'old:1'],
+        ['old:3', 'old:2'],
+      ]);
+      await store.appendTurns('agent', 'old', alice, [
+        { role: 'user', content: 'q3' },
+      ]);
+      expect(
+        (await store.getTurns('agent', 'old', alice))!.map(t => t.content),
+      ).toEqual(['q1', 'a1', 'q2', 'a2', 'q3']);
+    });
+    itDb(
+      'keeps branches, follows the head and moves it on request',
+      async () => {
+        const { store } = await setup();
+        await session(store, 's1');
+        const alice = 'user:default/alice';
+        await store.appendTurns('agent', 's1', alice, [
+          { role: 'user', content: 'q1', id: 'u1', checkpointId: 'c0' },
+          { role: 'assistant', content: 'a1', id: 'a1', checkpointId: 'c1' },
+        ]);
+        await store.appendTurns('agent', 's1', alice, [
+          { role: 'user', content: 'q2', id: 'u2', checkpointId: 'c1' },
+          { role: 'assistant', content: 'a2', id: 'a2' },
+        ]);
+        // Edit q2: a sibling of u2.
+        await store.appendTurns(
+          'agent',
+          's1',
+          alice,
+          [
+            { role: 'user', content: 'q2 edited', id: 'u2b' },
+            { role: 'assistant', content: 'a2b', id: 'a2b' },
+          ],
+          { parentId: 'a1' },
+        );
+        // Regenerate a1: a sibling of a1.
+        await store.appendTurns(
+          'agent',
+          's1',
+          alice,
+          [{ role: 'assistant', content: 'a1 again', id: 'a1b' }],
+          { parentId: 'u1' },
+        );
+        expect(
+          (await store.getTurns('agent', 's1', alice))!.map(t => t.content),
+        ).toEqual(['q1', 'a1 again']);
+        expect((await store.getLastTurn('agent', 's1', alice))!.turn.id).toBe(
+          'a1b',
+        );
+        const branches = await store.getBranches('agent', 's1', alice);
+        expect(branches!.headId).toBe('a1b');
+        expect(branches!.turns.map(t => [t.id, t.parentId])).toEqual([
+          ['u1', null],
+          ['a1', 'u1'],
+          ['u2', 'a1'],
+          ['a2', 'u2'],
+          ['u2b', 'a1'],
+          ['a2b', 'u2b'],
+          ['a1b', 'u1'],
+        ]);
+        expect(branches!.turns[0].checkpointId).toBe('c0');
+        expect(
+          (await store.getTurns('agent', 's1', alice))![0].checkpointId,
+        ).toBeUndefined();
+
+        expect(await store.setHead('agent', 's1', alice, 'a2')).toBe(true);
+        expect(
+          (await store.getTurns('agent', 's1', alice))!.map(t => t.content),
+        ).toEqual(['q1', 'a1', 'q2', 'a2']);
+        expect(await store.setHead('agent', 's1', alice, 'nope')).toBe(false);
+        expect(
+          await store.setHead('agent', 's1', 'user:default/bob', 'a1'),
+        ).toBe(false);
+        await expect(
+          store.appendTurns(
+            'agent',
+            's1',
+            alice,
+            [{ role: 'user', content: 'x' }],
+            { parentId: 'nope' },
+          ),
+        ).rejects.toThrow(/not part of session/);
+        // A new start of the conversation, which keeps its title.
+        await store.appendTurns(
+          'agent',
+          's1',
+          alice,
+          [{ role: 'user', content: 'other start', id: 'u0' }],
+          { parentId: null },
+        );
+        expect(
+          (await store.getTurns('agent', 's1', alice))!.map(t => t.content),
+        ).toEqual(['other start']);
+        const [summary] = await store.getRecentConversations('agent', alice);
+        expect(summary.title).toBe('q1');
+        expect(
+          await store.updateTurn('agent', 's1', alice, 1, {
+            role: 'assistant',
+            content: 'a1',
+            checkpointId: 'c9',
+          }),
+        ).toBe(true);
+        expect(
+          (await store.getBranches('agent', 's1', alice))!.turns[1]
+            .checkpointId,
+        ).toBe('c9');
+      },
+    );
 
     itDb('reads turns back in stored order with invocations', async () => {
       const { store } = await setup();

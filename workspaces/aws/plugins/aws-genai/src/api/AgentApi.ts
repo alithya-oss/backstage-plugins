@@ -21,6 +21,7 @@ import {
   ChatEvent,
   ChatRequest,
   ChatSession,
+  ConversationBranches,
   ConversationSummary,
   ConversationTurn,
   EndSessionRequest,
@@ -74,6 +75,21 @@ export interface AgentApi {
     agent: string,
     sessionId: string,
   ): Promise<ConversationTurn[] | undefined>;
+  /**
+   * Every stored turn of a conversation across its branches, with the head
+   * and whether a branch can start at each turn, or `undefined` when it is
+   * unknown.
+   */
+  getConversationBranches?(
+    agent: string,
+    sessionId: string,
+  ): Promise<ConversationBranches | undefined>;
+  /** Keeps the conversation on the branch that ends at `messageId`. */
+  setConversationHead?(
+    agent: string,
+    sessionId: string,
+    messageId: string,
+  ): Promise<void>;
   /** The model the agent uses, as configured. Makes no call to the model. */
   getModelStatus(agent: string): Promise<AgentModelStatus>;
   /** Asks the backend to probe the model service and reports the outcome. */

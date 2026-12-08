@@ -18,7 +18,10 @@ import { FC, ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { TestApiProvider } from '@backstage/test-utils';
 import type { AppendMessage } from '@assistant-ui/react';
-import { useExternalStoreRuntime } from '@assistant-ui/react';
+import {
+  getExternalStoreMessages,
+  useExternalStoreRuntime,
+} from '@assistant-ui/react';
 import type {
   ChatContext,
   ChatEvent,
@@ -99,6 +102,23 @@ function setup(
 }
 
 const flush = () => act(async () => {});
+/** The page turns from the first to `id`, as the runtime hands them back. */
+function pathOf(
+  thread: { adapter: { messageRepository?: { messages: readonly any[] } } },
+  id: string,
+) {
+  const items = thread.adapter.messageRepository!.messages;
+  const byId = new Map(items.map(item => [item.message.id, item]));
+  const path: any[] = [];
+  for (
+    let item = byId.get(id);
+    item;
+    item = item.parentId ? byId.get(item.parentId) : undefined
+  ) {
+    path.unshift(getExternalStoreMessages(item.message)[0]);
+  }
+  return path;
+}
 /** Lets the batched fragments of one frame apply. */
 const frame = () =>
   act(
@@ -145,6 +165,10 @@ describe('useAssistantThread', () => {
           'suggestions',
           'done',
         ],
+        messageIds: {
+          user: result.current.turns[0].id,
+          assistant: result.current.turns[1].id,
+        },
       },
       expect.any(AbortSignal),
     );
@@ -478,7 +502,7 @@ describe('useAssistantThread', () => {
     ]);
     expect(restored.parts?.[0]).toEqual({ type: 'source', ...source });
   });
-  it('offers no edit or regenerate control and exactly the fixed handler set', () => {
+  it('offers edit, regenerate and branch switching, and exactly the fixed handler set', () => {
     const chatStream = jest.fn();
     const { result } = setup(chatStream);
     const { adapter } = result.current;
@@ -488,19 +512,227 @@ describe('useAssistantThread', () => {
         'convertMessage',
         'isLoading',
         'isRunning',
-        'messages',
+        'messageRepository',
         'onCancel',
+        'onEdit',
         'onNew',
+        'onReload',
         'onRespondToToolApproval',
         'setMessages',
         'suggestions',
+        'unstable_onBranchChange',
       ].sort(),
     );
 
     const runtime = renderHook(() => useExternalStoreRuntime(adapter));
     const capabilities = runtime.result.current.thread.getState().capabilities;
-    expect(capabilities.edit).toBe(false);
-    expect(capabilities.reload).toBe(false);
+    expect(capabilities.edit).toBe(true);
+    expect(capabilities.reload).toBe(true);
+    expect(capabilities.switchToBranch).toBe(true);
+  });
+  describe('branching', () => {
+    const done = (token: string): ChatEvent[] => [
+      { type: 'ResponseEvent', sessionId: 's1' },
+      { type: 'ChunkEvent', token },
+      { type: 'DoneEvent', finishReason: 'stop', messageId: 'm' },
+    ];
+    function streamOf(events: ChatEvent[]) {
+      const stream = createStream();
+      events.forEach(e => stream.push(e));
+      stream.close();
+      return stream.iterable;
+    }
+    function setupBranching(chatStream: jest.Mock) {
+      const api = {
+        chatStream,
+        getConversationBranches: jest.fn(),
+        setConversationHead: jest.fn().mockResolvedValue(undefined),
+      };
+      const wrapper: FC<{ children: ReactNode }> = ({ children }) => (
+        <TestApiProvider apis={[[agentApiRef, api as any]]}>
+          {children}
+        </TestApiProvider>
+      );
+      const hook = renderHook(
+        () => useAssistantThread({ agentName: 'general' }),
+        { wrapper },
+      );
+      return { ...hook, api };
+    }
+    const stored = () =>
+      toAssistantTurns([
+        {
+          id: 'u1',
+          parentId: null,
+          role: 'user',
+          content: 'q1',
+          canBranch: true,
+        },
+        {
+          id: 'a1',
+          parentId: 'u1',
+          role: 'assistant',
+          content: 'a1',
+          canBranch: true,
+        },
+        {
+          id: 'u2',
+          parentId: 'a1',
+          role: 'user',
+          content: 'q2',
+          canBranch: true,
+        },
+        {
+          id: 'a2',
+          parentId: 'u2',
+          role: 'assistant',
+          content: 'a2',
+          canBranch: true,
+        },
+        {
+          id: 'a1b',
+          parentId: 'u1',
+          role: 'assistant',
+          content: 'a1 again',
+          canBranch: false,
+        },
+      ]);
+
+    it('opens a stored conversation on its head, edits, regenerates and switches branches', async () => {
+      const chatStream = jest
+        .fn()
+        .mockImplementationOnce(() => streamOf(done('edited answer')))
+        .mockImplementationOnce(() => streamOf(done('another answer')))
+        .mockImplementationOnce(() => streamOf(done('more')));
+      const { result, api } = setupBranching(chatStream);
+      act(() => result.current.setConversation(stored(), 's1', 'a2'));
+      expect(result.current.turns.map(t => t.id)).toEqual([
+        'u1',
+        'a1',
+        'u2',
+        'a2',
+      ]);
+      expect(result.current.adapter.messageRepository!.messages).toHaveLength(
+        5,
+      );
+      expect(result.current.adapter.messageRepository!.headId).toBe('a2');
+
+      // Editing q2 sends it after a1, as a sibling of u2.
+      await act(async () => {
+        await result.current.adapter.onEdit!({
+          ...append('q2 edited'),
+          parentId: 'a1',
+          sourceId: 'u2',
+        } as AppendMessage);
+      });
+      expect(chatStream.mock.calls[0][0]).toMatchObject({
+        userMessage: 'q2 edited',
+        sessionId: 's1',
+        parentMessageId: 'a1',
+        messageIds: { user: expect.any(String), assistant: expect.any(String) },
+      });
+      expect(result.current.turns.map(t => t.text)).toEqual([
+        'q1',
+        'a1',
+        'q2 edited',
+        'edited answer',
+      ]);
+      const edited = result.current.turns[2];
+      expect(edited.parentId).toBe('a1');
+      expect(chatStream.mock.calls[0][0].messageIds.user).toBe(edited.id);
+
+      // Regenerating the first answer runs again from q1.
+      await act(async () => {
+        await result.current.adapter.onReload!('u1', {} as any);
+      });
+      expect(chatStream.mock.calls[1][0]).toMatchObject({
+        userMessage: '',
+        parentMessageId: 'u1',
+        regenerate: true,
+        messageIds: { assistant: expect.any(String) },
+      });
+      expect(result.current.turns.map(t => t.text)).toEqual([
+        'q1',
+        'another answer',
+      ]);
+
+      // The runtime switches back to the a2 branch: every turn is kept and the
+      // backend is told.
+      const branchA2 = pathOf(result.current, 'a2');
+      act(() => {
+        result.current.adapter.setMessages!(branchA2);
+        result.current.adapter.unstable_onBranchChange!({
+          headId: 'a2',
+          visibleMessageIds: branchA2.map(t => t.id),
+        });
+      });
+      expect(result.current.turns.map(t => t.id)).toEqual([
+        'u1',
+        'a1',
+        'u2',
+        'a2',
+      ]);
+      // Five stored, the edit and its answer, the regenerated answer.
+      expect(result.current.adapter.messageRepository!.messages).toHaveLength(
+        8,
+      );
+      expect(api.setConversationHead).toHaveBeenCalledWith(
+        'general',
+        's1',
+        'a2',
+      );
+      // A message after the saved head needs no parent.
+      await act(async () => {
+        await result.current.adapter.onNew(append('more'));
+      });
+      expect(chatStream.mock.calls[2][0]).not.toHaveProperty('parentMessageId');
+      expect(result.current.turns[4].parentId).toBe('a2');
+    });
+
+    it('keeps an unstored turn out of the branch the next message follows', async () => {
+      const chatStream = jest
+        .fn()
+        .mockImplementationOnce(() =>
+          streamOf([{ type: 'ErrorEvent', message: 'down' }]),
+        )
+        .mockImplementationOnce(() => streamOf(done('ok')));
+      const { result } = setupBranching(chatStream);
+      act(() => result.current.setConversation(stored(), 's1', 'a2'));
+      await act(async () => {
+        await result.current.adapter.onNew(append('lost'));
+      });
+      expect(result.current.turns.map(t => t.text)).toEqual([
+        'q1',
+        'a1',
+        'q2',
+        'a2',
+        'lost',
+      ]);
+      expect(result.current.turns[4]).toMatchObject({ local: true });
+      await act(async () => {
+        await result.current.adapter.onNew(append('again'));
+      });
+      // The backend's head is still a2: no parent is named.
+      expect(chatStream.mock.calls[1][0]).not.toHaveProperty('parentMessageId');
+      expect(result.current.turns.map(t => t.text)).toEqual([
+        'q1',
+        'a1',
+        'q2',
+        'a2',
+        'again',
+        'ok',
+      ]);
+      // Nothing regenerates from a turn the backend never stored.
+      const lost = result.current.adapter.messageRepository!.messages.find(
+        m =>
+          m.message.content[0]?.type === 'text' &&
+          (m.message.content[0] as { text: string }).text === 'lost',
+      )!;
+      await act(async () => {
+        await result.current.adapter.onReload!(lost.message.id, {} as any);
+      });
+      expect(chatStream).toHaveBeenCalledTimes(2);
+    });
   });
   describe('approval', () => {
     const request = (id: string, call: string): ChatEvent => ({

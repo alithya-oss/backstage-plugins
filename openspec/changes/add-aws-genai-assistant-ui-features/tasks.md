@@ -26,7 +26,7 @@
 
 ## 5. P5 Branching
 
-- [ ] 5.1 Migration, store tree and head, API
-- [ ] 5.2 Fork by checkpoint, regenerate, 409 handling
-- [ ] 5.3 Message repository, branch picker, edit, reload
-- [ ] 5.4 Docs, changesets, api reports
+- [x] 5.1 Migration, store tree and head, API
+- [x] 5.2 Fork by checkpoint, regenerate, 409 handling
+- [x] 5.3 Message repository, branch picker, edit, reload
+- [x] 5.4 Docs, changesets, api reports

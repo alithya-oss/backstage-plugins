@@ -72,6 +72,18 @@ export interface AssistantTurn {
   parts?: AssistantPart[];
   /** Absent on a user turn. */
   status?: AssistantTurnStatus;
+  /**
+   * The turn this one follows, `null` for a first turn. Absent means the turn
+   * before it in the list.
+   */
+  parentId?: string | null;
+  /**
+   * Whether the user can edit this turn, or regenerate this answer, as a new
+   * branch. Absent means yes.
+   */
+  canBranch?: boolean;
+  /** Set on a turn the backend did not store, which no branch can start from. */
+  local?: boolean;
 }
 
 /**

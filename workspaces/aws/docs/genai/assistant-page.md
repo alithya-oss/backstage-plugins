@@ -81,6 +81,24 @@ sections. The [chat modal](chat-modal.md) shows the same answers with Copy and
 Download but has no conversation header, so it has no Download conversation. Ask for markdown in the agent `prompt`, as in the default prompt in
 `app-config.yaml`; the agent passes the prompt to the model unchanged.
 
+### Editing and regenerating
+
+A pencil under your message, **Edit**, opens it for editing in place; sending
+it starts a new version of the conversation from that message. **Regenerate**,
+in the row under an answer, asks for a new answer to the same message. Each
+version sits next to the one it replaces: a **‹ 2 / 3 ›** picker under the
+message switches between them, and the conversation shows the version you
+picked, with what followed it. The page reopens a conversation on the version
+you left it on. The agent continues from the point you edited, so it does not
+remember the replaced messages.
+
+Editing or regenerating while tool calls wait for approval denies them. Edit and
+Regenerate are hidden on messages the agent can no longer start from, such as
+older messages after a backend restart with in-memory agent memory (see
+[Branches](langgraph-agent.md#branches)), and on a message whose answer failed
+before it was stored. The conversation title stays the one taken from the
+first message; deleting a conversation deletes every version.
+
 ### Streaming, reasoning and tools
 
 Answers stream in as they are written. Reasoning, text and tool calls appear in
@@ -253,6 +271,4 @@ that needs approval is refused for it.
 
 ## Not included
 
-The page does not edit a sent message and does not regenerate a reply. The
-conversation's memory is held by the agent, so truncating it would need support
-in the agent implementation that does not exist yet.
+Conversations are not exported; a future export would cover the version shown.

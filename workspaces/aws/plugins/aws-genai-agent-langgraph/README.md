@@ -96,6 +96,13 @@ makes a tool call wait for the user's Approve or Deny before it runs. Destructiv
 actions that `tools.include` opts in ask by default. See
 [Approving tool calls](../../docs/genai/actions-and-tools.md#approving-tool-calls).
 
+#### Branches
+
+Editing a message or regenerating an answer forks the conversation from an
+earlier checkpoint. Use `genai.langgraph.memory: backstage` with PostgreSQL so
+those checkpoints survive a restart; otherwise older messages can no longer be
+edited after one. See [Branches](../../docs/genai/langgraph-agent.md#branches).
+
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.

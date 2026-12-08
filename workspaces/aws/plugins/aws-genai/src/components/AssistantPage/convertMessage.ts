@@ -133,11 +133,13 @@ function parseArgs(input: string): ToolCallPart['args'] {
  * outcome fills the same part in place instead of adding a second one.
  */
 export function convertMessage(turn: AssistantTurn): ThreadMessageLike {
+  const metadata = { custom: { canBranch: turn.canBranch !== false } };
   if (turn.role === 'user') {
     return {
       role: 'user',
       id: turn.id,
       content: [{ type: 'text', text: turn.text }],
+      metadata,
     };
   }
 
@@ -182,6 +184,7 @@ export function convertMessage(turn: AssistantTurn): ThreadMessageLike {
     role: 'assistant',
     id: turn.id,
     content,
+    metadata,
     ...(turn.status ? { status: toMessageStatus(turn.status) } : {}),
   };
 }
