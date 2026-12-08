@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.5.1
+
+### Patch Changes
+
+- dc06d4b: The model selector moved from the Assistant page's filter column into the prompt box, next to Send, and now also shows the agent. The chat modal gets the same selector and shows the model status in its header.
+
 ## 0.5.0
 
 ### Minor Changes
