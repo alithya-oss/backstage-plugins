@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import type { ToolApproval } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import type {
+  ConversationSource,
+  ToolApproval,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
 
 /**
  * One tool invocation belonging to an assistant turn. `output` and `isError`
@@ -46,12 +49,14 @@ export type AssistantTurnStatus =
 
 /**
  * One ordered part of an assistant turn. A `tool-call` part refers to the
- * invocation with the same id in {@link AssistantTurn.invocations}.
+ * invocation with the same id in {@link AssistantTurn.invocations}. A `source`
+ * part is a source the answer cites.
  */
 export type AssistantPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
-  | { type: 'tool-call'; id: string };
+  | { type: 'tool-call'; id: string }
+  | ({ type: 'source' } & ConversationSource);
 
 /** One turn of the conversation as the page holds it. */
 export interface AssistantTurn {
@@ -61,7 +66,7 @@ export interface AssistantTurn {
   text: string;
   invocations?: AssistantToolInvocation[];
   /**
-   * The order reasoning, text and tool calls arrived in. Absent on a turn
+   * The order reasoning, text, tool calls and sources arrived in. Absent on a turn
    * that has none, which renders as its invocations followed by its text.
    */
   parts?: AssistantPart[];

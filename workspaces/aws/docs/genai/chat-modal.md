@@ -95,6 +95,12 @@ conversations are saved like any other and show in the Assistant page history.
 The page context is not kept on the saved conversation, so follow-up questions
 asked on the Assistant page have no context.
 
+## Sources and tool displays
+
+The modal shows the same **Sources** list and tool displays as the Assistant
+page. See [Sources](actions-and-tools.md#sources) and
+[Tool displays](actions-and-tools.md#tool-displays).
+
 ## Old frontend system
 
 Nothing is mounted automatically. Render the modal where you want it:

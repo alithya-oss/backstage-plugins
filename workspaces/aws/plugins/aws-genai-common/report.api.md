@@ -79,7 +79,12 @@ export type ChatContext =
 export type ChatEvent = z.TypeOf<typeof EventSchema>;
 
 // @public
-export type ChatFeature = 'toolResults' | 'reasoning' | 'approvals' | 'done';
+export type ChatFeature =
+  | 'toolResults'
+  | 'reasoning'
+  | 'approvals'
+  | 'sources'
+  | 'done';
 
 // @public (undocumented)
 export interface ChatRequest {
@@ -130,10 +135,27 @@ export type ConversationPart =
     }
   | ({
       type: 'tool-call';
-    } & ToolInvocation);
+    } & ToolInvocation)
+  | ({
+      type: 'source';
+    } & ConversationSource);
 
 // @public (undocumented)
 export type ConversationRole = 'user' | 'assistant';
+
+// @public
+export interface ConversationSource {
+  // (undocumented)
+  entityRef?: string;
+  id: string;
+  kind: string;
+  // (undocumented)
+  snippet?: string;
+  // (undocumented)
+  title: string;
+  toolCallId?: string;
+  url?: string;
+}
 
 // @public
 export interface ConversationSummary {
@@ -303,6 +325,40 @@ export const EventSchema: z.ZodDiscriminatedUnion<
         toolCallId: string;
         expiresAt: string;
         message?: string | undefined;
+      }
+    >,
+    z.ZodObject<
+      {
+        type: z.ZodLiteral<'SourceEvent'>;
+        id: z.ZodString;
+        kind: z.ZodString;
+        title: z.ZodString;
+        url: z.ZodOptional<z.ZodString>;
+        entityRef: z.ZodOptional<z.ZodString>;
+        snippet: z.ZodOptional<z.ZodString>;
+        toolCallId: z.ZodOptional<z.ZodString>;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        type: 'SourceEvent';
+        id: string;
+        title: string;
+        kind: string;
+        url?: string | undefined;
+        toolCallId?: string | undefined;
+        entityRef?: string | undefined;
+        snippet?: string | undefined;
+      },
+      {
+        type: 'SourceEvent';
+        id: string;
+        title: string;
+        kind: string;
+        url?: string | undefined;
+        toolCallId?: string | undefined;
+        entityRef?: string | undefined;
+        snippet?: string | undefined;
       }
     >,
     z.ZodObject<

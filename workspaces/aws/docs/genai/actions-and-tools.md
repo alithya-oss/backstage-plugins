@@ -161,6 +161,102 @@ agent, conversation, action, approval id and decision. Tool arguments appear at
 `debug` level only. The backend also records each decision with the `auditor`
 service as `tool-approval`.
 
+## Sources
+
+An answer lists the sources it drew on in a **Sources** list under the text:
+numbered, with the type of source and a link. A page cited twice is listed once.
+The Assistant page and the chat modal show it.
+
+The backend finds sources in the output of tool calls with extractors. Built in:
+
+| Tool                             | Source                    |
+| -------------------------------- | ------------------------- |
+| `aws-genai:search-techdocs`      | each TechDocs page found  |
+| `aws-genai:read-techdocs`        | the TechDocs page read    |
+| `aws-genai:search-catalog`       | each catalog entity found |
+| `catalog:get-catalog-entity`     | the entity                |
+| `catalog:query-catalog-entities` | each entity in the result |
+
+Nothing else is mined: a URL in the text of a tool's output is not a source. An
+extractor reads the whole output of the call, before it is cut to
+`genai.chat.maxToolOutputBytes`. A source is stored with the conversation, so it
+shows again when the conversation is reopened. Links are made only for `http(s)`
+addresses and paths of the Backstage app. An entity opens its catalog page when
+the catalog plugin is installed. Anything else shows as text.
+
+### Writing an extractor
+
+Add extractors from a backend module with the
+`genaiSourceExtractorsExtensionPoint` of `@alithya-oss/backstage-plugins-aws-genai-node`:
+
+```ts
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { genaiSourceExtractorsExtensionPoint } from '@alithya-oss/backstage-plugins-aws-genai-node';
+
+export const mySources = createBackendModule({
+  pluginId: 'aws-genai',
+  moduleId: 'my-sources',
+  register(env) {
+    env.registerInit({
+      deps: { sources: genaiSourceExtractorsExtensionPoint },
+      async init({ sources }) {
+        sources.addSourceExtractors({
+          tools: ['my-plugin:search-*'], // Globs on action IDs
+          extract: ({ output }) =>
+            (output as { hits: { url: string; title: string }[] }).hits.map(
+              hit => ({ kind: 'web', title: hit.title, url: hit.url }),
+            ),
+        });
+      },
+    });
+  },
+});
+```
+
+`extract` gets the tool's name, its action ID when known, and the parsed
+arguments and output of a call that succeeded. It returns the sources, each with
+a `kind`, a `title` and optionally a `url`, an `entityRef` and a `snippet`. At
+most 10 sources are kept per call and 50 per answer. An extractor that throws is
+logged at `warn` and finds nothing: a run never fails because of its sources.
+
+## Tool displays
+
+A tool call is shown as a generic card with its arguments and result. Some
+results have a better display. The Assistant page and the chat modal show the
+result of these tools as a view of its own:
+
+- `catalog:get-catalog-entity` and `catalog:query-catalog-entities`: a list of
+  links to the entities, with their kind and description.
+- `aws-genai:search-techdocs`: a list of links to the pages found, with an excerpt.
+
+A call that is running, failed or waits for approval, and a result that is not in
+the shape a view reads, keep the generic card. So does a view that fails to load
+or throws.
+
+### Writing a tool display
+
+With the new frontend system, a plugin adds a display with
+`AssistantToolUiBlueprint` from `@alithya-oss/backstage-plugins-aws-genai`:
+
+```tsx
+import { AssistantToolUiBlueprint } from '@alithya-oss/backstage-plugins-aws-genai';
+
+export const searchHitsToolUi = AssistantToolUiBlueprint.make({
+  name: 'my-search-hits',
+  params: {
+    tools: ['my-plugin:search-*'], // Globs on action IDs
+    component: () => import('./SearchHits').then(m => m.SearchHits),
+  },
+});
+```
+
+The component receives the properties of an assistant-ui tool call: `toolName`,
+`args`, `argsText`, `result` (usually JSON text) and `isError`. Parse the result
+defensively and throw when it is not what you expect: the generic card is shown
+instead. The component is the same on the page and in the modal. A display an
+app adds takes precedence over a built-in one for the same tool. The old
+frontend system gets the built-in displays only.
+
 ## Tools in the Assistant page
 
 The Assistant page lists the actions discovered from the registry, grouped by the

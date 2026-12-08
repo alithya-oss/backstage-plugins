@@ -30,8 +30,8 @@ import {
  * run that failed, or was cancelled, after some text is persisted with its
  * reply marked interrupted. `persist` is never allowed to fail the run.
  *
- * The assistant turn keeps the order in which the run produced reasoning, text
- * and tool calls. Reasoning is stored up to `maxReasoningChars` per turn.
+ * The assistant turn keeps the order in which the run produced reasoning, text,
+ * tool calls and sources. Reasoning is stored up to `maxReasoningChars` per turn.
  *
  * A run that paused for approval is stored with its pending calls marked, even
  * when it produced no text. With `continueFrom`, the run resumes that stored
@@ -147,6 +147,13 @@ export function recordTurns(
         };
         invocations.push(invocation);
         parts.push({ type: 'tool-call', ...invocation });
+        break;
+      }
+      case 'SourceEvent': {
+        const { type: _type, ...cited } = event;
+        if (!parts.some(p => p.type === 'source' && p.id === cited.id)) {
+          parts.push({ type: 'source', ...cited });
+        }
         break;
       }
       case 'ToolResultEvent': {

@@ -160,4 +160,52 @@ describe('convertMessage', () => {
       ['timed', { id: 'a-timed', resolution: 'expired' }],
     ]);
   });
+  it('turns a source into a runtime source part, linked only when it has an address', () => {
+    const message = convertMessage({
+      id: 'a',
+      role: 'assistant',
+      text: 'see',
+      parts: [
+        {
+          type: 'source',
+          id: 'techdocs:/docs/a',
+          kind: 'techdocs',
+          title: 'A',
+          url: '/docs/a',
+          snippet: 'first',
+        },
+        {
+          type: 'source',
+          id: 'catalog:component:default/b',
+          kind: 'catalog',
+          title: 'b',
+          entityRef: 'component:default/b',
+        },
+        { type: 'text', text: 'see' },
+      ],
+    });
+    expect(message.content).toEqual([
+      {
+        type: 'source',
+        sourceType: 'url',
+        id: 'techdocs:/docs/a',
+        url: '/docs/a',
+        title: 'A',
+        providerMetadata: {
+          'aws-genai': { kind: 'techdocs', snippet: 'first' },
+        },
+      },
+      {
+        type: 'source',
+        sourceType: 'document',
+        id: 'catalog:component:default/b',
+        title: 'b',
+        mediaType: 'text/plain',
+        providerMetadata: {
+          'aws-genai': { kind: 'catalog', entityRef: 'component:default/b' },
+        },
+      },
+      { type: 'text', text: 'see' },
+    ]);
+  });
 });
