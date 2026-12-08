@@ -66,7 +66,6 @@ import { recordTurns } from './recordTurns';
 import {
   DEFAULT_MAX_REASONING_CHARS,
   DEFAULT_MAX_TOOL_OUTPUT_BYTES,
-  limitToolOutputs,
   onSettled,
 } from './limits';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
@@ -77,11 +76,12 @@ import {
   GenaiSourceExtractor,
   PeerAgentTool,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
-import { builtInSourceExtractors, extractSources } from './sources';
+import { builtInSourceExtractors } from './sources';
 import { validateRunRequest } from './run/validateRunRequest';
 import { RunLock } from './run/RunLock';
 import { RunPlanner } from './run/RunPlanner';
 import { startAgentRun } from './run/startAgentRun';
+import { decorateRunStream } from './run/decorateRunStream';
 import { pendingApprovalIds, withApprovalStates } from './run/approvalStates';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
@@ -307,13 +307,7 @@ export class DefaultAgentService implements AgentService {
         searchScope,
         auditContext,
       });
-      const {
-        branch: plan,
-        prompt,
-        approved,
-        continueFrom,
-        startCheckpoint,
-      } = runPlan;
+      const { branch: plan, prompt, continueFrom, startCheckpoint } = runPlan;
       const agentStream = await startAgentRun({
         agent,
         sessionId: session.sessionId,
@@ -329,37 +323,17 @@ export class DefaultAgentService implements AgentService {
         enabledActions,
         searchScope,
       });
-      // Sources are read from the full outputs, before they are cut.
-      let actionIds: Promise<Map<string, string>> | undefined;
-      const withSources = extractSources(agentStream, {
+      const stream = decorateRunStream({
+        source: agentStream,
+        agent,
+        credentials,
+        plan: runPlan,
         extractors: this.sourceExtractors,
         logger: this.logger,
-        resolveActionId: async name => {
-          actionIds ??= agent.listTools(credentials).then(tools => {
-            const ids = new Map<string, string>();
-            const ambiguous = new Set<string>();
-            for (const tool of tools) {
-              if (tool.kind === 'action' && tool.id) {
-                if (ids.has(tool.name)) {
-                  ambiguous.add(tool.name);
-                }
-                ids.set(tool.name, tool.id);
-              }
-            }
-            ambiguous.forEach(duplicate => ids.delete(duplicate));
-            return ids;
-          });
-          return (await actionIds).get(name);
-        },
-        known: continueFrom?.turn.toolInvocations?.map(
-          ({ id, name, input }) => ({ id, name, input }),
-        ),
-      });
-      const stream = this.audit.watch(
-        limitToolOutputs(withSources, this.limits.maxToolOutputBytes),
+        maxToolOutputBytes: this.limits.maxToolOutputBytes,
+        audit: this.audit,
         auditContext,
-        approved,
-      );
+      });
       // Follow-ups come after the turns are stored, so waiting for them never
       // delays the record and a client that leaves meanwhile loses only them.
       const withSuggestions = (recorded: ReadableStream<ChatEvent>) =>
