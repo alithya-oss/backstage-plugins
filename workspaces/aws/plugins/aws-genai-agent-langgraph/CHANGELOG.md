@@ -1,5 +1,20 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.8.0
+
+### Minor Changes
+
+- 45beb4b: An agent can ask the user to approve a tool call before it runs. Set `tools.approval` to name the actions that ask; destructive actions that an agent opts in now ask by default, and `destructive: skip` turns that off. Calls without a user to ask, such as from another agent, are refused.
+
+### Patch Changes
+
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.7.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.6.0
+
 ## 0.7.0
 
 ### Minor Changes

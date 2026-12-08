@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.6.0
+
+### Minor Changes
+
+- 45beb4b: Backend modules can teach the assistant to cite the sources found in the output of their own tools.
+- 45beb4b: Agent types can pause a run for approval of a tool call and continue it from the user's answer. The new options and the new method for reading pending approvals are optional, so existing agent types keep working.
+
+### Patch Changes
+
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.7.0
+
 ## 0.5.1
 
 ### Patch Changes
