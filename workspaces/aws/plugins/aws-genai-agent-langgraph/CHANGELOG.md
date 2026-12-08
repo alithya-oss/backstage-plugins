@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.10.0
+
+### Minor Changes
+
+- 1551bf1: The LangGraph agent can continue a conversation from an earlier point, which lets users edit a message or regenerate an answer. Use the `backstage` memory with PostgreSQL to keep this working on older messages after a restart.
+
+### Patch Changes
+
+- Updated dependencies [1551bf1]
+- Updated dependencies [1551bf1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.9.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.8.0
+
 ## 0.9.0
 
 ### Minor Changes

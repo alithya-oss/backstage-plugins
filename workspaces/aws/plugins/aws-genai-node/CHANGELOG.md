@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai-node
 
+## 0.8.0
+
+### Minor Changes
+
+- 1551bf1: Agent types can continue a conversation from an earlier checkpoint, which enables editing messages and regenerating answers.
+
+### Patch Changes
+
+- Updated dependencies [1551bf1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.9.0
+
 ## 0.7.0
 
 ### Minor Changes

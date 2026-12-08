@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.9.0
+
+### Minor Changes
+
+- 1551bf1: Chat requests can start a new branch of a conversation, and stored turns carry their id, the turn they follow and whether a branch can start at them.
+
 ## 0.8.0
 
 ### Minor Changes
