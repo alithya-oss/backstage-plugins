@@ -1,6 +1,6 @@
 {
   "name": "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "description": "Amazon Bedrock AgentCore web search action for the GenAI AWS plugins for Backstage",
   "main": "src/index.ts",
