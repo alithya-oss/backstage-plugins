@@ -68,8 +68,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--bui-space-2);
-    width: 100%;
-    max-width: 48rem;
+    /* Four characters narrower than the column on each side, so the ends of
+       the lines scrolling under the composer stay readable. */
+    width: calc(min(48rem, 100%) - 8ch);
     pointer-events: auto;
   }
   .scrollAnchor {
@@ -77,7 +78,8 @@
     bottom: 100%;
     left: 50%;
     display: flex;
-    margin-bottom: var(--bui-space-2);
+    /* Clear of the composer, so the arrow does not crowd its top edge. */
+    margin-bottom: var(--bui-space-6);
     transform: translateX(-50%);
   }
   .scrollToBottom {

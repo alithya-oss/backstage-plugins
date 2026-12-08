@@ -108,7 +108,7 @@ const readBlob = (blob: Blob) =>
 const chunk = (token: string): ChatEvent => ({ type: 'ChunkEvent', token });
 
 describe('AssistantPageContent', () => {
-  it('submits on Enter, keeps a newline on Shift+Enter, shows a running run and cancels it', async () => {
+  it('submits on Enter, keeps a newline on Shift+Enter, shows a running run and stops it', async () => {
     const user = userEvent.setup();
     const { chatStream } = renderPage();
 
@@ -130,7 +130,10 @@ describe('AssistantPageContent', () => {
       'The assistant is working',
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.queryByRole('button', { name: 'Send' }),
+    ).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Stop' }));
     expect(
       await screen.findByRole('button', { name: 'Send' }),
     ).toBeInTheDocument();
@@ -265,7 +268,7 @@ describe('AssistantPageContent', () => {
     ).toHaveAttribute('aria-expanded', 'false');
     expect(await screen.findByText(/Found nothing so far/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
     expect(await screen.findByText('Stopped')).toBeInTheDocument();
     expect(screen.getByText(/Found nothing so far/)).toBeInTheDocument();
     expect(screen.queryByText(/Interrupted/)).not.toBeInTheDocument();

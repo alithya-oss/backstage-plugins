@@ -14,7 +14,13 @@
     padding: var(--bui-space-3);
     border: 1px solid var(--bui-border-1);
     border-radius: var(--bui-radius-4);
-    background-color: var(--bui-bg-neutral-1);
+    /* Translucent and blurred, so the conversation shows through. */
+    background-color: color-mix(
+      in srgb,
+      var(--bui-bg-neutral-1) 72%,
+      transparent
+    );
+    backdrop-filter: blur(12px);
     box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
   }
   .root:focus-within {
@@ -96,6 +102,27 @@
     }
   }
   .disclaimer {
+    align-self: center;
+    padding: 0 var(--bui-space-2);
+    border-radius: var(--bui-radius-full);
+    /* Readable over the conversation that scrolls under it. */
+    background-color: color-mix(
+      in srgb,
+      var(--bui-bg-neutral-1) 72%,
+      transparent
+    );
+    backdrop-filter: blur(12px);
     text-align: center;
+  }
+}
+
+/* Backstage UI styles its buttons in the components layer, so these overrides
+   sit in the later utilities layer and win whatever the load order. */
+@layer utilities {
+  .round {
+    border-radius: var(--bui-radius-full);
+  }
+  .stop {
+    color: var(--bui-fg-danger);
   }
 }

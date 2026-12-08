@@ -32,6 +32,7 @@ import {
   RiPencilLine,
   RiRefreshLine,
 } from '@remixicon/react';
+import { useEffect, useRef } from 'react';
 import styles from './Thread.module.css';
 
 /** Whether the backend can still start a branch at this message. */
@@ -95,24 +96,39 @@ export const BranchAction = ({ kind }: { kind: 'edit' | 'reload' }) => {
   );
 };
 
-/** Edits a user message in place; sending it starts a new version. */
-export const EditComposer = () => (
-  <ComposerPrimitive.Root className={styles.editComposer}>
-    <ComposerPrimitive.Input
-      className={styles.editInput}
-      aria-label="Edit message"
-    />
-    <div className={styles.editActions}>
-      <ComposerPrimitive.Cancel asChild>
-        <Button variant="secondary" size="small">
-          Cancel
-        </Button>
-      </ComposerPrimitive.Cancel>
-      <ComposerPrimitive.Send asChild>
-        <Button variant="primary" size="small" aria-label="Send edited message">
-          Send
-        </Button>
-      </ComposerPrimitive.Send>
-    </div>
-  </ComposerPrimitive.Root>
-);
+/**
+ * Edits a user message in place; sending it starts a new version. The field
+ * takes the focus when the form opens, which only follows the user asking to
+ * edit.
+ */
+export const EditComposer = () => {
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  return (
+    <ComposerPrimitive.Root className={styles.editComposer}>
+      <ComposerPrimitive.Input
+        ref={input}
+        className={styles.editInput}
+        aria-label="Edit message"
+      />
+      <div className={styles.editActions}>
+        <ComposerPrimitive.Cancel asChild>
+          <Button variant="secondary" size="small">
+            Cancel
+          </Button>
+        </ComposerPrimitive.Cancel>
+        <ComposerPrimitive.Send asChild>
+          <Button
+            variant="primary"
+            size="small"
+            aria-label="Send edited message"
+          >
+            Send
+          </Button>
+        </ComposerPrimitive.Send>
+      </div>
+    </ComposerPrimitive.Root>
+  );
+};

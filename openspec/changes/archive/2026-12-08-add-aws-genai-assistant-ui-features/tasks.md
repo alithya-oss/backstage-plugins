@@ -22,7 +22,7 @@
 
 - [x] 4.1 Config, SuggestionsEvent, follow-up call
 - [x] 4.2 Suggestions UI on page and modal
-- [ ] 4.3 Docs, changesets
+- [x] 4.3 Docs, changesets
 
 ## 5. P5 Branching
 

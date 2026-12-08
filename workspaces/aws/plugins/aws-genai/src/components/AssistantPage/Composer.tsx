@@ -13,9 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { ComposerPrimitive, useAuiState } from '@assistant-ui/react';
+import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
+import { useCallback, type KeyboardEvent } from 'react';
 import { Button, ButtonIcon, Text } from '@backstage/ui';
-import { RiAddLine, RiSendPlane2Line, RiToolsLine } from '@remixicon/react';
+import {
+  RiAddLine,
+  RiArrowUpLine,
+  RiStopCircleLine,
+  RiToolsLine,
+} from '@remixicon/react';
 import { ToolsPopover, type ComposerToolsProps } from './ComposerToolsPopover';
 import styles from './Composer.module.css';
 import { ModelSelector } from './ModelSelector';
@@ -32,12 +38,13 @@ export type ComposerProps = ComposerToolsProps & {
  * input over a bar with the tools ("+" and a chip with the enabled count), the
  * model selector and Send. Enter submits
  * and Shift-Enter inserts a newline, which is the primitive's default submit
- * mode. While a run is in flight the send control is replaced by a cancel
- * control.
+ * mode. While a run is in flight the send control is replaced by a stop
+ * control. Up in the empty composer edits the last message.
  */
 export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
   const isRunning = useAuiState(state => state.thread.isRunning);
   const isEmpty = useAuiState(state => state.composer.isEmpty);
+  const editLastMessage = useEditLastMessageOnArrowUp();
   const { tools, disabledTools } = toolProps;
   const enabled = tools.items.filter(
     t => !disabledTools.has(toolKey(t)),
@@ -57,6 +64,7 @@ export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
           placeholder="Type a message"
           rows={1}
           maxRows={8}
+          onKeyDown={editLastMessage}
         />
         <div className={styles.bar}>
           <div className={styles.group}>
@@ -89,16 +97,20 @@ export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
             <ModelSelector model={model} agentName={agentName} />
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
-                <Button variant="secondary" destructive>
-                  Cancel
-                </Button>
+                <ButtonIcon
+                  className={`${styles.round} ${styles.stop}`}
+                  variant="secondary"
+                  aria-label="Stop"
+                  icon={<RiStopCircleLine />}
+                />
               </ComposerPrimitive.Cancel>
             ) : (
               <ComposerPrimitive.Send asChild>
                 <ButtonIcon
+                  className={styles.round}
                   variant="primary"
                   aria-label="Send"
-                  icon={<RiSendPlane2Line />}
+                  icon={<RiArrowUpLine />}
                   isDisabled={isEmpty}
                 />
               </ComposerPrimitive.Send>
@@ -118,3 +130,42 @@ export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
     </div>
   );
 };
+
+/**
+ * Up in the empty composer opens the edit form of the last user message,
+ * when no run is in flight and the message can still start a branch, the
+ * same rule that shows its Edit button. Otherwise the key is left alone.
+ */
+function useEditLastMessageOnArrowUp() {
+  const aui = useAui();
+  return useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (
+        event.key !== 'ArrowUp' ||
+        event.defaultPrevented ||
+        event.nativeEvent.isComposing ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.currentTarget.value.trim() !== ''
+      ) {
+        return;
+      }
+      const thread = aui.thread.getState();
+      if (thread.isRunning) {
+        return;
+      }
+      const last = [...thread.messages].reverse().find(m => m.role === 'user');
+      const canBranch =
+        (last?.metadata?.custom as { canBranch?: boolean } | undefined)
+          ?.canBranch !== false;
+      if (!last || !canBranch) {
+        return;
+      }
+      event.preventDefault();
+      aui.thread.message({ id: last.id }).composer().beginEdit();
+    },
+    [aui],
+  );
+}

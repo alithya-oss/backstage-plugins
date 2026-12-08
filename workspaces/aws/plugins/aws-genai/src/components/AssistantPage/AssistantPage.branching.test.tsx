@@ -127,4 +127,62 @@ describe('AssistantPageContent branching', () => {
       parentMessageId: null,
     });
   });
+
+  it('edits the last message on Up in the empty composer, only when it can, and leaves the key alone otherwise', async () => {
+    const user = userEvent.setup();
+    const chatStream = jest.fn().mockImplementation(async function* chat() {
+      yield { type: 'ResponseEvent', sessionId: 's1' } as ChatEvent;
+      // A run that is still in flight.
+      await new Promise(() => {});
+    });
+    renderPage(
+      {
+        chatStream,
+        getConversationBranches: jest.fn().mockResolvedValue(branches),
+        setConversationHead: jest.fn().mockResolvedValue(undefined),
+      },
+      [],
+      '/assistant/general?session=s1',
+    );
+    expect(
+      await screen.findByText('Team Payments owns it.'),
+    ).toBeInTheDocument();
+    const composer = screen.getByLabelText('Type a message');
+
+    // Text in the composer: the key moves the caret, nothing opens.
+    await user.type(composer, 'draft{ArrowUp}');
+    expect(
+      screen.queryByRole('textbox', { name: 'Edit message' }),
+    ).not.toBeInTheDocument();
+    await user.clear(composer);
+
+    // Empty composer: the last question opens for editing, focused.
+    await user.type(composer, '{ArrowUp}');
+    const edit = await screen.findByRole('textbox', { name: 'Edit message' });
+    expect(edit).toHaveValue('who owns payments?');
+    expect(edit).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // On the other branch the last question can no longer be edited.
+    await user.click(screen.getByRole('button', { name: 'Previous version' }));
+    expect(await screen.findByText('Billing too.')).toBeInTheDocument();
+    await user.type(composer, '{ArrowUp}');
+    expect(
+      screen.queryByRole('textbox', { name: 'Edit message' }),
+    ).not.toBeInTheDocument();
+
+    // During a run nothing opens either.
+    await user.click(screen.getByRole('button', { name: 'Next version' }));
+    expect(
+      await screen.findByText('Team Payments owns it.'),
+    ).toBeInTheDocument();
+    await user.type(composer, 'more{Enter}');
+    expect(
+      await screen.findByRole('button', { name: 'Stop' }),
+    ).toBeInTheDocument();
+    await user.type(composer, '{ArrowUp}');
+    expect(
+      screen.queryByRole('textbox', { name: 'Edit message' }),
+    ).not.toBeInTheDocument();
+  });
 });
