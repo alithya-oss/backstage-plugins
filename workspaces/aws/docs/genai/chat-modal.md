@@ -95,6 +95,14 @@ conversations are saved like any other and show in the Assistant page history.
 The page context is not kept on the saved conversation, so follow-up questions
 asked on the Assistant page have no context.
 
+## Suggestions
+
+The prompts above the composer depend on where the modal was opened. From the
+catalog, a search or an entity page the modal keeps its own starters. Without a
+context it shows the agent's `suggestions`, or the default starters when the
+agent has none. After an answer the modal offers the agent's follow-ups like the
+[Assistant page](assistant-page.md#suggestions).
+
 ## Sources and tool displays
 
 The modal shows the same **Sources** list and tool displays as the Assistant

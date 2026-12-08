@@ -121,6 +121,17 @@ export interface AgentType {
       };
     },
   ): Promise<ReadableStream<ChatEvent>>;
+  suggestFollowUps?(
+    input: {
+      userMessage: string;
+      reply: string;
+    },
+    options: {
+      model?: string;
+      count: number;
+      signal: AbortSignal;
+    },
+  ): Promise<string[]>;
 }
 
 // @public (undocumented)

@@ -54,6 +54,7 @@ export function renderPage(
   const api = {
     chatStream,
     getAgentTools: jest.fn().mockResolvedValue(tools),
+    getAgentSuggestions: jest.fn().mockResolvedValue([]),
     getSearchIndexes: jest.fn().mockResolvedValue(indexes),
     getConversations: jest.fn().mockResolvedValue([]),
     getConversationTurns: jest.fn(),

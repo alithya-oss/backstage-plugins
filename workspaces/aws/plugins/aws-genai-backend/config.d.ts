@@ -151,6 +151,27 @@ export interface Config {
               };
             };
         /**
+         * (Optional) Prompts offered before the conversation has begun, at most
+         * 6 of at most 200 characters each.
+         */
+        suggestions?: string[];
+        /**
+         * (Optional) Follow-up prompts proposed after each answer. This costs
+         * one short extra model call per answer, which is dropped when it takes
+         * longer than 5 seconds. Only the LangGraph agent type supports it.
+         */
+        followUps?: {
+          /**
+           * (Optional) Whether follow-ups are proposed. Defaults to false.
+           */
+          enabled?: boolean;
+          /**
+           * (Optional) Model used for the call, of the same provider as the
+           * agent. Defaults to the model of the agent.
+           */
+          model?: string;
+        };
+        /**
          * (Optional) Params that will be passed to the agent type for this agent
          */
         params?: any;

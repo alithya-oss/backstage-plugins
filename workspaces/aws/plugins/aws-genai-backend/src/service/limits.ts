@@ -139,6 +139,8 @@ export function forFeatures(
       return features.has('sources') ? event : undefined;
     case 'ApprovalRequestEvent':
       return features.has('approvals') ? event : undefined;
+    case 'SuggestionsEvent':
+      return features.has('suggestions') ? event : undefined;
     case 'DoneEvent':
       return features.has('done') ? event : undefined;
     case 'ToolEvent': {

@@ -16,6 +16,7 @@
 
 import { ConfigReader } from '@backstage/config';
 import {
+  readAgentSuggestions,
   readAgentsConfig,
   readChatContextAnnotations,
   readSearchIndexes,
@@ -108,5 +109,38 @@ describe('readAgentsConfig', () => {
       attributes: { destructive: false },
     });
     expect(none.actionFilter).toBeUndefined();
+  });
+});
+
+describe('readAgentSuggestions', () => {
+  it('defaults to none, reads the settings and rejects what is out of bounds', () => {
+    expect(readAgentSuggestions(new ConfigReader({}))).toEqual({
+      suggestions: [],
+      followUps: { enabled: false },
+    });
+    expect(
+      readAgentSuggestions(
+        new ConfigReader({
+          suggestions: ['What can you do?'],
+          followUps: { enabled: true, model: 'small' },
+        }),
+      ),
+    ).toEqual({
+      suggestions: ['What can you do?'],
+      followUps: { enabled: true, model: 'small' },
+    });
+    expect(() =>
+      readAgentSuggestions(
+        new ConfigReader({ suggestions: ['1', '2', '3', '4', '5', '6', '7'] }),
+      ),
+    ).toThrow(/at most 6/);
+    expect(() =>
+      readAgentSuggestions(
+        new ConfigReader({ suggestions: ['x'.repeat(201)] }),
+      ),
+    ).toThrow(/between 1 and 200/);
+    expect(() =>
+      readAgentSuggestions(new ConfigReader({ suggestions: [' '] })),
+    ).toThrow(/between 1 and 200/);
   });
 });

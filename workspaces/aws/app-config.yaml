@@ -220,6 +220,15 @@ genai:
 
         The current user is {username} and you can provide that information if
         asked.
+      # Prompts offered in an empty conversation (at most 6, 200 characters each)
+      suggestions:
+        - 'What can you help me with?'
+        - 'Find the docs for my service'
+      # Follow-up prompts after each answer. Costs one short extra model call
+      # per answer; off by default. `model` picks another model of the provider.
+      # followUps:
+      #   enabled: true
+      #   model: ...
       # Tools are discovered from the actions registry (backend.actions.pluginSources).
       # By default destructive actions and aws-genai actions are left out; the
       # core search actions of this plugin are opted in explicitly.

@@ -84,6 +84,7 @@ export type ChatFeature =
   | 'reasoning'
   | 'approvals'
   | 'sources'
+  | 'suggestions'
   | 'done';
 
 // @public (undocumented)
@@ -359,6 +360,22 @@ export const EventSchema: z.ZodDiscriminatedUnion<
         url?: string | undefined;
         entityRef?: string | undefined;
         snippet?: string | undefined;
+      }
+    >,
+    z.ZodObject<
+      {
+        type: z.ZodLiteral<'SuggestionsEvent'>;
+        suggestions: z.ZodArray<z.ZodString, 'many'>;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        suggestions: string[];
+        type: 'SuggestionsEvent';
+      },
+      {
+        suggestions: string[];
+        type: 'SuggestionsEvent';
       }
     >,
     z.ZodObject<

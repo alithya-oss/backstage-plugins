@@ -19,7 +19,10 @@ jest.mock('langfuse-langchain', () => ({ CallbackHandler: jest.fn() }));
 import { MemorySaver } from '@langchain/langgraph';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { FakeListChatModel } from '@langchain/core/utils/testing';
-import { LangGraphReactAgentType } from './LangGraphReactAgentType';
+import {
+  LangGraphReactAgentType,
+  parseFollowUps,
+} from './LangGraphReactAgentType';
 import { LangGraphAgentConfig } from './config';
 
 function makeAgent(model: Partial<LangGraphAgentConfig>) {
@@ -208,5 +211,40 @@ describe('LangGraphReactAgentType agent', () => {
       { credentials },
     );
     expect(result.output).toBe('first answer');
+  });
+});
+
+describe('LangGraphReactAgentType follow-ups', () => {
+  it('asks the follow-up model for suggestions, capped and parsed from the answer', async () => {
+    const asked: (string | undefined)[] = [];
+    const agent = new LangGraphReactAgentType(
+      {} as any,
+      {} as any,
+      [],
+      new MemorySaver(),
+      { messagesMaxTokens: 100 },
+      { memory: 'in-memory', recursionLimit: 25 },
+      {
+        followUpModel: model => {
+          asked.push(model);
+          return new FakeListChatModel({
+            responses: ['Sure: ["What next?", "Why?", " ", "How?", "More?"]'],
+          });
+        },
+      },
+    );
+    const suggestions = await agent.suggestFollowUps(
+      { userMessage: 'hi', reply: 'hello' },
+      { model: 'small', count: 3, signal: new AbortController().signal },
+    );
+    expect(suggestions).toEqual(['What next?', 'Why?', 'How?']);
+    expect(asked).toEqual(['small']);
+  });
+
+  it('reads one suggestion per line when the answer is not JSON', () => {
+    expect(parseFollowUps('- First?\n2. Second?\n\nThird?', 2)).toEqual([
+      'First?',
+      'Second?',
+    ]);
   });
 });

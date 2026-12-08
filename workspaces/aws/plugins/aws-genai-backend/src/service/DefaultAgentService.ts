@@ -64,6 +64,7 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
 import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
+import { withFollowUps } from './followUps';
 import { recordTurns } from './recordTurns';
 import {
   DEFAULT_MAX_REASONING_CHARS,
@@ -255,6 +256,7 @@ export class DefaultAgentService implements AgentService {
       context?: ChatContext;
       resume?: ChatApprovalDecision[];
       canApprove?: boolean;
+      suggestions?: boolean;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const {
@@ -267,6 +269,7 @@ export class DefaultAgentService implements AgentService {
       context,
       resume,
       canApprove,
+      suggestions,
     } = options;
     let newSession = false;
     let session: ChatSession;
@@ -410,37 +413,50 @@ export class DefaultAgentService implements AgentService {
         auditContext,
         approved,
       );
+      // Follow-ups come after the turns are stored, so waiting for them never
+      // delays the record and a client that leaves meanwhile loses only them.
+      const withSuggestions = (recorded: ReadableStream<ChatEvent>) =>
+        suggestions && !resume && agent.hasFollowUps()
+          ? withFollowUps(recorded, {
+              generate: (reply, followUp) =>
+                agent.suggestFollowUps({ userMessage, reply }, followUp),
+              logger: this.logger,
+              signal,
+            })
+          : recorded;
       // Only an authenticated end user's conversations are kept.
       if (!storesTurns || (resume && !continueFrom)) {
-        return onSettled(stream, release);
+        return onSettled(withSuggestions(stream), release);
       }
       return onSettled(
-        recordTurns(
-          stream,
-          userMessage,
-          turns =>
-            continueFrom
-              ? this.updateStoredTurn(
-                  agentName,
-                  session.sessionId,
-                  principal,
-                  continueFrom.sequence,
-                  turns[0],
-                )
-              : this.sessionStore.appendTurns(
-                  agentName,
-                  session.sessionId,
-                  principal,
-                  turns,
-                ),
-          error =>
-            this.logger.error(
-              `Failed to store turns of session ${session.sessionId}: ${error}`,
-            ),
-          {
-            maxReasoningChars: this.limits.maxReasoningChars,
-            continueFrom: continueFrom?.turn,
-          },
+        withSuggestions(
+          recordTurns(
+            stream,
+            userMessage,
+            turns =>
+              continueFrom
+                ? this.updateStoredTurn(
+                    agentName,
+                    session.sessionId,
+                    principal,
+                    continueFrom.sequence,
+                    turns[0],
+                  )
+                : this.sessionStore.appendTurns(
+                    agentName,
+                    session.sessionId,
+                    principal,
+                    turns,
+                  ),
+            error =>
+              this.logger.error(
+                `Failed to store turns of session ${session.sessionId}: ${error}`,
+              ),
+            {
+              maxReasoningChars: this.limits.maxReasoningChars,
+              continueFrom: continueFrom?.turn,
+            },
+          ),
         ),
         release,
       );

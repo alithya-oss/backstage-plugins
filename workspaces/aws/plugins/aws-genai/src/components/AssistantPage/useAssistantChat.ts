@@ -22,6 +22,7 @@ import { agentApiRef } from '../../api';
 import type { ComposerProps } from './Composer';
 import { toolKey } from './ToolGroups';
 import {
+  useAgentSuggestions,
   useAgentTools,
   useModelStatus,
   useSearchIndexes,
@@ -56,6 +57,7 @@ export function useAssistantChat(
   const agentApi = useApi(agentApiRef);
   const tools = useAgentTools(agentName);
   const indexes = useSearchIndexes(agentName);
+  const suggestions = useAgentSuggestions(agentName);
   const model = useModelStatus(agentName);
   // The user switches things off, so everything the backend advertises starts
   // enabled, including what it advertises after a retry.
@@ -106,6 +108,7 @@ export function useAssistantChat(
     enabledActions,
     enabledSearchIndexes,
     isLoading: isOpeningConversation,
+    suggestions: suggestions.items,
     context: options.context,
   });
   const runtime = useExternalStoreRuntime(thread.adapter);
@@ -166,6 +169,7 @@ export function useAssistantChat(
   return {
     tools,
     indexes,
+    suggestions: suggestions.items,
     model,
     thread,
     runtime,

@@ -125,11 +125,18 @@ export const ChatModal = ({
             <div className={styles.thread}>
               <Thread
                 title="Ask the assistant"
+                starters={false}
                 tools={chat.tools.items}
                 footer={
                   <>
                     {chat.error && <RunErrorBanner error={chat.error} />}
-                    <StarterPrompts prompts={starterPrompts(activeContext)} />
+                    <StarterPrompts
+                      prompts={
+                        !activeContext && chat.suggestions.length > 0
+                          ? chat.suggestions
+                          : starterPrompts(activeContext)
+                      }
+                    />
                     <Composer {...chat.composerProps} />
                   </>
                 }

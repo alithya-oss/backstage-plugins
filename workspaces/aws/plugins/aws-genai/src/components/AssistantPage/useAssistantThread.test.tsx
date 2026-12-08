@@ -137,7 +137,14 @@ describe('useAssistantThread', () => {
         enabledActions: ['search-catalog'],
         enabledSearchIndexes: ['software-catalog'],
         toolResults: true,
-        features: ['toolResults', 'reasoning', 'approvals', 'sources', 'done'],
+        features: [
+          'toolResults',
+          'reasoning',
+          'approvals',
+          'sources',
+          'suggestions',
+          'done',
+        ],
       },
       expect.any(AbortSignal),
     );
@@ -486,6 +493,7 @@ describe('useAssistantThread', () => {
         'onNew',
         'onRespondToToolApproval',
         'setMessages',
+        'suggestions',
       ].sort(),
     );
 

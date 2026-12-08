@@ -132,6 +132,32 @@ genai:
     maxReasoningChars: 16000 # (Optional) Most reasoning characters stored per answer
 ```
 
+### Suggestions
+
+An empty conversation shows the agent's `suggestions` under the greeting.
+Choosing one sends it. After each answer the page can offer up to three
+follow-ups under it, which also send on a click.
+
+```yaml
+genai:
+  agents:
+    general:
+      suggestions: # (Optional) at most 6, each at most 200 characters
+        - 'What can you help me with?'
+        - 'Find the docs for my service'
+      followUps:
+        enabled: true # (Optional) default false
+        model: ... # (Optional) another model of the agent's provider
+```
+
+Suggestions cost nothing. Follow-ups cost one short extra model call per answer,
+made after the answer is complete, so it never delays the answer. The call is
+dropped if it takes longer than 5 seconds, and a failure is logged at `debug` and
+shows nothing. Only the [LangGraph agent](langgraph-agent.md) type makes the
+call, and an answer that paused for approval gets none. Follow-ups are sent only
+to a frontend that asks for them, so an older frontend is unaffected. Deploy the
+backend first.
+
 ### Composer
 
 The composer is docked at the bottom of the card with the input, a **+** button

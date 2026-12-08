@@ -128,6 +128,14 @@ export class AgentApiClient implements AgentApi {
     return body?.tools ?? [];
   }
 
+  public async getAgentSuggestions(agent: string): Promise<string[]> {
+    const body = await this.get<{ suggestions: string[] }>(
+      `v1/agents/${encodeURIComponent(agent)}/suggestions`,
+      false,
+    );
+    return body?.suggestions ?? [];
+  }
+
   public async getSearchIndexes(
     agent: string,
   ): Promise<SearchIndexDescriptor[]> {
