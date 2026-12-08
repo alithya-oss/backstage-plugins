@@ -28,6 +28,6 @@ jobs:
           git config --global user.name 'Github changeset workflow'
 
       - name: Generate feedback
-        uses: backstage/actions/renovate-changesets@a9e1b58ad52aaf319264e18c3ff6887a4c824b52 # v0.7.13
+        uses: backstage/actions/renovate-changesets@3346ed9ed3ea88b500a7b59066a245b8dcc74cdc # v0.8.1
         with:
           multiple-workspaces: true
