@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.10.0
+
+### Minor Changes
+
+- 1551bf1: Conversations can branch: a chat request can edit an earlier message or regenerate an answer, and the agent continues from the point that was edited. A database migration turns existing conversations into a single branch on start-up. Older messages can only be branched while the agent still holds their checkpoint, which needs persistent agent memory across restarts. Deploy the backend before the frontend.
+
+### Patch Changes
+
+- Updated dependencies [1551bf1]
+- Updated dependencies [1551bf1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.9.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.8.0
+
 ## 0.9.0
 
 ### Minor Changes

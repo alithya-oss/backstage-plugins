@@ -1,5 +1,16 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.9.0
+
+### Minor Changes
+
+- 1551bf1: The Assistant page and chat modal let you edit a sent message or regenerate an answer, with a picker to switch between the versions. A conversation reopens on the version you left it on. Deploy the backend first.
+
+### Patch Changes
+
+- Updated dependencies [1551bf1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
