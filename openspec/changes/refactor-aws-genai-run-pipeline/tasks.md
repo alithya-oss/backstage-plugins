@@ -1,11 +1,11 @@
 ## 1. Characterization tests on the current code
 
-- [ ] 1.1 Request refusals: approvals without a conversation, approvals with a parent message id or client message ids, parent message id or regeneration without a conversation, any parent message id from a service caller (400); another user's or unknown conversation (404); ended conversation (409). Each refused request starts no agent run and stores no turn
-- [ ] 1.2 Run lock release: a new run on the same session is accepted after a completed run, after the client cancels the stream, and after a setup failure (pending approvals that cannot be cleared)
-- [ ] 1.3 Supersede limit: when every rejection produces new pending approvals, the new message fails with 409 after the bounded number of rounds and is not sent to the agent
-- [ ] 1.4 Sources before the cut: a tool output longer than the configured maximum reaches the client cut, and a source found only after the cut is still emitted
-- [ ] 1.5 Follow-ups: generated after the turns are stored, and not generated for a run that resumes after an approval
-- [ ] 1.6 All existing `DefaultAgentService*.test.ts` and new tests pass on the unchanged code
+- [x] 1.1 Request refusals: approvals without a conversation, approvals with a parent message id or client message ids, parent message id or regeneration without a conversation, any parent message id from a service caller (400); another user's or unknown conversation (404); ended conversation (409). Each refused request starts no agent run and stores no turn
+- [x] 1.2 Run lock release: a new run on the same session is accepted after a completed run, after the client cancels the stream, and after a setup failure (pending approvals that cannot be cleared)
+- [x] 1.3 Supersede limit: when every rejection produces new pending approvals, the new message fails with 409 after the bounded number of rounds and is not sent to the agent
+- [x] 1.4 Sources before the cut: a tool output longer than the configured maximum reaches the client cut, and a source found only after the cut is still emitted
+- [x] 1.5 Follow-ups: generated after the turns are stored, and not generated for a run that resumes after an approval
+- [x] 1.6 All existing `DefaultAgentService*.test.ts` and new tests pass on the unchanged code
 
 ## 2. Extract the steps
 
