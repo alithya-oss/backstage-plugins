@@ -81,6 +81,13 @@ startup with a clear message. See the
 Tool calls are reported with their result, and a tool that fails returns its
 error to the model instead of ending the run.
 
+#### Tool approval
+
+`tools.approval` on the agent (`required` globs, `destructive`, `timeoutMinutes`)
+makes a tool call wait for the user's Approve or Deny before it runs. Destructive
+actions that `tools.include` opts in ask by default. See
+[Approving tool calls](../../docs/genai/actions-and-tools.md#approving-tool-calls).
+
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.

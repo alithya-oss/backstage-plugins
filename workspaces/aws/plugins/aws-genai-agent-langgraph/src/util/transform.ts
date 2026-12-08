@@ -83,6 +83,21 @@ export function extractBlocks(chunk: AIMessageChunk): ExtractedBlocks {
   return { reasoning, text };
 }
 
+/**
+ * Whether a tool error is the interrupt of a tool waiting for approval. The
+ * run reports an error as its stack text, which for an interrupt names
+ * `GraphInterrupt` and holds the JSON of the interrupts it raised.
+ */
+function isApprovalInterrupt(error: unknown): boolean {
+  if ((error as { name?: string } | undefined)?.name === 'GraphInterrupt') {
+    return true;
+  }
+  return (
+    typeof error === 'string' &&
+    /(^|\n)GraphInterrupt: \[/.test(error) &&
+    /"kind": ?"approval"/.test(error)
+  );
+}
 function outputText(output: unknown): string {
   const content = (output as { content?: unknown } | undefined)?.content;
   if (typeof content === 'string') {
@@ -101,6 +116,33 @@ function outputText(output: unknown): string {
   return content === undefined ? '' : JSON.stringify(content);
 }
 
+/**
+ * A tool call a run is paused on, as the agent reads it from the checkpoint.
+ *
+ * @internal
+ */
+export interface PausedCall {
+  approvalId: string;
+  toolCallId: string;
+  name: string;
+  input: string;
+  expiresAt: string;
+}
+/**
+ * @internal
+ */
+export interface TransformOptions {
+  /**
+   * Tool calls a resumed run continues. Their `ToolEvent` went out with the run
+   * that paused, so only their result is reported again.
+   */
+  resumed?: PausedCall[];
+  /**
+   * Read once the run's events ended: the calls it is paused on, if any. A
+   * paused run ends with approval requests and a `DoneEvent` of `approval`.
+   */
+  getPaused?: () => Promise<PausedCall[]>;
+}
 interface PendingCall {
   id: string;
   name: string;
@@ -130,6 +172,7 @@ export class ResponseTransformStream extends TransformStream<
   constructor(
     sessionId: string,
     private readonly messageId: string = randomUUID(),
+    private readonly options: TransformOptions = {},
   ) {
     super({
       start: controller => {
@@ -141,6 +184,15 @@ export class ResponseTransformStream extends TransformStream<
       transform: (chunk, controller) => this.transform(chunk, controller),
       flush: controller => this.flush(controller),
     });
+    for (const call of options.resumed ?? []) {
+      this.calls.push({
+        id: call.toolCallId,
+        name: call.name,
+        input: call.input,
+        started: false,
+        resolved: false,
+      });
+    }
   }
 
   transform(
@@ -211,6 +263,11 @@ export class ResponseTransformStream extends TransformStream<
         });
       }
     } else if (event === 'on_tool_error') {
+      // A tool that waits for approval stops the run by throwing. Nothing
+      // failed, and its result comes with the resumed run.
+      if (isApprovalInterrupt(data.error)) {
+        return;
+      }
       const call = this.resolveCall(chunk.run_id, undefined);
       if (call) {
         controller.enqueue({
@@ -238,7 +295,32 @@ export class ResponseTransformStream extends TransformStream<
     return call;
   }
 
-  flush(controller: TransformStreamDefaultController<ChatEvent>) {
+  async flush(controller: TransformStreamDefaultController<ChatEvent>) {
+    let paused: PausedCall[] = [];
+    try {
+      paused = (await this.options.getPaused?.()) ?? [];
+    } catch {
+      // A checkpoint that cannot be read leaves the run ended, not paused.
+    }
+    if (paused.length > 0) {
+      for (const call of paused) {
+        controller.enqueue({
+          type: 'ApprovalRequestEvent',
+          approvalId: call.approvalId,
+          toolCallId: call.toolCallId,
+          name: call.name,
+          input: call.input,
+          expiresAt: call.expiresAt,
+        });
+      }
+      controller.enqueue({
+        type: 'DoneEvent',
+        finishReason: 'approval',
+        messageId: this.messageId,
+      });
+      controller.terminate();
+      return;
+    }
     controller.enqueue({
       type: 'DoneEvent',
       finishReason: 'stop',

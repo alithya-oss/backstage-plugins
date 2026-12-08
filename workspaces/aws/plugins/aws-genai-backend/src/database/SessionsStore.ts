@@ -77,6 +77,24 @@ export function deriveTitle(prompt: string): string | undefined {
  * Parts of a turn stored before parts existed: its tool invocations, then its
  * text, which is the order the page showed them in.
  */
+function toTurn(row: RawTurnRow): ConversationTurn {
+  const turn: ConversationTurn = {
+    role: row.role as ConversationTurn['role'],
+    content: row.content,
+  };
+  if (row.tool_invocations) {
+    turn.toolInvocations = JSON.parse(row.tool_invocations) as ToolInvocation[];
+  }
+  if (row.role === 'assistant') {
+    turn.parts = row.parts
+      ? (JSON.parse(row.parts) as ConversationPart[])
+      : legacyParts(turn);
+  }
+  if (row.interrupted) {
+    turn.interrupted = true;
+  }
+  return turn;
+}
 function legacyParts(turn: ConversationTurn): ConversationPart[] {
   return [
     ...(turn.toolInvocations ?? []).map(
@@ -125,6 +143,27 @@ export interface SessionStore {
     sessionId: string,
     principal: string,
   ): Promise<ConversationTurn[] | undefined>;
+  /**
+   * The last stored turn with its position, or undefined if the principal owns
+   * no such session or it has no turn.
+   */
+  getLastTurn(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<{ sequence: number; turn: ConversationTurn } | undefined>;
+  /**
+   * Replaces the content, invocations, parts and interrupted flag of the turn
+   * at `sequence`, which continues after a pause for approval. Returns false
+   * when the principal owns no such turn.
+   */
+  updateTurn(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    sequence: number,
+    patch: ConversationTurn,
+  ): Promise<boolean>;
   /**
    * Renames a conversation the principal owns. Returns false when the
    * principal owns no such session.
@@ -343,28 +382,57 @@ export class DatabaseSessionStore implements SessionStore {
       .where({ session_id: sessionId })
       .orderBy('sequence', 'asc');
 
-    return rows.map(row => {
-      const turn: ConversationTurn = {
-        role: row.role as ConversationTurn['role'],
-        content: row.content,
-      };
-      if (row.tool_invocations) {
-        turn.toolInvocations = JSON.parse(
-          row.tool_invocations,
-        ) as ToolInvocation[];
+    return rows.map(toTurn);
+  }
+  async getLastTurn(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<{ sequence: number; turn: ConversationTurn } | undefined> {
+    const session = await this.getSession(agent, sessionId, principal);
+    if (!session) {
+      return undefined;
+    }
+    const row = await this.db<RawTurnRow>('chat_session_messages')
+      .where({ session_id: sessionId })
+      .orderBy('sequence', 'desc')
+      .first();
+    return row
+      ? { sequence: Number(row.sequence), turn: toTurn(row) }
+      : undefined;
+  }
+  async updateTurn(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    sequence: number,
+    patch: ConversationTurn,
+  ): Promise<boolean> {
+    return this.db.transaction(async trx => {
+      const owned = await trx<RawDbEntityResultRow>('chat_sessions')
+        .where({ session_id: sessionId, agent, principal })
+        .first();
+      if (isNil(owned)) {
+        return false;
       }
-      if (row.role === 'assistant') {
-        turn.parts = row.parts
-          ? (JSON.parse(row.parts) as ConversationPart[])
-          : legacyParts(turn);
+      const updated = await trx('chat_session_messages')
+        .where({ session_id: sessionId, sequence })
+        .update({
+          content: patch.content,
+          tool_invocations: patch.toolInvocations?.length
+            ? JSON.stringify(patch.toolInvocations)
+            : null,
+          parts: patch.parts?.length ? JSON.stringify(patch.parts) : null,
+          interrupted: Boolean(patch.interrupted),
+        });
+      if (updated > 0) {
+        await trx('chat_sessions')
+          .where({ session_id: sessionId })
+          .update({ last_activity: new Date() });
       }
-      if (row.interrupted) {
-        turn.interrupted = true;
-      }
-      return turn;
+      return updated > 0;
     });
   }
-
   async getRecentConversations(
     agent: string,
     principal: string,

@@ -20,8 +20,8 @@ import { z } from 'zod';
  * Events a chat run streams.
  *
  * This is a strict discriminated union: a client throws on a `type` it does not
- * know. `ToolResultEvent`, the `id` on `ToolEvent`, `ReasoningEvent` and
- * `DoneEvent` are therefore emitted only to a request that opted into them
+ * know. `ToolResultEvent`, the `id` on `ToolEvent`, `ReasoningEvent`,
+ * `ApprovalRequestEvent` and `DoneEvent` are therefore emitted only to a request that opted into them
  * through `features` (or `toolResults`) on its `ChatRequest`. Every other
  * request sees the four shapes that predate them, unchanged.
  *
@@ -61,8 +61,21 @@ export const EventSchema = z.discriminatedUnion('type', [
     id: z.string().optional(),
   }),
   z.object({
+    type: z.literal('ApprovalRequestEvent'),
+    /** Identifies this request. The resuming request answers it by this id. */
+    approvalId: z.string(),
+    /** Identifier of the `ToolEvent` the run is paused on. */
+    toolCallId: z.string(),
+    name: z.string(),
+    /** The arguments the tool will run with if approved, as JSON text. */
+    input: z.string(),
+    message: z.string().optional(),
+    /** ISO 8601 timestamp after which the request counts as rejected. */
+    expiresAt: z.string(),
+  }),
+  z.object({
     type: z.literal('DoneEvent'),
-    /** Why the run ended. Only `stop` is emitted until approvals exist. */
+    /** Why the run ended. `approval` means it paused for a decision. */
     finishReason: z.enum(['stop', 'approval', 'cancelled']),
     messageId: z.string(),
   }),

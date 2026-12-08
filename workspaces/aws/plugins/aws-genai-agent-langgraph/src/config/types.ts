@@ -33,6 +33,7 @@ export interface LangGraphAgentConfig {
   temperature?: number;
   topP?: number;
   reasoning?: LangGraphAgentReasoningConfig;
+  approval?: LangGraphAgentApprovalConfig;
   bedrock?: LangGraphAgentBedrockConfig;
   openai?: LangGraphAgentOpenAIConfig;
   ollama?: LangGraphAgentOllamaConfig;
@@ -63,4 +64,10 @@ export interface LangGraphAgentReasoningConfig {
   budgetTokens?: number;
   /** How hard the model reasons. OpenAI only. */
   effort?: LangGraphReasoningEffort;
+}
+export interface LangGraphAgentApprovalConfig {
+  /** Globs on action IDs whose calls need approval. */
+  required: string[];
+  destructive: 'require' | 'skip';
+  timeoutMinutes: number;
 }

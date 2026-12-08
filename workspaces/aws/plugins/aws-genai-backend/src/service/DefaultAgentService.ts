@@ -17,6 +17,7 @@
 import {
   BackstageCredentials,
   BackstageServicePrincipal,
+  AuditorService,
   BackstageUserPrincipal,
   LoggerService,
   UserInfoService,
@@ -25,7 +26,11 @@ import { AgentService } from './types';
 import { Config } from '@backstage/config';
 import { v4 as uuidv4 } from 'uuid';
 import { Toolkit } from '../tools/Toolkit';
-import { CompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
+import {
+  CompoundEntityRef,
+  parseEntityRef,
+  stringifyEntityRef,
+} from '@backstage/catalog-model';
 import {
   readAgentsConfig,
   readChatLimits,
@@ -37,23 +42,28 @@ import {
 import { describeSearchIndexes } from '../search';
 import { Agent } from '../agent/Agent';
 import {
+  AgentApprovalDecision,
   AgentTypeFactory,
   PeerAgentRunner,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import {
   AgentModelStatus,
   AgentToolDescriptor,
+  ChatApprovalDecision,
   ChatContext,
   ChatEvent,
   ChatSession,
+  ConversationPart,
   ConversationSummary,
   ConversationTurn,
   GenerateResponse,
   SearchIndexDescriptor,
   SyncResponse,
+  ToolApproval,
+  ToolInvocation,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
-import { ConflictError, NotFoundError } from '@backstage/errors';
+import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { recordTurns } from './recordTurns';
 import {
   DEFAULT_MAX_REASONING_CHARS,
@@ -64,9 +74,55 @@ import {
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { createChatContextResolver } from './chatContext';
+import { ApprovalAudit } from './approvalAudit';
 import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
+/** Times a superseded approval is rejected again because the model asked for another. */
+const MAX_SUPERSEDE_ROUNDS = 5;
+
+type ApprovalState = ToolApproval['state'];
+
+/**
+ * Copies a stored assistant turn with the approval of each listed tool call
+ * moved to a new state.
+ */
+function withApprovalStates(
+  turn: ConversationTurn,
+  states: Map<string, { state: ApprovalState; reason?: string }>,
+): ConversationTurn {
+  const settle = <T extends { approval?: ToolApproval }>(invocation: T): T => {
+    const change = invocation.approval && states.get(invocation.approval.id);
+    return change
+      ? {
+          ...invocation,
+          approval: {
+            ...invocation.approval!,
+            state: change.state,
+            ...(change.reason && { reason: change.reason }),
+          },
+        }
+      : invocation;
+  };
+  return {
+    ...turn,
+    toolInvocations: turn.toolInvocations?.map(
+      (invocation): ToolInvocation => settle(invocation),
+    ),
+    parts: turn.parts?.map(
+      (part): ConversationPart =>
+        part.type === 'tool-call' ? settle(part) : part,
+    ),
+  };
+}
+
+function pendingApprovalIds(turn: ConversationTurn): string[] {
+  return (turn.parts ?? []).flatMap(part =>
+    part.type === 'tool-call' && part.approval?.state === 'pending'
+      ? [part.approval.id]
+      : [],
+  );
+}
 const UNKNOWN_MODEL: AgentModelStatus = {
   provider: 'unknown',
   status: 'unknown',
@@ -90,7 +146,11 @@ export class DefaultAgentService implements AgentService {
       maxToolOutputBytes: DEFAULT_MAX_TOOL_OUTPUT_BYTES,
       maxReasoningChars: DEFAULT_MAX_REASONING_CHARS,
     },
-  ) {}
+    auditor?: AuditorService,
+  ) {
+    this.audit = new ApprovalAudit(logger, auditor);
+  }
+  private readonly audit: ApprovalAudit;
 
   /** Sessions with a run in flight; a second run on one is refused. */
   private readonly inFlight = new Set<string>();
@@ -105,6 +165,7 @@ export class DefaultAgentService implements AgentService {
       sessionStore: SessionStore;
       actions: ActionsService;
       catalog?: CatalogService;
+      auditor?: AuditorService;
     },
   ) {
     const agentTypeFactoryMap = new Map(
@@ -184,6 +245,8 @@ export class DefaultAgentService implements AgentService {
       signal?: AbortSignal;
       enabledActions?: string[];
       context?: ChatContext;
+      resume?: ChatApprovalDecision[];
+      canApprove?: boolean;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const {
@@ -194,20 +257,20 @@ export class DefaultAgentService implements AgentService {
       enabledActions,
       enabledSearchIndexes,
       context,
+      resume,
+      canApprove,
     } = options;
-
     let newSession = false;
     let session: ChatSession;
-
     const { principal, userEntityRef } = await this.getUserEntityRef(
       credentials,
     );
-
     const agent = this.getActualAgent(options.agentName);
-
+    if (resume && !sessionId) {
+      throw new InputError('Approvals can only be given on a conversation');
+    }
     if (!sessionId) {
       session = await this.makeSession(agentName, principal, false);
-
       newSession = true;
     } else {
       const sessionResult = await this.getSession(
@@ -215,20 +278,16 @@ export class DefaultAgentService implements AgentService {
         principal,
         sessionId,
       );
-
       if (!sessionResult) {
         throw new NotFoundError(
           `Session ${sessionId} not found for agent ${agentName}`,
         );
       }
-
       if (sessionResult.ended) {
         throw new ConflictError(`Session ${sessionId} has ended`);
       }
-
       session = sessionResult;
     }
-
     // One run at a time per conversation: the checkpoint and the stored turns
     // would interleave otherwise.
     if (this.inFlight.has(session.sessionId)) {
@@ -240,17 +299,64 @@ export class DefaultAgentService implements AgentService {
     const release = () => {
       this.inFlight.delete(session.sessionId);
     };
-
     try {
+      const storesTurns = credentials.principal.type === 'user';
+      const searchScope = enabledSearchIndexes && {
+        indexes: this.searchIndexes,
+        enabledIndexes: enabledSearchIndexes,
+      };
+      const auditContext = {
+        user: userEntityRef ? stringifyEntityRef(userEntityRef) : principal,
+        agent: agentName,
+        sessionId: session.sessionId,
+      };
+      // Only a signed-in user can answer an approval request.
+      const interactive = storesTurns && canApprove === true;
+      let continueFrom:
+        | { sequence: number; turn: ConversationTurn }
+        | undefined;
+      const approved = new Map<string, string>();
+      let decisions: AgentApprovalDecision[] | undefined;
+      if (resume) {
+        const prepared = await this.prepareResume({
+          agent,
+          agentName,
+          session,
+          principal,
+          credentials,
+          resume,
+          enabledActions,
+          searchScope,
+          storesTurns,
+          auditContext,
+        });
+        decisions = prepared.decisions;
+        continueFrom = prepared.continueFrom;
+        prepared.approved.forEach((approvalId, toolCallId) =>
+          approved.set(toolCallId, approvalId),
+        );
+      } else if (!newSession && storesTurns) {
+        // The model must see an answer to every tool call it made before it
+        // is sent another message.
+        await this.supersedePending({
+          agent,
+          agentName,
+          session,
+          principal,
+          userEntityRef,
+          credentials,
+          signal,
+          auditContext,
+        });
+      }
       // Shown to the model for this run only. Turns and titles keep the raw
       // user message.
       const runContext =
-        context && this.resolveContext
+        !resume && context && this.resolveContext
           ? await this.resolveContext(context, credentials)
           : undefined;
-
       const agentStream = await agent.stream(
-        userMessage,
+        resume ? '' : userMessage,
         session.sessionId,
         newSession,
         this.getPeerAgentTools(),
@@ -258,43 +364,49 @@ export class DefaultAgentService implements AgentService {
           userEntityRef,
           credentials,
           signal,
+          ...(interactive && { approval: { interactive } }),
+          ...(decisions && { resume: decisions }),
           ...(runContext !== undefined && { runContext }),
           ...(enabledActions !== undefined && { enabledActions }),
-          ...(enabledSearchIndexes && {
-            searchScope: {
-              indexes: this.searchIndexes,
-              enabledIndexes: enabledSearchIndexes,
-            },
-          }),
+          ...(searchScope && { searchScope }),
         },
       );
-
-      const stream = limitToolOutputs(
-        agentStream,
-        this.limits.maxToolOutputBytes,
+      const stream = this.audit.watch(
+        limitToolOutputs(agentStream, this.limits.maxToolOutputBytes),
+        auditContext,
+        approved,
       );
-
       // Only an authenticated end user's conversations are kept.
-      if (credentials.principal.type !== 'user') {
+      if (!storesTurns || (resume && !continueFrom)) {
         return onSettled(stream, release);
       }
-
       return onSettled(
         recordTurns(
           stream,
           userMessage,
           turns =>
-            this.sessionStore.appendTurns(
-              agentName,
-              session.sessionId,
-              principal,
-              turns,
-            ),
+            continueFrom
+              ? this.updateStoredTurn(
+                  agentName,
+                  session.sessionId,
+                  principal,
+                  continueFrom.sequence,
+                  turns[0],
+                )
+              : this.sessionStore.appendTurns(
+                  agentName,
+                  session.sessionId,
+                  principal,
+                  turns,
+                ),
           error =>
             this.logger.error(
               `Failed to store turns of session ${session.sessionId}: ${error}`,
             ),
-          { maxReasoningChars: this.limits.maxReasoningChars },
+          {
+            maxReasoningChars: this.limits.maxReasoningChars,
+            continueFrom: continueFrom?.turn,
+          },
         ),
         release,
       );
@@ -302,6 +414,252 @@ export class DefaultAgentService implements AgentService {
       release();
       throw e;
     }
+  }
+
+  private async updateStoredTurn(
+    agentName: string,
+    sessionId: string,
+    principal: string,
+    sequence: number,
+    turn: ConversationTurn,
+  ) {
+    if (
+      !(await this.sessionStore.updateTurn(
+        agentName,
+        sessionId,
+        principal,
+        sequence,
+        turn,
+      ))
+    ) {
+      throw new Error(`Turn ${sequence} of session ${sessionId} not found`);
+    }
+  }
+
+  /**
+   * Checks a resuming request against the conversation and turns it into the
+   * decisions the run continues with. Expired requests become rejections.
+   */
+  private async prepareResume(input: {
+    agent: Agent;
+    agentName: string;
+    session: ChatSession;
+    principal: string;
+    credentials: BackstageCredentials;
+    resume: ChatApprovalDecision[];
+    enabledActions?: string[];
+    searchScope?: { indexes: SearchIndexConfig[]; enabledIndexes: string[] };
+    storesTurns: boolean;
+    auditContext: { user: string; agent: string; sessionId: string };
+  }): Promise<{
+    decisions: AgentApprovalDecision[];
+    approved: Map<string, string>;
+    continueFrom?: { sequence: number; turn: ConversationTurn };
+  }> {
+    const { agent, agentName, session, principal, resume, auditContext } =
+      input;
+    const paused = input.storesTurns
+      ? await this.findPausedTurn(agentName, session.sessionId, principal)
+      : undefined;
+    const pending = await agent.getPendingApprovals(
+      session.sessionId,
+      this.getPeerAgentTools(),
+      {
+        credentials: input.credentials,
+        enabledActions: input.enabledActions,
+        searchScope: input.searchScope,
+      },
+    );
+    const byId = new Map(pending.map(p => [p.approvalId, p]));
+    if (byId.size === 0) {
+      this.logger.warn('Tool approval refused: nothing is pending', {
+        ...auditContext,
+      });
+      throw new ConflictError(
+        paused
+          ? 'This approval can no longer be given'
+          : 'There is no pending approval',
+      );
+    }
+    const answered = new Set(resume.map(d => d.approvalId));
+    if (
+      resume.some(d => !byId.has(d.approvalId)) ||
+      pending.some(p => !answered.has(p.approvalId))
+    ) {
+      this.logger.warn('Tool approval refused: unknown or missing approval', {
+        ...auditContext,
+      });
+      throw new ConflictError(
+        'There is no pending approval for this answer, or an approval is left unanswered',
+      );
+    }
+    const decisions: AgentApprovalDecision[] = [];
+    const approved = new Map<string, string>();
+    const states = new Map<string, { state: ApprovalState; reason?: string }>();
+    for (const answer of resume) {
+      const request = byId.get(answer.approvalId)!;
+      const expired =
+        request.expiresAt !== undefined &&
+        Date.now() > Date.parse(request.expiresAt);
+      if (answer.decision === 'approve' && !request.available) {
+        this.logger.warn('Tool approval refused: action unavailable', {
+          ...auditContext,
+          approvalId: answer.approvalId,
+          action: request.action ?? null,
+        });
+        throw new ConflictError(
+          `The action ${
+            request.action ?? request.name
+          } is no longer available to this run`,
+        );
+      }
+      const decision =
+        answer.decision === 'approve' && expired ? 'reject' : answer.decision;
+      const reason =
+        answer.decision === 'approve' && expired ? 'expired' : answer.reason;
+      decisions.push({
+        approvalId: answer.approvalId,
+        decision,
+        ...(reason && { reason }),
+      });
+      let state: ApprovalState =
+        decision === 'approve' ? 'approved' : 'rejected';
+      if (expired) {
+        state = 'expired';
+      }
+      states.set(answer.approvalId, {
+        state,
+        ...(reason && { reason }),
+      });
+      if (decision === 'approve') {
+        approved.set(request.toolCallId, answer.approvalId);
+      }
+      await this.audit.decided(auditContext, {
+        approvalId: answer.approvalId,
+        action: request.action,
+        decision,
+        reason,
+      });
+    }
+    return {
+      decisions,
+      approved,
+      continueFrom: paused && {
+        sequence: paused.sequence,
+        turn: withApprovalStates(paused.turn, states),
+      },
+    };
+  }
+
+  /**
+   * The stored assistant turn that is waiting for approvals, if the last turn
+   * of the conversation is one.
+   */
+  private async findPausedTurn(
+    agentName: string,
+    sessionId: string,
+    principal: string,
+  ) {
+    const last = await this.sessionStore.getLastTurn(
+      agentName,
+      sessionId,
+      principal,
+    );
+    return last?.turn.role === 'assistant' &&
+      pendingApprovalIds(last.turn).length > 0
+      ? last
+      : undefined;
+  }
+
+  /**
+   * Rejects the approvals a conversation waits for before it takes a new
+   * message: a tool call left without a result makes the model service refuse
+   * the next request.
+   */
+  private async supersedePending(input: {
+    agent: Agent;
+    agentName: string;
+    session: ChatSession;
+    principal: string;
+    userEntityRef?: CompoundEntityRef;
+    credentials: BackstageCredentials;
+    signal?: AbortSignal;
+    auditContext: { user: string; agent: string; sessionId: string };
+  }) {
+    const { agent, agentName, session, principal, credentials } = input;
+    const paused = await this.findPausedTurn(
+      agentName,
+      session.sessionId,
+      principal,
+    );
+    if (!paused) {
+      return;
+    }
+    const states = new Map<string, { state: ApprovalState; reason?: string }>();
+    for (let round = 0; ; round++) {
+      const pending = await agent.getPendingApprovals(
+        session.sessionId,
+        this.getPeerAgentTools(),
+        { credentials },
+      );
+      if (pending.length === 0) {
+        break;
+      }
+      if (round >= MAX_SUPERSEDE_ROUNDS) {
+        throw new ConflictError(
+          'The pending approvals of this conversation could not be cleared',
+        );
+      }
+      const decisions = pending.map(
+        (p): AgentApprovalDecision => ({
+          approvalId: p.approvalId,
+          decision: 'reject',
+          reason: 'superseded',
+        }),
+      );
+      for (const p of pending) {
+        states.set(p.approvalId, { state: 'superseded', reason: 'superseded' });
+        await this.audit.decided(input.auditContext, {
+          approvalId: p.approvalId,
+          action: p.action,
+          decision: 'reject',
+          reason: 'superseded',
+        });
+      }
+      // The model answers the rejection. That answer is not shown or stored.
+      const drained = await agent.stream(
+        '',
+        session.sessionId,
+        false,
+        this.getPeerAgentTools(),
+        {
+          userEntityRef: input.userEntityRef,
+          credentials,
+          signal: input.signal,
+          resume: decisions,
+          approval: { interactive: true },
+        },
+      );
+      const reader = drained.getReader();
+      try {
+        while (!(await reader.read()).done);
+      } finally {
+        reader.releaseLock();
+      }
+    }
+    // Whatever the checkpoint held, nothing of this turn can be approved now.
+    for (const id of pendingApprovalIds(paused.turn)) {
+      if (!states.has(id)) {
+        states.set(id, { state: 'superseded', reason: 'superseded' });
+      }
+    }
+    await this.updateStoredTurn(
+      agentName,
+      session.sessionId,
+      principal,
+      paused.sequence,
+      withApprovalStates(paused.turn, states),
+    );
   }
 
   async getConversations(options: {
@@ -333,7 +691,54 @@ export class DefaultAgentService implements AgentService {
 
     const { principal } = await this.getUserEntityRef(credentials);
 
-    return this.sessionStore.getTurns(agentName, sessionId, principal);
+    const turns = await this.sessionStore.getTurns(
+      agentName,
+      sessionId,
+      principal,
+    );
+
+    return (
+      turns && this.markLostApprovals(agentName, sessionId, turns, credentials)
+    );
+  }
+
+  /**
+   * Marks the approvals of the last turn `lost` when the agent's checkpoint no
+   * longer holds them, for example after a restart with an in-memory
+   * checkpointer, so the page does not offer a decision that cannot be taken.
+   */
+  private async markLostApprovals(
+    agentName: string,
+    sessionId: string,
+    turns: ConversationTurn[],
+    credentials: BackstageCredentials,
+  ): Promise<ConversationTurn[]> {
+    const last = turns[turns.length - 1];
+    const waiting = last?.role === 'assistant' ? pendingApprovalIds(last) : [];
+    if (waiting.length === 0) {
+      return turns;
+    }
+    try {
+      const pending = await this.getActualAgent(agentName).getPendingApprovals(
+        sessionId,
+        this.getPeerAgentTools(),
+        {
+          credentials,
+        },
+      );
+      const alive = new Set(pending.map(p => p.approvalId));
+      const lost = new Map(
+        waiting
+          .filter(id => !alive.has(id))
+          .map(id => [id, { state: 'lost' as const }]),
+      );
+      return lost.size > 0
+        ? [...turns.slice(0, -1), withApprovalStates(last, lost)]
+        : turns;
+    } catch (error) {
+      this.logger.warn(`Could not check the pending approvals: ${error}`);
+      return turns;
+    }
   }
 
   getModelStatus(agentName: string): AgentModelStatus {

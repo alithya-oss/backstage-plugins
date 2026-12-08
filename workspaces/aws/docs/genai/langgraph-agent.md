@@ -127,6 +127,19 @@ arguments, then its result. A tool that throws does not end the run: the model
 receives the error as the tool's result and can recover, and the card shows
 **Failed**.
 
+### Approval
+
+A tool call can stop the run until the user approves it. The agent configuration
+is the `tools.approval` block described in
+[Approving tool calls](actions-and-tools.md#approving-tool-calls). The agent
+pauses before the action runs, keeps the conversation in its checkpoint, and
+continues from the user's answer: an approved call runs with the answering user's
+credentials, a denied call returns "The user denied this action" to the model.
+Use `genai.langgraph.memory: backstage` with PostgreSQL if a pending request has
+to survive a restart. Custom agent types receive optional `resume` and `approval`
+options on `stream` and can implement `getPendingApprovals`; an agent type that
+does neither never pauses.
+
 ### Page context
 
 When a conversation is opened from the [chat modal](chat-modal.md), the backend

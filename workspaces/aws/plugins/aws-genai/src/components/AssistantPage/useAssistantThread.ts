@@ -18,20 +18,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import type { AppendMessage, ExternalStoreAdapter } from '@assistant-ui/react';
 import type {
+  ChatApprovalDecision,
   ChatContext,
   ChatFeature,
   ConversationTurn,
+  ToolApproval,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { convertMessage } from './convertMessage';
 import type {
   AssistantPart,
   AssistantThreadError,
+  AssistantToolInvocation,
   AssistantTurn,
+  AssistantTurnStatus,
 } from './assistantThreadTypes';
 
 /** The optional events this page renders. */
-const FEATURES: ChatFeature[] = ['toolResults', 'reasoning', 'done'];
+const FEATURES: ChatFeature[] = [
+  'toolResults',
+  'reasoning',
+  'approvals',
+  'done',
+];
 
 /** Shown on a turn whose stream ended without saying the run was done. */
 const UNTERMINATED = 'The connection closed before the answer was finished.';
@@ -79,6 +88,26 @@ function isEmpty(turn: AssistantTurn): boolean {
   );
 }
 
+/** The status of a turn whose stream ended after `finish`, if it said so. */
+function finishedStatus(
+  finish: 'stop' | 'approval' | 'cancelled' | undefined,
+): AssistantTurnStatus {
+  if (!finish) {
+    return { type: 'error', message: UNTERMINATED };
+  }
+  return finish === 'approval' ? { type: 'paused' } : { type: 'complete' };
+}
+/** Whether an approval waits for the user and can still be answered. */
+function isOpen(approval: ToolApproval | undefined, now = Date.now()) {
+  return (
+    approval?.state === 'pending' &&
+    !(approval.expiresAt && Date.parse(approval.expiresAt) < now)
+  );
+}
+/** Whether the turn is a run paused for the user's decisions. */
+function isPaused(turn: AssistantTurn | undefined): boolean {
+  return turn?.status?.type === 'paused';
+}
 /** Calls `callback` before the next repaint, or soon where there is none. */
 function nextFrame(callback: () => void): () => void {
   if (typeof window !== 'undefined' && window.requestAnimationFrame) {
@@ -94,6 +123,18 @@ function nextFrame(callback: () => void): () => void {
  */
 function textOf(content: AppendMessage['content']): string {
   return content.map(part => (part.type === 'text' ? part.text : '')).join('');
+}
+
+/** How a stored assistant turn ended, or that it waits for approval. */
+function storedStatus(
+  turn: ConversationTurn,
+  invocations: AssistantToolInvocation[] | undefined,
+): AssistantTurnStatus {
+  if (turn.interrupted) {
+    return { type: 'error', message: 'The run was interrupted.' };
+  }
+  const waiting = invocations?.some(i => i.approval?.state === 'pending');
+  return waiting ? { type: 'paused' } : { type: 'complete' };
 }
 
 /**
@@ -115,6 +156,7 @@ export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
       input: invocation.input,
       output: invocation.output,
       isError: invocation.isError,
+      approval: invocation.approval,
     }));
     const parts = turn.parts?.map(
       (part): AssistantPart =>
@@ -128,9 +170,7 @@ export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
       text: turn.content,
       invocations,
       ...(parts && { parts }),
-      status: turn.interrupted
-        ? { type: 'error', message: 'The run was interrupted.' }
-        : { type: 'complete' },
+      status: storedStatus(turn, invocations),
     };
   });
 }
@@ -195,6 +235,8 @@ export function useAssistantThread(
   /** Applies the fragments the running turn has buffered. */
   const flushRef = useRef<(() => void) | undefined>(undefined);
   const idRef = useRef(0);
+  /** Answers given on the paused turn that were not sent yet. */
+  const decisionsRef = useRef(new Map<string, ChatApprovalDecision>());
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
@@ -226,26 +268,45 @@ export function useAssistantThread(
     [],
   );
 
+  /**
+   * Runs the agent and applies its events. With `resume`, the run continues
+   * the turn that paused for approval instead of starting a new one.
+   */
   const runStream = useCallback(
-    async (text: string) => {
+    async (input: { text: string } | { resume: ChatApprovalDecision[] }) => {
       const controller = new AbortController();
       runRef.current = controller;
       setIsRunning(true);
       setError(undefined);
 
-      const assistantId = nextId();
-      commit([
-        ...turnsRef.current,
-        { id: nextId(), role: 'user', text },
-        {
-          id: assistantId,
-          role: 'assistant',
-          text: '',
-          invocations: [],
-          parts: [],
+      const resuming = 'resume' in input;
+      const pausedTurn = resuming
+        ? [...turnsRef.current].reverse().find(isPaused)
+        : undefined;
+      const assistantId = pausedTurn?.id ?? nextId();
+      if (pausedTurn) {
+        patchTurn(assistantId, turn => ({
+          ...turn,
           status: { type: 'running' },
-        },
-      ]);
+        }));
+      } else {
+        commit([
+          ...turnsRef.current,
+          {
+            id: nextId(),
+            role: 'user',
+            text: 'text' in input ? input.text : '',
+          },
+          {
+            id: assistantId,
+            role: 'assistant',
+            text: '',
+            invocations: [],
+            parts: [],
+            status: { type: 'running' },
+          },
+        ]);
+      }
 
       // Fragments are applied once per frame rather than once per token, so a
       // fast stream does not re-render the thread for every token. Any other
@@ -290,6 +351,21 @@ export function useAssistantThread(
         } else {
           patchTurn(assistantId, t => ({
             ...t,
+            // An approval the failed resume did not settle cannot be given
+            // any more.
+            invocations: t.invocations?.map(invocation =>
+              resuming &&
+              invocation.approval &&
+              invocation.output === undefined &&
+              ['pending', 'approved', 'rejected'].includes(
+                invocation.approval.state,
+              )
+                ? {
+                    ...invocation,
+                    approval: { ...invocation.approval, state: 'lost' },
+                  }
+                : invocation,
+            ),
             status: { type: 'error', message: failure.message },
           }));
         }
@@ -297,7 +373,7 @@ export function useAssistantThread(
       };
 
       let failed = false;
-      let done = false;
+      let finish: 'stop' | 'approval' | 'cancelled' | undefined;
       try {
         const {
           enabledActions,
@@ -307,14 +383,15 @@ export function useAssistantThread(
         } = optionsRef.current;
         for await (const event of agentApi.chatStream(
           {
-            userMessage: text,
+            userMessage: 'text' in input ? input.text : '',
+            ...('resume' in input && { resume: { approvals: input.resume } }),
             sessionId: sessionIdRef.current,
             agentName: agent,
             enabledActions,
             enabledSearchIndexes,
             toolResults: true,
             features: FEATURES,
-            ...(context && { context }),
+            ...(context && !resuming && { context }),
           },
           controller.signal,
         )) {
@@ -358,8 +435,25 @@ export function useAssistantThread(
                   : invocation,
               ),
             }));
+          } else if (event.type === 'ApprovalRequestEvent') {
+            patchTurn(assistantId, turn => ({
+              ...turn,
+              invocations: (turn.invocations ?? []).map(invocation =>
+                invocation.id === event.toolCallId
+                  ? {
+                      ...invocation,
+                      approval: {
+                        id: event.approvalId,
+                        state: 'pending',
+                        requestedAt: new Date().toISOString(),
+                        expiresAt: event.expiresAt,
+                      },
+                    }
+                  : invocation,
+              ),
+            }));
           } else if (event.type === 'DoneEvent') {
-            done = true;
+            finish = event.finishReason;
           } else if (event.type === 'ErrorEvent') {
             failed = true;
             fail({ kind: 'agent', message: event.message });
@@ -372,9 +466,7 @@ export function useAssistantThread(
           // restart, is an incomplete answer, not a complete one.
           patchTurn(assistantId, turn => ({
             ...turn,
-            status: done
-              ? { type: 'complete' }
-              : { type: 'error', message: UNTERMINATED },
+            status: finishedStatus(finish),
           }));
         }
       } catch (caught) {
@@ -421,14 +513,104 @@ export function useAssistantThread(
       if (optionsRef.current.isLoading) {
         return;
       }
-      await runStream(text);
+      await runStream({ text });
     },
     [runStream],
   );
 
+  /**
+   * Records the user's answers on the paused turn, and continues the run once
+   * every approval that can still be answered has one. An approval past its
+   * expiry is sent as a rejection, so the server is told about every call.
+   */
+  const answerApprovals = useCallback(
+    async (answers: ChatApprovalDecision[]) => {
+      const paused = [...turnsRef.current].reverse().find(isPaused);
+      if (!paused || runRef.current || optionsRef.current.isLoading) {
+        return;
+      }
+      for (const answer of answers) {
+        decisionsRef.current.set(answer.approvalId, answer);
+      }
+      patchTurn(paused.id, turn => ({
+        ...turn,
+        invocations: turn.invocations?.map(invocation => {
+          const answer =
+            invocation.approval &&
+            answers.find(a => a.approvalId === invocation.approval!.id);
+          return answer && invocation.approval
+            ? {
+                ...invocation,
+                approval: {
+                  ...invocation.approval,
+                  state:
+                    answer.decision === 'approve' ? 'approved' : 'rejected',
+                  ...(answer.reason && { reason: answer.reason }),
+                },
+              }
+            : invocation;
+        }),
+      }));
+      const invocations =
+        turnsRef.current.find(t => t.id === paused.id)?.invocations ?? [];
+      if (invocations.some(i => isOpen(i.approval))) {
+        return;
+      }
+      const expired = invocations.flatMap(i =>
+        i.approval?.state === 'pending'
+          ? [
+              {
+                approvalId: i.approval.id,
+                decision: 'reject' as const,
+                reason: 'expired',
+              },
+            ]
+          : [],
+      );
+      const resume = [...decisionsRef.current.values(), ...expired];
+      decisionsRef.current.clear();
+      if (resume.length > 0) {
+        await runStream({ resume });
+      }
+    },
+    [patchTurn, runStream],
+  );
+  const onRespondToToolApproval = useCallback(
+    async (response: {
+      approvalId: string;
+      approved: boolean;
+      reason?: string;
+    }) => {
+      await answerApprovals([
+        {
+          approvalId: response.approvalId,
+          decision: response.approved ? 'approve' : 'reject',
+          ...(response.reason && { reason: response.reason }),
+        },
+      ]);
+    },
+    [answerApprovals],
+  );
   const onCancel = useCallback(async () => {
     const controller = runRef.current;
     if (!controller) {
+      // Stopping a run that waits for approval denies what it waits for.
+      const paused = [...turnsRef.current].reverse().find(isPaused);
+      const waiting = (paused?.invocations ?? []).flatMap(invocation =>
+        invocation.approval &&
+        ['pending', 'approved', 'rejected'].includes(
+          invocation.approval.state,
+        ) &&
+        invocation.output === undefined
+          ? [invocation.approval.id]
+          : [],
+      );
+      if (waiting.length > 0) {
+        decisionsRef.current.clear();
+        await answerApprovals(
+          waiting.map(approvalId => ({ approvalId, decision: 'reject' })),
+        );
+      }
       return;
     }
     // What arrived before Stop is kept, as the backend keeps it.
@@ -449,7 +631,7 @@ export function useAssistantThread(
           : [{ ...turn, status: { type: 'cancelled' as const } }];
       }),
     );
-  }, [commit]);
+  }, [commit, answerApprovals]);
 
   // The runtime hands the list back after a removal; an id we no longer hold
   // is dropped rather than resurrected, which keeps the post-cancel resync from
@@ -470,6 +652,7 @@ export function useAssistantThread(
     (nextTurns: AssistantTurn[], nextSessionId?: string) => {
       runRef.current?.abort();
       runRef.current = null;
+      decisionsRef.current.clear();
       setIsRunning(false);
       setError(undefined);
       sessionIdRef.current = nextSessionId;
@@ -484,21 +667,35 @@ export function useAssistantThread(
     [setConversation],
   );
 
-  // Exactly the handler set design.md fixes. No onEdit and no onReload: the
-  // conversation's memory is server-side, so editing or regenerating would
-  // leave the agent remembering turns the page discarded. No onAddToolResult
-  // and no adapters.threadList, and unstable_enableToolInvocations stays false.
+  // Exactly the handler set design.md fixes, plus the answer to an approval.
+  // No onEdit and no onReload: the conversation's memory is server-side, so
+  // editing or regenerating would leave the agent remembering turns the page
+  // discarded. No onAddToolResult and no adapters.threadList, and
+  // unstable_enableToolInvocations stays false.
+  const awaitingApproval = isPaused(turns[turns.length - 1]);
   const adapter = useMemo<ExternalStoreAdapter<AssistantTurn>>(
     () => ({
       messages: turns,
       convertMessage,
-      isRunning,
+      // A run waiting for approval counts as running, so Stop stays available
+      // and the composer does not take a message meanwhile.
+      isRunning: isRunning || awaitingApproval,
       isLoading,
       onNew,
       setMessages,
       onCancel,
+      onRespondToToolApproval,
     }),
-    [turns, isRunning, isLoading, onNew, setMessages, onCancel],
+    [
+      turns,
+      isRunning,
+      awaitingApproval,
+      isLoading,
+      onNew,
+      setMessages,
+      onCancel,
+      onRespondToToolApproval,
+    ],
   );
 
   return {

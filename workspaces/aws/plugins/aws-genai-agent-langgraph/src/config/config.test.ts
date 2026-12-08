@@ -22,6 +22,11 @@ function read(langgraph: Record<string, unknown>) {
   );
 }
 
+function readApproval(agent: Record<string, unknown>) {
+  return readLangGraphAgentConfig(
+    new ConfigReader({ ...agent, langgraph: { messagesMaxTokens: 1000 } }),
+  ).approval;
+}
 const claude = { modelId: 'anthropic.claude-sonnet-4', region: 'us-west-2' };
 
 describe('readLangGraphAgentConfig reasoning', () => {
@@ -96,5 +101,41 @@ describe('readLangGraphAgentConfig reasoning', () => {
     expect(() =>
       read({ openai: { apiKey: 'k' }, reasoning: { ...on, effort: 'max' } }),
     ).toThrow(/effort must be one of/);
+  });
+});
+describe('readLangGraphAgentConfig approval', () => {
+  it('gates destructive actions after 30 minutes by default, and reads the tools.approval block', () => {
+    const defaults = {
+      required: [],
+      destructive: 'require',
+      timeoutMinutes: 30,
+    };
+    expect(readApproval({})).toEqual(defaults);
+    // A list of toolkit tools has no approval setting.
+    expect(readApproval({ tools: ['agent:other'] })).toEqual(defaults);
+    expect(
+      readApproval({
+        tools: {
+          include: ['scaffolder:*'],
+          approval: {
+            required: ['scaffolder:*'],
+            destructive: 'skip',
+            timeoutMinutes: 5,
+          },
+        },
+      }),
+    ).toEqual({
+      required: ['scaffolder:*'],
+      destructive: 'skip',
+      timeoutMinutes: 5,
+    });
+  });
+  it('rejects a setup it cannot honour at startup', () => {
+    expect(() =>
+      readApproval({ tools: { approval: { destructive: 'ask' } } }),
+    ).toThrow(/destructive must be/);
+    expect(() =>
+      readApproval({ tools: { approval: { timeoutMinutes: 0 } } }),
+    ).toThrow(/timeoutMinutes must be greater than 0/);
   });
 });
