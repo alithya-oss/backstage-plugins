@@ -173,12 +173,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        type: 'ChunkEvent';
         token: string;
+        type: 'ChunkEvent';
       },
       {
-        type: 'ChunkEvent';
         token: string;
+        type: 'ChunkEvent';
       }
     >,
     z.ZodObject<
@@ -208,14 +208,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        name: string;
         type: 'ToolEvent';
+        name: string;
         id?: string | undefined;
       },
       {
         input: string;
-        name: string;
         type: 'ToolEvent';
+        name: string;
         id?: string | undefined;
       }
     >,
@@ -229,15 +229,15 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
+        output: string;
         type: 'ToolResultEvent';
         id: string;
-        output: string;
         isError: boolean;
       },
       {
+        output: string;
         type: 'ToolResultEvent';
         id: string;
-        output: string;
         isError: boolean;
       }
     >,
@@ -250,13 +250,13 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        type: 'ReasoningEvent';
         token: string;
+        type: 'ReasoningEvent';
         id?: string | undefined;
       },
       {
-        type: 'ReasoningEvent';
         token: string;
+        type: 'ReasoningEvent';
         id?: string | undefined;
       }
     >,
@@ -270,12 +270,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         type: 'DoneEvent';
-        finishReason: 'stop' | 'cancelled' | 'approval';
+        finishReason: 'stop' | 'approval' | 'cancelled';
         messageId: string;
       },
       {
         type: 'DoneEvent';
-        finishReason: 'stop' | 'cancelled' | 'approval';
+        finishReason: 'stop' | 'approval' | 'cancelled';
         messageId: string;
       }
     >,
