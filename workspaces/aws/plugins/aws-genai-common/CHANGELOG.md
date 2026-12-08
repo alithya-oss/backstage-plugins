@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.6.0
+
+### Minor Changes
+
+- b331965: Chat requests can declare the optional events they understand, and the stream can now carry the model's reasoning and an explicit end-of-run marker. Stored answers can keep reasoning, text and tool calls in the order they were produced.
+
 ## 0.5.0
 
 ### Minor Changes
