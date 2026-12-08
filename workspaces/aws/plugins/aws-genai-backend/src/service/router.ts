@@ -85,7 +85,9 @@ export async function createRouter(
     const abortController = new AbortController();
 
     const run: { reader?: ReadableStreamDefaultReader<ChatEvent> } = {};
-    request.on('close', () => {
+    // The response closes when the client disconnects; the request can close
+    // earlier, once its body is read.
+    response.on('close', () => {
       abortController.abort();
       // Ends the run's stream for whoever records it and releases the
       // conversation for its next run, even when the agent ignores the abort.
@@ -109,6 +111,13 @@ export async function createRouter(
 
     const reader = stream.getReader();
     run.reader = reader;
+    // The client may have left while the stream was being resolved, before
+    // there was a reader for the close handler to cancel.
+    if (abortController.signal.aborted) {
+      reader.cancel().catch(() => {});
+      response.end();
+      return;
+    }
 
     // Reasoning models can stay silent for long and proxies close an idle
     // stream. Clients ignore an SSE comment.

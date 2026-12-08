@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import http from 'http';
+import { AddressInfo } from 'net';
 import express from 'express';
 import request from 'supertest';
 import { ConfigReader } from '@backstage/config';
@@ -302,6 +304,40 @@ describe('older clients', () => {
     }
   });
 
+  it('cancels a run whose client left before the stream resolved', async () => {
+    const cancel = jest.fn();
+    let release: (s: ReadableStream) => void = () => {};
+    let started: () => void = () => {};
+    const ready = new Promise<void>(resolve => {
+      started = resolve;
+    });
+    stream.mockImplementation(() => {
+      started();
+      return new Promise(resolve => {
+        release = resolve;
+      });
+    });
+    const server = (await app()).listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const req = http.request({
+        port,
+        method: 'POST',
+        path: '/v1/chat',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      req.on('error', () => {});
+      req.end(JSON.stringify({ userMessage: 'x', agentName: 'general' }));
+      await ready;
+      req.destroy();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      release(new ReadableStream({ cancel }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(cancel).toHaveBeenCalledTimes(1);
+    } finally {
+      server.close();
+    }
+  });
   it('chats with only the historical fields and receives only historical events', async () => {
     stream.mockResolvedValue(runEvents());
     const response = await request(await app())
