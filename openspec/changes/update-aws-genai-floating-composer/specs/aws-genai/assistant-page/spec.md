@@ -6,7 +6,8 @@ The composer of the Assistant page and of the chat modal SHALL float over the
 bottom of the conversation, centered on the conversation column. It SHALL be
 narrower than the column by about four characters on each side, so the ends of
 the lines that scroll under it stay visible beside it. Its background SHALL be
-translucent and SHALL blur the conversation behind it. The conversation SHALL
+translucent and SHALL blur the conversation behind it. The notice under the
+composer SHALL stay readable over the conversation behind it. The conversation SHALL
 keep enough room below its last message that the message can be scrolled fully
 above the composer.
 
@@ -16,6 +17,11 @@ above the composer.
 - **THEN** the lines passing under the composer show through its background
   blurred, and about four characters of each line stay visible on both sides of
   it
+
+#### Scenario: Notice under the composer
+
+- **WHEN** conversation text scrolls behind the notice under the composer
+- **THEN** the notice keeps a blurred background of its own and stays readable
 
 #### Scenario: Last message stays reachable
 

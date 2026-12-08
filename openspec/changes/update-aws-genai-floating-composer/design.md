@@ -41,6 +41,12 @@ token, so light and dark themes keep their own color. Where `backdrop-filter` is
 not supported the background is simply translucent; the text behind stays
 readable as the composer is still mostly opaque.
 
+**The notice under the composer gets the same background.** The notice sits
+below the composer, outside its box, so text scrolling behind it collided with
+it. It becomes a centered pill with the composer's translucent, blurred
+background. Alternative: an opaque band across the bottom, which would hide the
+ends of the lines the inset keeps visible.
+
 **The shortcut calls `beginEdit()` on the last user message.** `Composer.tsx`
 passes an `onKeyDown` handler to `ComposerPrimitive.Input`. On a plain Up arrow,
 not during IME composition, with an empty composer and no run in flight, it
@@ -52,9 +58,11 @@ assistant-ui's experimental `unstable_useComposerInputHistory`, which recalls th
 text into the composer and sends it as a new message rather than a new version.
 It does not match the requested behavior and its API may change.
 
-**The edit field takes the focus when it opens.** `EditComposer`'s input gets
-`autoFocus`, so the keyboard user can type at once. This also focuses the field
-after a click on Edit.
+**The edit field takes the focus when it opens.** `EditComposer` focuses its
+input from an effect when it mounts, so the keyboard user can type at once. The
+form only opens on a user request, Edit or the Up arrow, so this does not move
+the focus unasked. The lint rule against `autoFocus` rules out the attribute
+itself. This also focuses the field after a click on Edit.
 
 ## Risks / Trade-offs
 
@@ -63,5 +71,5 @@ after a click on Edit.
   in the tasks covers light and dark.
 - [The shortcut steals the Up arrow from a user who wants to move the caret] → it
   acts only when the composer is empty, where the caret cannot move up.
-- [`autoFocus` on the edit field moves the focus away from the Edit button] → the
+- [Focusing the edit field moves the focus away from the Edit button] → the
   edit form is what the user asked for, and Cancel returns to the message.

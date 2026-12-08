@@ -14,5 +14,5 @@
 - [x] 3.1 Update the tests that find the stop control by the name "Cancel" to use "Stop", and assert Send is disabled for an empty prompt and replaced by Stop during a run
 - [x] 3.2 Assert the trigger is a button named "Ask the assistant" with no visible text, on the routes where it shows
 - [x] 3.3 In `workspaces/aws`: `yarn tsc`, `yarn lint` and `yarn test plugins/aws-genai/src/components` pass, and `yarn build:api-reports:only` shows no change
-- [ ] 3.4 Check the three controls in the dev app in light and dark themes
+- [x] 3.4 Check the three controls in the dev app in light and dark themes
 - [x] 3.5 Add a `patch` changeset for `@alithya-oss/backstage-plugins-aws-genai` that mentions the "Cancel" to "Stop" rename
