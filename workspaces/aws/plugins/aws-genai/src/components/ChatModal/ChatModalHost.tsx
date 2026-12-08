@@ -27,7 +27,7 @@ import {
   useApi,
   type AlertApi,
 } from '@backstage/core-plugin-api';
-import { Button } from '@backstage/ui';
+import { ButtonIcon } from '@backstage/ui';
 import { RiLoader4Line, RiSparklingLine } from '@remixicon/react';
 import { useLocation } from 'react-router-dom';
 import { chatModalApiRef, chatModalRequestKey } from '../../api';
@@ -111,20 +111,18 @@ export const ChatModalHost = () => {
   return (
     <>
       {surface && (
-        <Button
+        <ButtonIcon
           className={styles.trigger}
           variant="primary"
           aria-label="Ask the assistant"
-          iconStart={state.isRunning ? <RiLoader4Line /> : <RiSparklingLine />}
+          icon={state.isRunning ? <RiLoader4Line /> : <RiSparklingLine />}
           onPress={() =>
             api.open({
               surface,
               context: contextFromLocation(surface, location),
             })
           }
-        >
-          Ask
-        </Button>
+        />
       )}
       {request && (
         <LoadFailureBoundary alertApi={alertApi}>

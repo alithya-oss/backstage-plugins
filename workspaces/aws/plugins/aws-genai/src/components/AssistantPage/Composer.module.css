@@ -99,3 +99,14 @@
     text-align: center;
   }
 }
+
+/* Backstage UI styles its buttons in the components layer, so these overrides
+   sit in the later utilities layer and win whatever the load order. */
+@layer utilities {
+  .round {
+    border-radius: var(--bui-radius-full);
+  }
+  .stop {
+    color: var(--bui-fg-danger);
+  }
+}

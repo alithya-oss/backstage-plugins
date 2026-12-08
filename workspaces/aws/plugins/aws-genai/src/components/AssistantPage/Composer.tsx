@@ -15,7 +15,12 @@
  */
 import { ComposerPrimitive, useAuiState } from '@assistant-ui/react';
 import { Button, ButtonIcon, Text } from '@backstage/ui';
-import { RiAddLine, RiSendPlane2Line, RiToolsLine } from '@remixicon/react';
+import {
+  RiAddLine,
+  RiArrowUpLine,
+  RiStopCircleLine,
+  RiToolsLine,
+} from '@remixicon/react';
 import { ToolsPopover, type ComposerToolsProps } from './ComposerToolsPopover';
 import styles from './Composer.module.css';
 import { ModelSelector } from './ModelSelector';
@@ -32,7 +37,7 @@ export type ComposerProps = ComposerToolsProps & {
  * input over a bar with the tools ("+" and a chip with the enabled count), the
  * model selector and Send. Enter submits
  * and Shift-Enter inserts a newline, which is the primitive's default submit
- * mode. While a run is in flight the send control is replaced by a cancel
+ * mode. While a run is in flight the send control is replaced by a stop
  * control.
  */
 export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
@@ -89,16 +94,20 @@ export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
             <ModelSelector model={model} agentName={agentName} />
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
-                <Button variant="secondary" destructive>
-                  Cancel
-                </Button>
+                <ButtonIcon
+                  className={`${styles.round} ${styles.stop}`}
+                  variant="secondary"
+                  aria-label="Stop"
+                  icon={<RiStopCircleLine />}
+                />
               </ComposerPrimitive.Cancel>
             ) : (
               <ComposerPrimitive.Send asChild>
                 <ButtonIcon
+                  className={styles.round}
                   variant="primary"
                   aria-label="Send"
-                  icon={<RiSendPlane2Line />}
+                  icon={<RiArrowUpLine />}
                   isDisabled={isEmpty}
                 />
               </ComposerPrimitive.Send>

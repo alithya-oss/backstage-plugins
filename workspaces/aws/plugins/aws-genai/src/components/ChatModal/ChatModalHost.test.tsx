@@ -81,7 +81,8 @@ describe('ChatModalHost', () => {
     ]) {
       const { result } = setup(url);
       await result;
-      expect(await trigger()).toBeInTheDocument();
+      // Icon only: the accessible name is the label, not visible text.
+      expect(await trigger()).not.toHaveTextContent(/\S/);
       document.body.innerHTML = '';
     }
     for (const url of ['/other', '/aws-genai-assistant/general']) {
