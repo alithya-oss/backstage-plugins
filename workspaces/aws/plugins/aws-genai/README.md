@@ -6,10 +6,17 @@ This experimental Backstage plugin helps build generative AI assistants in a man
 
 Features:
 
-- Simple conversational chat interface
+- An Assistant page with a conversation history, streamed answers, tool calls,
+  cited sources, message editing and follow-up suggestions
+- A chat modal on the Search page, the catalog and entity pages
+- Tool calls that wait for the user's approval before they run
 - Configure multiple AI "agents" for specific purposes
 - Modular approach to providing agent implementations
-- Provide "tools" to agents through Backstage extensions
+- Provide "tools" to agents through the Backstage actions registry
+
+The historical chat page at `/aws-genai/:agentName` is deprecated in favour of the
+Assistant page. See
+[Moving from the deprecated chat page](../../docs/genai/assistant-page.md#moving-from-the-deprecated-chat-page).
 
 [See here](https://www.youtube.com/watch?v=DCXzCrIDOAs) for the BackstageCon NA 2024 session where this idea is presented.
 
@@ -38,7 +45,7 @@ To explore support for other models/providers please raise a GitHub issue.
 
 ## Installation
 
-NOTE: This guide will use the provided LangGraph implementation. To implement your own agent type see [Extending](#extending).
+NOTE: This guide will use the provided LangGraph implementation. To implement your own agent type see [Agent implementation](../../docs/genai/agent-types.md).
 
 This guide assumes that you are familiar with the general [Getting Started](https://backstage.io/docs/getting-started/) documentation and have assumes you have an existing Backstage application.
 
@@ -90,13 +97,13 @@ export default createApp({
 });
 ```
 
-The chat page is mounted at `/aws-genai/:agentName`. Override the path from
-`app-config.yaml` if you prefer another one:
+The Assistant page is mounted at `/aws-genai-assistant/:agentName`. Override the
+path from `app-config.yaml` if you prefer another one:
 
 ```yaml
 app:
   extensions:
-    - page:aws-genai:
+    - page:aws-genai/assistant:
         config:
           path: /assistant/:agentName
 ```
@@ -106,42 +113,43 @@ The plugin does not contribute a sidebar entry: the route carries an
 link to a concrete agent path from your app's nav content, for example:
 
 ```tsx
-<SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
+<SidebarItem
+  icon={AssistantIcon}
+  to="aws-genai-assistant/general"
+  text="Assistant"
+/>
 ```
 
 ### Assistant page
 
-A second chat page, built with Assistant UI, is mounted per agent at
-`/aws-genai-assistant/:agentName` next to the historical page. It is laid out
-like the Software Catalog page: a header with the agent name and a **New chat**
-button, a filter column on the left (search, an
-All/Pinned filter and the conversations grouped by recency with rename, pin and
-delete), and the conversation without a card, centered on the page background (your messages as pills, the
-answers as plain markdown) under a plain title header, and a floating composer at its bottom, with a **+**
-popover for the grouped tools and search indexes and their per-tool switches. A
-model selector next to Send shows the model name; its popover shows the agent and
-the model status with an opt-in connection check. The chat modal has the same
-selector in its composer and a status chip in its header. Answers render as GitHub-flavoured
-markdown (code blocks have syntax highlighting and a copy button) and each completed answer can be copied or
-downloaded as a `.md` file; **Download conversation** saves the whole conversation.
-Reasoning, text and tool calls stream in the order the agent produced them. Tool
-cards show the tool's title and Running, Failed or Done, reasoning (when the
-agent turns it on) folds once the answer starts, and **Cancel** keeps what had
-arrived, marked Stopped. A tool call that needs approval shows Approve and Deny
-and the run continues from the answer. **Edit** on a sent message and
-**Regenerate** on an answer start a new version of the conversation, with a
-picker to switch between versions. The deprecated `AgentChatPage` export of
-the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
-contributes none because the routes need an agent name:
+The Assistant page, built with Assistant UI, is laid out like the Software
+Catalog page: a header with the agent name and a **New chat** button, a filter
+column on the left (search, an All/Pinned filter and the conversations grouped by
+recency with rename, pin and delete), and the conversation centered on the page
+background (your messages as pills, the answers as plain markdown). The composer
+floats at the bottom, inset from the conversation and translucent, with a **+**
+popover for the grouped tools and search indexes and their per-tool switches, a
+read-only model selector and a round **Send** button, replaced by a red **Stop**
+button while an answer streams. Answers render as GitHub-flavoured markdown (code
+blocks have syntax highlighting and a copy button) and can be copied or
+downloaded; **Download conversation** saves the whole conversation.
 
-```tsx
-<SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
-<SidebarItem
-  icon={AssistantIcon}
-  to="aws-genai-assistant/general"
-  text="Assistant UI"
-/>
-```
+Reasoning, text and tool calls stream in the order the agent produced them, and
+answers list the sources their tools found. A tool call that needs approval shows
+Approve and Deny and the run continues from the answer. **Edit** on a sent
+message (or the Up arrow in the empty composer) and **Regenerate** on an answer
+start a new version of the conversation, with a picker to switch between versions.
+The deprecated `AgentChatPage` export of the old frontend system renders the same
+page.
+
+### Deprecated chat page
+
+The historical chat page at `/aws-genai/:agentName` still works and shows a notice
+that it is deprecated, with a link to the Assistant page of the same agent. It
+will be removed in a future release. Point your sidebar at
+`aws-genai-assistant/<agent>` and switch the old page off with
+`page:aws-genai: false` under `app.extensions`. The backend, the agents and the
+stored conversations are shared, so nothing else changes.
 
 The search indexes offered in the tools popover come from the optional
 `genai.search.indexes` block (`type`, `title`, `actions`). Unset, the page offers
@@ -206,7 +214,7 @@ Start the Backstage application:
 yarn start
 ```
 
-Access the application in your browser and select the "Chat Assistant" option in the menu. Ask a general question like "What is Terraform?".
+Access the application in your browser and select the "Assistant" option in the menu. Ask a general question like "What is Terraform?".
 
 ### Registering actions
 
@@ -345,10 +353,13 @@ The full documentation for this plugin is published with TechDocs from
 [`workspaces/aws/docs/genai`](../../docs/genai/index.md):
 
 1. Installation: install and configure the plugin and your first agent. [See here](../../docs/genai/installation.md).
+1. Assistant page: the chat page, and how to move from the deprecated one. [See here](../../docs/genai/assistant-page.md).
+1. Chat modal: ask the assistant from the Search page, the catalog and entity pages. [See here](../../docs/genai/chat-modal.md).
 1. Actions and tools: give agents access to Backstage data. [See here](../../docs/genai/actions-and-tools.md).
 1. LangGraph agent: full configuration reference for the provided agent implementation. [See here](../../docs/genai/langgraph-agent.md).
 1. Prompting tips: Various tips on how to configure the agent system prompt. [See here](../../docs/genai/prompting-tips.md).
 1. Agent implementation: Provide an implementation for how an agent responds to prompts. [See here](../../docs/genai/agent-types.md).
+1. Architecture: how the packages fit together, with LikeC4 diagrams. [See here](../../docs/architecture/index.md).
 
 ## Provenance and attribution
 

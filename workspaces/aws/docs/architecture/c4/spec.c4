@@ -1,0 +1,71 @@
+// Vocabulary of the AWS GenAI plugins architecture.
+specification {
+  element actor {
+    notation "Person"
+    style {
+      shape person
+      color green
+    }
+  }
+  element system {
+    notation "Software system"
+  }
+  element external {
+    notation "External system"
+    style {
+      color gray
+    }
+  }
+  element webapp {
+    notation "Web application"
+    style {
+      shape browser
+    }
+  }
+  element backend {
+    notation "Backend"
+  }
+  element plugin {
+    notation "Backstage plugin"
+    style {
+      color indigo
+    }
+  }
+  element module {
+    notation "Backend module"
+    style {
+      color sky
+    }
+  }
+  element library {
+    notation "Library package"
+    style {
+      color muted
+    }
+  }
+  element component {
+    notation "Component"
+    style {
+      shape component
+    }
+  }
+  element database {
+    notation "Database"
+    style {
+      shape storage
+      color amber
+    }
+  }
+
+  relationship streams {
+    technology "HTTP, server-sent events"
+    line solid
+  }
+  relationship registers {
+    line dotted
+    color muted
+  }
+
+  tag deprecated
+  tag optional
+}

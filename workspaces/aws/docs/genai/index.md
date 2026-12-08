@@ -6,10 +6,18 @@ This experimental Backstage plugin helps build generative AI assistants in a man
 
 Features:
 
-- Simple conversational chat interface
+- An Assistant page with a conversation history, streamed answers, tool calls,
+  cited sources, message editing and follow-up suggestions
+- A chat modal on the Search page, the catalog and entity pages, which sends the
+  page as context
+- Tool calls that wait for the user's approval before they run
 - Configure multiple AI "agents" for specific purposes
 - Modular approach to providing agent implementations
-- Provide "tools" to agents through Backstage extensions
+- Provide "tools" to agents through the Backstage actions registry, including web
+  search with Brave or Amazon Bedrock AgentCore
+
+The historical chat page at `/aws-genai/:agentName` is deprecated. See
+[Moving from the deprecated chat page](assistant-page.md#moving-from-the-deprecated-chat-page).
 
 [See here](https://www.youtube.com/watch?v=DCXzCrIDOAs) for the BackstageCon NA 2024 session where this idea is presented.
 
@@ -38,19 +46,23 @@ To explore support for other models/providers please raise a GitHub issue.
 
 ## Packages
 
-| Package                                                    | Description                                             |
-| ---------------------------------------------------------- | ------------------------------------------------------- |
-| `@alithya-oss/backstage-plugins-aws-genai`                 | Frontend plugin providing the chat assistant page       |
-| `@alithya-oss/backstage-plugins-aws-genai-backend`         | Backend plugin exposing the agent API                   |
-| `@alithya-oss/backstage-plugins-aws-genai-node`            | Node library with the extension points and agent types  |
-| `@alithya-oss/backstage-plugins-aws-genai-common`          | Types shared between the frontend and the backend       |
-| `@alithya-oss/backstage-plugins-aws-genai-agent-langgraph` | LangGraph based agent implementation used by this guide |
+| Package                                                                        | Description                                                 |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `@alithya-oss/backstage-plugins-aws-genai`                                     | Frontend plugin providing the Assistant page and chat modal |
+| `@alithya-oss/backstage-plugins-aws-genai-backend`                             | Backend plugin exposing the agent API                       |
+| `@alithya-oss/backstage-plugins-aws-genai-node`                                | Node library with the extension points and agent types      |
+| `@alithya-oss/backstage-plugins-aws-genai-common`                              | Types shared between the frontend and the backend           |
+| `@alithya-oss/backstage-plugins-aws-genai-agent-langgraph`                     | LangGraph based agent implementation used by this guide     |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search`         | Web search action backed by the Brave Search API            |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search` | Web search action backed by Amazon Bedrock AgentCore        |
 
 ## Documentation
 
 1. [Installation](installation.md): install and configure the plugin and your first agent.
-1. [Actions and tools](actions-and-tools.md): give agents access to Backstage data and let agents talk to each other.
+1. [Assistant page](assistant-page.md): the chat page, and how to move from the deprecated one.
 1. [Chat modal](chat-modal.md): ask the assistant from the Search page, the catalog and entity pages.
+1. [Actions and tools](actions-and-tools.md): give agents access to Backstage data and let agents talk to each other.
+1. [Architecture](../architecture/index.md): how the packages fit together, with LikeC4 diagrams.
 1. [LangGraph agent](langgraph-agent.md): full configuration reference for the provided agent implementation.
 1. [Prompting tips](prompting-tips.md): various tips on how to configure the agent system prompt.
 1. [Agent implementation](agent-types.md): provide an implementation for how an agent responds to prompts.
