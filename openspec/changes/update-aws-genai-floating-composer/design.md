@@ -47,6 +47,10 @@ it. It becomes a centered pill with the composer's translucent, blurred
 background. Alternative: an opaque band across the bottom, which would hide the
 ends of the lines the inset keeps visible.
 
+**The scroll-to-bottom arrow sits further above the composer.** Its gap grows
+from `--bui-space-2` to `--bui-space-6`, so it no longer crowds the composer's
+top edge now that the text behind the composer shows through.
+
 **The shortcut calls `beginEdit()` on the last user message.** `Composer.tsx`
 passes an `onKeyDown` handler to `ComposerPrimitive.Input`. On a plain Up arrow,
 not during IME composition, with an empty composer and no run in flight, it

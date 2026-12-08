@@ -78,7 +78,8 @@
     bottom: 100%;
     left: 50%;
     display: flex;
-    margin-bottom: var(--bui-space-2);
+    /* Clear of the composer, so the arrow does not crowd its top edge. */
+    margin-bottom: var(--bui-space-6);
     transform: translateX(-50%);
   }
   .scrollToBottom {

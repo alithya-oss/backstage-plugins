@@ -3,6 +3,7 @@
 - [x] 1.1 In `Thread.module.css`, set `.floatingInner` to `width: calc(min(48rem, 100%) - 8ch)`, keeping it centered
 - [x] 1.2 In `Composer.module.css`, make `.root` translucent with `color-mix` on `--bui-bg-neutral-1` and add `backdrop-filter: blur(12px)`
 - [x] 1.3 Give the notice under the composer the same translucent, blurred background, as a pill, so it stays readable over the conversation
+- [x] 1.4 Raise the scroll-to-bottom arrow to `--bui-space-6` above the composer
 
 ## 2. Up arrow edits the last message
 
