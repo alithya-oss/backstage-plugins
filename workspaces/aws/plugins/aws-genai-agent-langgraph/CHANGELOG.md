@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai-agent-langgraph
 
+## 0.9.0
+
+### Minor Changes
+
+- fa01ee1: The LangGraph agent can propose follow-up prompts after an answer, using the agent's model or another model of the same provider.
+
+### Patch Changes
+
+- Updated dependencies [fa01ee1]
+- Updated dependencies [fa01ee1]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.8.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.7.0
+
 ## 0.8.0
 
 ### Minor Changes
