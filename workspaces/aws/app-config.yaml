@@ -186,6 +186,10 @@ genai:
   chat:
     # Expose the button that shows which tools an agent called
     showInformation: true
+    # Longest tool result streamed to the browser and stored, in bytes (default 65536)
+    maxToolOutputBytes: 65536
+    # Most reasoning characters stored per answer (default 16000)
+    maxReasoningChars: 16000
   # Chat modal opened from the search page, the catalog and entity pages
   chatModal:
     enabled: true
@@ -230,6 +234,13 @@ genai:
       langgraph:
         # Prune message history based on the context window of the chosen model
         messagesMaxTokens: 150000
+        # Show the model's reasoning above its answers. Off by default. Bedrock
+        # supports it for Claude models only, and needs maxTokens greater than
+        # budgetTokens; see docs/genai/langgraph-agent.md#reasoning.
+        # maxTokens: 8000
+        # reasoning:
+        #   enabled: true
+        #   budgetTokens: 4000
         # Requires credentials with Amazon Bedrock access for this model.
         # Replace with the `openai` or `ollama` block to use another provider.
         bedrock:

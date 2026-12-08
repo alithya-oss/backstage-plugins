@@ -99,6 +99,14 @@ function setup(
 }
 
 const flush = () => act(async () => {});
+/** Lets the batched fragments of one frame apply. */
+const frame = () =>
+  act(
+    () =>
+      new Promise<void>(resolve =>
+        window.requestAnimationFrame(() => resolve()),
+      ),
+  );
 
 describe('useAssistantThread', () => {
   it('appends a submitted prompt, starts a run with its scope, and rejects blank prompts', async () => {
@@ -129,6 +137,7 @@ describe('useAssistantThread', () => {
         enabledActions: ['search-catalog'],
         enabledSearchIndexes: ['software-catalog'],
         toolResults: true,
+        features: ['toolResults', 'reasoning', 'done'],
       },
       expect.any(AbortSignal),
     );
@@ -169,12 +178,21 @@ describe('useAssistantThread', () => {
 
     await act(async () => {
       stream.push({ type: 'ResponseEvent', sessionId: 'session-1' });
+      stream.push({ type: 'ReasoningEvent', token: 'Think' });
+      stream.push({ type: 'ReasoningEvent', token: 'ing' });
       stream.push({ type: 'ChunkEvent', token: 'Hel' });
     });
     await flush();
     expect(result.current.sessionId).toBe('session-1');
+    // Fragments wait for the next frame, then apply together.
+    expect(result.current.turns[1].text).toBe('');
+    await frame();
     expect(result.current.turns[1]).toMatchObject({
       text: 'Hel',
+      parts: [
+        { type: 'reasoning', text: 'Thinking' },
+        { type: 'text', text: 'Hel' },
+      ],
       status: { type: 'running' },
     });
 
@@ -188,6 +206,7 @@ describe('useAssistantThread', () => {
       });
     });
     await flush();
+    // A tool call applies the buffered text first, so the order holds.
     expect(result.current.turns[1].text).toBe('Hello');
     expect(result.current.turns[1].invocations).toEqual([
       { id: 't1', name: 'search-catalog', input: '{"term":"x"}' },
@@ -214,9 +233,18 @@ describe('useAssistantThread', () => {
     expect(result.current.turns[1].status).toEqual({ type: 'running' });
 
     await act(async () => {
+      stream.push({ type: 'ChunkEvent', token: '\n\nFound it.' });
+      stream.push({ type: 'DoneEvent', finishReason: 'stop', messageId: 'm' });
       stream.close();
       await run;
     });
+    expect(result.current.turns[1].text).toBe('Hello\n\nFound it.');
+    expect(result.current.turns[1].parts).toEqual([
+      { type: 'reasoning', text: 'Thinking' },
+      { type: 'text', text: 'Hello' },
+      { type: 'tool-call', id: 't1' },
+      { type: 'text', text: 'Found it.' },
+    ]);
     expect(result.current.isRunning).toBe(false);
     expect(result.current.turns[1].status).toEqual({ type: 'complete' });
     expect(result.current.error).toBeUndefined();
@@ -228,6 +256,22 @@ describe('useAssistantThread', () => {
     });
     expect(chatStream.mock.calls[1][0].sessionId).toBe('session-1');
     act(() => result.current.startNewConversation());
+  });
+
+  it('marks a stream that ends without a done event as interrupted', async () => {
+    const stream = createStream();
+    stream.push({ type: 'ChunkEvent', token: 'Half an' });
+    stream.close();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+    await act(async () => {
+      await result.current.adapter.onNew(append('hi'));
+    });
+    expect(result.current.turns[1]).toMatchObject({
+      text: 'Half an',
+      status: { type: 'error' },
+    });
+    expect(result.current.isRunning).toBe(false);
   });
 
   it('drops a submit while a run is active', async () => {
@@ -250,7 +294,7 @@ describe('useAssistantThread', () => {
     });
   });
 
-  it('cancels a run: aborts, drops the partial turn, and survives the resync', async () => {
+  it('cancels a run: aborts, keeps the partial turn as stopped, and survives the resync', async () => {
     const stream = createStream();
     const chatStream = jest.fn().mockReturnValue(stream.iterable);
     const { result } = setup(chatStream);
@@ -270,11 +314,18 @@ describe('useAssistantThread', () => {
 
     expect(signal.aborted).toBe(true);
     expect(result.current.isRunning).toBe(false);
-    expect(result.current.turns.map(t => t.role)).toEqual(['user']);
+    // The fragment still buffered when Stop was pressed is kept too.
+    expect(result.current.turns[1]).toMatchObject({
+      text: 'part',
+      status: { type: 'cancelled' },
+    });
 
-    // The runtime hands back its stale list: the removed turn stays removed.
+    // The runtime hands back its stale list: the stopped turn stays stopped.
     act(() => result.current.adapter.setMessages!(staleList));
-    expect(result.current.turns.map(t => t.role)).toEqual(['user']);
+    expect(result.current.turns.map(t => t.status?.type)).toEqual([
+      undefined,
+      'cancelled',
+    ]);
 
     // And the user can submit again.
     chatStream.mockReturnValue(createStream().iterable);
@@ -347,11 +398,29 @@ describe('useAssistantThread', () => {
         toAssistantTurns([
           { role: 'user', content: 'q' },
           { role: 'assistant', content: 'a', interrupted: true },
+          { role: 'user', content: 'q2' },
+          {
+            role: 'assistant',
+            content: 'b',
+            parts: [
+              { type: 'reasoning', text: 'r' },
+              { type: 'tool-call', id: 't1', name: 'x', input: '{}' },
+              { type: 'text', text: 'b' },
+            ],
+          },
         ]),
         'stored-session',
       ),
     );
     expect(result.current.turns[1].status?.type).toBe('error');
+    expect(result.current.turns[3]).toMatchObject({
+      invocations: [{ id: 't1', name: 'x', input: '{}' }],
+      parts: [
+        { type: 'reasoning', text: 'r' },
+        { type: 'tool-call', id: 't1' },
+        { type: 'text', text: 'b' },
+      ],
+    });
 
     await act(async () => {
       result.current.adapter.onNew(append('next'));

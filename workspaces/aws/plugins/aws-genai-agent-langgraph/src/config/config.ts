@@ -21,6 +21,8 @@ import {
   LangGraphAgentLangFuseConfig,
   LangGraphAgentOllamaConfig,
   LangGraphAgentOpenAIConfig,
+  LangGraphAgentReasoningConfig,
+  LangGraphReasoningEffort,
   SharedLangGraphAgentConfig,
 } from './types';
 
@@ -56,15 +58,99 @@ export function readLangGraphAgentConfig(
 ): LangGraphAgentConfig {
   const config = agentConfig.getConfig('langgraph');
 
-  return {
+  const result: LangGraphAgentConfig = {
     messagesMaxTokens: config.getNumber('messagesMaxTokens'),
     maxTokens: config.getOptionalNumber('maxTokens'),
     temperature: config.getOptionalNumber('temperature'),
     topP: config.getOptionalNumber('topP'),
+    reasoning: readLangGraphAgentReasoningConfig(config),
     bedrock: readLangGraphAgentBedrockConfig(config),
     openai: readLangGraphAgentOpenAIConfig(config),
     ollama: readLangGraphAgentOllamaConfig(config),
   };
+  validateReasoningConfig(result);
+  return result;
+}
+
+const MIN_BUDGET_TOKENS = 1024;
+export const DEFAULT_BUDGET_TOKENS = 4000;
+const EFFORTS: readonly LangGraphReasoningEffort[] = ['low', 'medium', 'high'];
+
+export function readLangGraphAgentReasoningConfig(
+  agentConfig: Config,
+): LangGraphAgentReasoningConfig | undefined {
+  const config = agentConfig.getOptionalConfig('reasoning');
+  if (!config) {
+    return undefined;
+  }
+  const effort = config.getOptionalString('effort');
+  if (effort !== undefined && !EFFORTS.includes(effort as any)) {
+    throw new Error(
+      `reasoning.effort must be one of ${EFFORTS.join(', ')}, got '${effort}'`,
+    );
+  }
+  return {
+    enabled: config.getOptionalBoolean('enabled') ?? false,
+    budgetTokens: config.getOptionalNumber('budgetTokens'),
+    effort: effort as LangGraphReasoningEffort | undefined,
+  };
+}
+
+/**
+ * Rejects a reasoning setup the model provider cannot honour, so the agent
+ * fails at startup with a clear message instead of at the first request.
+ */
+export function validateReasoningConfig(config: LangGraphAgentConfig) {
+  const reasoning = config.reasoning;
+  if (!reasoning?.enabled) {
+    return;
+  }
+  const { bedrock, openai, ollama } = config;
+  if (bedrock) {
+    if (!/anthropic|claude/i.test(bedrock.modelId)) {
+      throw new Error(
+        `reasoning is only supported for Claude models on Amazon Bedrock, not '${bedrock.modelId}'`,
+      );
+    }
+    if (reasoning.effort) {
+      throw new Error(
+        'reasoning.effort is not supported on Amazon Bedrock, use reasoning.budgetTokens',
+      );
+    }
+    const budget = reasoning.budgetTokens ?? DEFAULT_BUDGET_TOKENS;
+    if (budget < MIN_BUDGET_TOKENS) {
+      throw new Error(
+        `reasoning.budgetTokens must be at least ${MIN_BUDGET_TOKENS}`,
+      );
+    }
+    if (config.maxTokens === undefined || config.maxTokens <= budget) {
+      throw new Error(
+        `maxTokens must be set and greater than reasoning.budgetTokens (${budget}) when reasoning is enabled`,
+      );
+    }
+    if (config.temperature !== undefined && config.temperature !== 1) {
+      throw new Error(
+        'temperature must be 1, or left unset, when reasoning is enabled on Amazon Bedrock',
+      );
+    }
+    if (config.topP !== undefined && config.topP < 0.95) {
+      throw new Error(
+        'topP must be at least 0.95, or left unset, when reasoning is enabled on Amazon Bedrock',
+      );
+    }
+  } else if (openai) {
+    if (reasoning.budgetTokens !== undefined) {
+      throw new Error(
+        'reasoning.budgetTokens is not supported for OpenAI, use reasoning.effort',
+      );
+    }
+  } else if (ollama) {
+    if (reasoning.budgetTokens !== undefined || reasoning.effort) {
+      throw new Error(
+        'reasoning.budgetTokens and reasoning.effort are not supported for Ollama',
+      );
+    }
+  }
 }
 
 export function readLangGraphAgentBedrockConfig(

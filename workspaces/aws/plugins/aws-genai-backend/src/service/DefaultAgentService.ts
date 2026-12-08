@@ -28,6 +28,8 @@ import { Toolkit } from '../tools/Toolkit';
 import { CompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
 import {
   readAgentsConfig,
+  readChatLimits,
+  ChatLimits,
   readChatContextAnnotations,
   readSearchIndexes,
   SearchIndexConfig,
@@ -53,6 +55,12 @@ import {
 import { SessionStore } from '../database';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { recordTurns } from './recordTurns';
+import {
+  DEFAULT_MAX_REASONING_CHARS,
+  DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+  limitToolOutputs,
+  onSettled,
+} from './limits';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { createChatContextResolver } from './chatContext';
@@ -78,7 +86,14 @@ export class DefaultAgentService implements AgentService {
       context: ChatContext,
       credentials: BackstageCredentials,
     ) => Promise<string | undefined>,
+    private readonly limits: ChatLimits = {
+      maxToolOutputBytes: DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+      maxReasoningChars: DEFAULT_MAX_REASONING_CHARS,
+    },
   ) {}
+
+  /** Sessions with a run in flight; a second run on one is refused. */
+  private readonly inFlight = new Set<string>();
 
   static async fromConfig(
     config: Config,
@@ -147,6 +162,7 @@ export class DefaultAgentService implements AgentService {
             contextAnnotations: readChatContextAnnotations(config),
           })
         : undefined,
+      readChatLimits(config),
     );
 
     return service;
@@ -213,53 +229,79 @@ export class DefaultAgentService implements AgentService {
       session = sessionResult;
     }
 
-    // Shown to the model for this run only. Turns and titles keep the raw
-    // user message.
-    const runContext =
-      context && this.resolveContext
-        ? await this.resolveContext(context, credentials)
-        : undefined;
-
-    const stream = await agent.stream(
-      userMessage,
-      session.sessionId,
-      newSession,
-      this.getPeerAgentTools(),
-      {
-        userEntityRef,
-        credentials,
-        signal,
-        ...(runContext !== undefined && { runContext }),
-        ...(enabledActions !== undefined && { enabledActions }),
-        ...(enabledSearchIndexes && {
-          searchScope: {
-            indexes: this.searchIndexes,
-            enabledIndexes: enabledSearchIndexes,
-          },
-        }),
-      },
-    );
-
-    // Only an authenticated end user's conversations are kept.
-    if (credentials.principal.type !== 'user') {
-      return stream;
+    // One run at a time per conversation: the checkpoint and the stored turns
+    // would interleave otherwise.
+    if (this.inFlight.has(session.sessionId)) {
+      throw new ConflictError(
+        `Session ${session.sessionId} already has a run in flight`,
+      );
     }
+    this.inFlight.add(session.sessionId);
+    const release = () => {
+      this.inFlight.delete(session.sessionId);
+    };
 
-    return recordTurns(
-      stream,
-      userMessage,
-      turns =>
-        this.sessionStore.appendTurns(
-          agentName,
-          session.sessionId,
-          principal,
-          turns,
+    try {
+      // Shown to the model for this run only. Turns and titles keep the raw
+      // user message.
+      const runContext =
+        context && this.resolveContext
+          ? await this.resolveContext(context, credentials)
+          : undefined;
+
+      const agentStream = await agent.stream(
+        userMessage,
+        session.sessionId,
+        newSession,
+        this.getPeerAgentTools(),
+        {
+          userEntityRef,
+          credentials,
+          signal,
+          ...(runContext !== undefined && { runContext }),
+          ...(enabledActions !== undefined && { enabledActions }),
+          ...(enabledSearchIndexes && {
+            searchScope: {
+              indexes: this.searchIndexes,
+              enabledIndexes: enabledSearchIndexes,
+            },
+          }),
+        },
+      );
+
+      const stream = limitToolOutputs(
+        agentStream,
+        this.limits.maxToolOutputBytes,
+      );
+
+      // Only an authenticated end user's conversations are kept.
+      if (credentials.principal.type !== 'user') {
+        return onSettled(stream, release);
+      }
+
+      return onSettled(
+        recordTurns(
+          stream,
+          userMessage,
+          turns =>
+            this.sessionStore.appendTurns(
+              agentName,
+              session.sessionId,
+              principal,
+              turns,
+            ),
+          error =>
+            this.logger.error(
+              `Failed to store turns of session ${session.sessionId}: ${error}`,
+            ),
+          { maxReasoningChars: this.limits.maxReasoningChars },
         ),
-      error =>
-        this.logger.error(
-          `Failed to store turns of session ${session.sessionId}: ${error}`,
-        ),
-    );
+        release,
+      );
+    } catch (e) {
+      release();
+      throw e;
+    }
   }
 
   async getConversations(options: {

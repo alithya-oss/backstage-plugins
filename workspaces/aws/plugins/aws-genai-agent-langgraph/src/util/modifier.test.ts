@@ -15,6 +15,7 @@
  */
 import {
   AIMessage,
+  ToolMessage,
   HumanMessage,
   SystemMessage,
 } from '@langchain/core/messages';
@@ -87,5 +88,36 @@ describe('createPromptModifier', () => {
     expect(result).toHaveLength(2);
     expect(result[0].content).toContain('CTX CTX');
     expect(result[1].content).toBe('latest');
+  });
+
+  it('counts reasoning and ignores signatures and tool blocks, and never cuts a tool-use pair', async () => {
+    const system = new SystemMessage('system');
+    const oldHuman = new HumanMessage('old question '.repeat(60));
+    const toolUse = new AIMessage({
+      content: [
+        {
+          type: 'reasoning_content',
+          reasoningText: { text: 'thinking '.repeat(5), signature: 'sig' },
+        } as any,
+        { type: 'tool_use', id: 't1', name: 'x', input: {} } as any,
+      ],
+      tool_calls: [{ id: 't1', name: 'x', args: {} }],
+    });
+    const toolResult = new ToolMessage({ content: 'ok', tool_call_id: 't1' });
+    const answer = new AIMessage('done');
+    const latest = new HumanMessage('latest');
+
+    const all = await createPromptModifier(10000)({
+      messages: [system, oldHuman, toolUse, toolResult, answer, latest],
+    });
+    expect(all).toHaveLength(6);
+
+    // A budget that only fits the last turn must not leave the tool result
+    // behind without its tool use.
+    const trimmed = await createPromptModifier(130)({
+      messages: [system, oldHuman, toolUse, toolResult, answer, latest],
+    });
+    expect(trimmed).toEqual([system, latest]);
+    expect(trimmed.some(m => m instanceof ToolMessage)).toBe(false);
   });
 });

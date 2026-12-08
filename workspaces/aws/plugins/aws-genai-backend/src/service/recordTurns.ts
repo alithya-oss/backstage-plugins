@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
+import { DEFAULT_MAX_REASONING_CHARS } from './limits';
 import {
   ChatEvent,
+  ConversationPart,
   ConversationTurn,
   ToolInvocation,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
@@ -27,18 +29,25 @@ import {
  * Nothing is persisted for a run that ended before any reply text arrived. A
  * run that failed, or was cancelled, after some text is persisted with its
  * reply marked interrupted. `persist` is never allowed to fail the run.
+ *
+ * The assistant turn keeps the order in which the run produced reasoning, text
+ * and tool calls. Reasoning is stored up to `maxReasoningChars` per turn.
  */
 export function recordTurns(
   source: ReadableStream<ChatEvent>,
   prompt: string,
   persist: (turns: ConversationTurn[]) => Promise<void>,
   onPersistError: (error: unknown) => void,
+  options: { maxReasoningChars?: number } = {},
 ): ReadableStream<ChatEvent> {
+  const { maxReasoningChars = DEFAULT_MAX_REASONING_CHARS } = options;
   const reader = source.getReader();
   let reply = '';
   let failed = false;
   let settled = false;
+  const parts: ConversationPart[] = [];
   const invocations: ToolInvocation[] = [];
+  let reasoningChars = 0;
 
   const settle = async (aborted: boolean) => {
     if (settled) {
@@ -52,6 +61,7 @@ export function recordTurns(
     if (invocations.length > 0) {
       assistant.toolInvocations = invocations;
     }
+    assistant.parts = parts;
     if (failed || aborted) {
       assistant.interrupted = true;
     }
@@ -64,21 +74,58 @@ export function recordTurns(
 
   const observe = (event: ChatEvent) => {
     switch (event.type) {
-      case 'ChunkEvent':
+      case 'ChunkEvent': {
         reply += event.token;
+        const last = parts[parts.length - 1];
+        if (last?.type === 'text') {
+          last.text += event.token;
+        } else {
+          // The break that separates two answer segments belongs to `reply`,
+          // not to the start of a part.
+          const text = event.token.replace(/^\n+/, '');
+          if (text) {
+            parts.push({ type: 'text', text });
+          }
+        }
         break;
-      case 'ToolEvent':
-        invocations.push({
+      }
+      case 'ReasoningEvent': {
+        const room = maxReasoningChars - reasoningChars;
+        if (room <= 0 || !event.token) {
+          break;
+        }
+        const token = event.token.slice(0, room);
+        reasoningChars += token.length;
+        const last = parts[parts.length - 1];
+        if (last?.type === 'reasoning') {
+          last.text += token;
+        } else {
+          parts.push({ type: 'reasoning', text: token });
+        }
+        break;
+      }
+      case 'ToolEvent': {
+        const invocation: ToolInvocation = {
           id: event.id ?? `tool-${invocations.length + 1}`,
           name: event.name,
           input: event.input,
-        });
+        };
+        invocations.push(invocation);
+        parts.push({ type: 'tool-call', ...invocation });
         break;
+      }
       case 'ToolResultEvent': {
         const invocation = invocations.find(i => i.id === event.id);
         if (invocation) {
           invocation.output = event.output;
           invocation.isError = event.isError;
+          const part = parts.find(
+            p => p.type === 'tool-call' && p.id === event.id,
+          );
+          if (part?.type === 'tool-call') {
+            part.output = event.output;
+            part.isError = event.isError;
+          }
         }
         break;
       }

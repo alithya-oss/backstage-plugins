@@ -20,6 +20,10 @@ import {
   GenAIConfig,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { Config } from '@backstage/config';
+import {
+  DEFAULT_MAX_REASONING_CHARS,
+  DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+} from '../service/limits';
 
 /**
  * A Backstage search index and the registry actions that read it.
@@ -76,6 +80,36 @@ export function readChatContextAnnotations(config: Config): string[] {
       'chatModal.contextAnnotations',
     ) ?? []
   );
+}
+
+/** Size limits for what a run streams and stores. */
+export interface ChatLimits {
+  maxToolOutputBytes: number;
+  maxReasoningChars: number;
+}
+
+/**
+ * Reads `genai.chat.maxToolOutputBytes` and `genai.chat.maxReasoningChars`,
+ * which must be positive whole numbers.
+ */
+export function readChatLimits(config: Config): ChatLimits {
+  const read = (key: string, fallback: number) => {
+    const value = getRootConfig(config)?.getOptionalNumber(`chat.${key}`);
+    if (value === undefined) {
+      return fallback;
+    }
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`genai.chat.${key} must be a positive whole number`);
+    }
+    return value;
+  };
+  return {
+    maxToolOutputBytes: read(
+      'maxToolOutputBytes',
+      DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+    ),
+    maxReasoningChars: read('maxReasoningChars', DEFAULT_MAX_REASONING_CHARS),
+  };
 }
 
 export function readAgentsConfig(rootConfig: Config): AgentConfig[] {

@@ -21,10 +21,12 @@ import {
   useAuiState,
 } from '@assistant-ui/react';
 import { Text } from '@backstage/ui';
+import type { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { RiArrowDownLine, RiLoader4Line } from '@remixicon/react';
 import { MessageActions } from './MessageActions';
 import { MarkdownText } from './MarkdownText';
-import { ToolCallCard } from './ToolCallCard';
+import { ReasoningPart } from './ReasoningPart';
+import { ToolCallCard, ToolTitlesContext } from './ToolCallCard';
 import styles from './Thread.module.css';
 
 const UserMessage = () => (
@@ -41,18 +43,29 @@ const AssistantMessage = ({ title }: { title: string }) => {
       state.message.status?.type === 'incomplete' &&
       state.message.status.reason !== 'cancelled',
   );
+  const isStopped = useAuiState(
+    state =>
+      state.message.status?.type === 'incomplete' &&
+      state.message.status.reason === 'cancelled',
+  );
 
   return (
     <MessagePrimitive.Root className={styles.assistantTurn}>
       <MessagePrimitive.Parts
         components={{
           Text: MarkdownText,
+          Reasoning: ReasoningPart,
           tools: { Fallback: ToolCallCard },
         }}
       />
       {isInterrupted && (
         <Text color="secondary" className={styles.interrupted}>
           Interrupted: this reply is incomplete.
+        </Text>
+      )}
+      {isStopped && (
+        <Text color="secondary" className={styles.interrupted}>
+          Stopped
         </Text>
       )}
       <MessageActions title={title} />
@@ -69,11 +82,24 @@ const AssistantMessage = ({ title }: { title: string }) => {
 export const Thread = ({
   footer,
   title,
+  tools = [],
 }: {
   footer?: ReactNode;
   /** Conversation title, used to name downloaded answers. */
   title: string;
+  /** The agent's tools, so a tool call shows its display title. */
+  tools?: readonly AgentToolDescriptor[];
 }) => {
+  const toolTitles = useMemo(
+    () =>
+      new Map(
+        tools.flatMap(tool => [
+          [tool.name, tool.title] as const,
+          ...(tool.id ? [[tool.id, tool.title] as const] : []),
+        ]),
+      ),
+    [tools],
+  );
   const Assistant = useMemo(
     () => () => <AssistantMessage title={title} />,
     [title],
@@ -81,45 +107,47 @@ export const Thread = ({
   const isRunning = useAuiState(state => state.thread.isRunning);
 
   return (
-    <ThreadPrimitive.Root className={styles.root}>
-      <ThreadPrimitive.Viewport className={styles.viewport}>
-        <div className={styles.column}>
-          <ThreadPrimitive.Empty>
-            <div className={styles.empty}>
-              <Text as="h2" variant="title-small">
-                How can I help?
-              </Text>
-              <Text color="secondary">
-                Ask the assistant something to begin.
-              </Text>
-            </div>
-          </ThreadPrimitive.Empty>
-          <ThreadPrimitive.Messages
-            components={{ UserMessage, AssistantMessage: Assistant }}
-          />
-          {isRunning && (
-            <div className={styles.running} role="status">
-              <RiLoader4Line aria-hidden size={16} />
-              <Text color="secondary">The assistant is working…</Text>
-            </div>
-          )}
-        </div>
-      </ThreadPrimitive.Viewport>
-      <div className={styles.floating}>
-        <div className={styles.floatingInner}>
-          <div className={styles.scrollAnchor}>
-            {/* The primitive disables this control while the thread is at the
-              bottom, and the style hides it then. */}
-            <ThreadPrimitive.ScrollToBottom
-              className={styles.scrollToBottom}
-              aria-label="Scroll to bottom"
-            >
-              <RiArrowDownLine aria-hidden size={20} />
-            </ThreadPrimitive.ScrollToBottom>
+    <ToolTitlesContext.Provider value={toolTitles}>
+      <ThreadPrimitive.Root className={styles.root}>
+        <ThreadPrimitive.Viewport className={styles.viewport}>
+          <div className={styles.column}>
+            <ThreadPrimitive.Empty>
+              <div className={styles.empty}>
+                <Text as="h2" variant="title-small">
+                  How can I help?
+                </Text>
+                <Text color="secondary">
+                  Ask the assistant something to begin.
+                </Text>
+              </div>
+            </ThreadPrimitive.Empty>
+            <ThreadPrimitive.Messages
+              components={{ UserMessage, AssistantMessage: Assistant }}
+            />
+            {isRunning && (
+              <div className={styles.running} role="status">
+                <RiLoader4Line aria-hidden size={16} />
+                <Text color="secondary">The assistant is working…</Text>
+              </div>
+            )}
           </div>
-          {footer}
+        </ThreadPrimitive.Viewport>
+        <div className={styles.floating}>
+          <div className={styles.floatingInner}>
+            <div className={styles.scrollAnchor}>
+              {/* The primitive disables this control while the thread is at the
+              bottom, and the style hides it then. */}
+              <ThreadPrimitive.ScrollToBottom
+                className={styles.scrollToBottom}
+                aria-label="Scroll to bottom"
+              >
+                <RiArrowDownLine aria-hidden size={20} />
+              </ThreadPrimitive.ScrollToBottom>
+            </div>
+            {footer}
+          </div>
         </div>
-      </div>
-    </ThreadPrimitive.Root>
+      </ThreadPrimitive.Root>
+    </ToolTitlesContext.Provider>
   );
 };

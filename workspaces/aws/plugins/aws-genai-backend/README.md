@@ -12,6 +12,18 @@ characters for that run. It is not stored in the conversation or its title. Only
 the annotation keys listed in `genai.chatModal.contextAnnotations` (default none)
 are shown. See the [Chat modal documentation](../../docs/genai/chat-modal.md).
 
+## Streaming
+
+`POST /v1/chat` takes an optional `features` list (`toolResults`, `reasoning`,
+`done`) naming the optional events the client understands; the stream carries
+nothing else, so older clients are unaffected. Unknown names are ignored. The
+stream sends a keep-alive comment every 15 seconds. A second run on a
+conversation that has one in flight is refused with 409. Tool results are cut
+at `genai.chat.maxToolOutputBytes` (default 65536) in the stream and the stored
+conversation, and stored reasoning at `genai.chat.maxReasoningChars` (default 16000) per answer. A database migration adds the ordered parts of each answer to
+the stored messages and runs on start-up; answers stored before it read as their
+tool calls followed by their text.
+
 ## Assistant page routes
 
 Besides chat, the backend serves the routes behind the Assistant page, all

@@ -16,6 +16,7 @@
 
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import type {
+  AssistantToolInvocation,
   AssistantTurn,
   AssistantTurnStatus,
 } from './assistantThreadTypes';
@@ -54,10 +55,11 @@ function parseArgs(input: string): ToolCallPart['args'] {
 /**
  * Converts a turn into the shape the runtime reads.
  *
- * An assistant turn is each invocation as a `tool-call` part keyed by its id,
- * in start order, then one `text` part with the text accumulated so far. The
- * part omits `result` while the invocation is running, so an outcome fills the
- * same part in place instead of adding a second one.
+ * An assistant turn with parts keeps their order: reasoning, text and tool
+ * calls as they arrived. A turn without parts, such as one stored before parts
+ * existed, is each invocation in start order, then one `text` part. A
+ * `tool-call` part omits `result` while the invocation is running, so an
+ * outcome fills the same part in place instead of adding a second one.
  */
 export function convertMessage(turn: AssistantTurn): ThreadMessageLike {
   if (turn.role === 'user') {
@@ -68,24 +70,41 @@ export function convertMessage(turn: AssistantTurn): ThreadMessageLike {
     };
   }
 
-  const toolCalls: ToolCallPart[] = (turn.invocations ?? []).map(
-    invocation => ({
-      type: 'tool-call',
-      toolCallId: invocation.id,
-      toolName: invocation.name,
-      args: parseArgs(invocation.input),
-      argsText: invocation.input,
-      ...(invocation.output === undefined ? {} : { result: invocation.output }),
-      ...(invocation.isError === undefined
-        ? {}
-        : { isError: invocation.isError }),
-    }),
+  const invocations = new Map(
+    (turn.invocations ?? []).map(invocation => [invocation.id, invocation]),
   );
+  const toolCall = (invocation: AssistantToolInvocation): ToolCallPart => ({
+    type: 'tool-call',
+    toolCallId: invocation.id,
+    toolName: invocation.name,
+    args: parseArgs(invocation.input),
+    argsText: invocation.input,
+    ...(invocation.output === undefined ? {} : { result: invocation.output }),
+    ...(invocation.isError === undefined
+      ? {}
+      : { isError: invocation.isError }),
+  });
+
+  let content: MessageContent[number][];
+  if (turn.parts) {
+    content = turn.parts.flatMap((part): MessageContent[number][] => {
+      if (part.type === 'tool-call') {
+        const invocation = invocations.get(part.id);
+        return invocation ? [toolCall(invocation)] : [];
+      }
+      return part.text ? [{ type: part.type, text: part.text }] : [];
+    });
+  } else {
+    content = [
+      ...(turn.invocations ?? []).map(toolCall),
+      { type: 'text', text: turn.text },
+    ];
+  }
 
   return {
     role: 'assistant',
     id: turn.id,
-    content: [...toolCalls, { type: 'text', text: turn.text }],
+    content,
     ...(turn.status ? { status: toMessageStatus(turn.status) } : {}),
   };
 }

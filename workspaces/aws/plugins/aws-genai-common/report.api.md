@@ -70,6 +70,9 @@ export type ChatContext =
 // @public (undocumented)
 export type ChatEvent = z.TypeOf<typeof EventSchema>;
 
+// @public
+export type ChatFeature = 'toolResults' | 'reasoning' | 'done';
+
 // @public (undocumented)
 export interface ChatRequest {
   // (undocumented)
@@ -77,6 +80,7 @@ export interface ChatRequest {
   context?: ChatContext;
   enabledActions?: string[];
   enabledSearchIndexes?: string[];
+  features?: ChatFeature[];
   // (undocumented)
   sessionId: string | undefined;
   toolResults?: boolean;
@@ -100,6 +104,20 @@ export interface ChatSession {
   sessionId: string;
 }
 
+// @public
+export type ConversationPart =
+  | {
+      type: 'text';
+      text: string;
+    }
+  | {
+      type: 'reasoning';
+      text: string;
+    }
+  | ({
+      type: 'tool-call';
+    } & ToolInvocation);
+
 // @public (undocumented)
 export type ConversationRole = 'user' | 'assistant';
 
@@ -118,6 +136,7 @@ export interface ConversationTurn {
   // (undocumented)
   content: string;
   interrupted?: boolean;
+  parts?: ConversationPart[];
   // (undocumented)
   role: ConversationRole;
   // (undocumented)
@@ -154,12 +173,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       },
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       }
     >,
     z.ZodObject<
@@ -189,14 +208,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       },
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       }
     >,
@@ -210,16 +229,54 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       },
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
+      }
+    >,
+    z.ZodObject<
+      {
+        type: z.ZodLiteral<'ReasoningEvent'>;
+        token: z.ZodString;
+        id: z.ZodOptional<z.ZodString>;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        type: 'ReasoningEvent';
+        token: string;
+        id?: string | undefined;
+      },
+      {
+        type: 'ReasoningEvent';
+        token: string;
+        id?: string | undefined;
+      }
+    >,
+    z.ZodObject<
+      {
+        type: z.ZodLiteral<'DoneEvent'>;
+        finishReason: z.ZodEnum<['stop', 'approval', 'cancelled']>;
+        messageId: z.ZodString;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        type: 'DoneEvent';
+        finishReason: 'stop' | 'cancelled' | 'approval';
+        messageId: string;
+      },
+      {
+        type: 'DoneEvent';
+        finishReason: 'stop' | 'cancelled' | 'approval';
+        messageId: string;
       }
     >,
     z.ZodObject<

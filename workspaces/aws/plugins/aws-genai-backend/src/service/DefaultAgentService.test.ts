@@ -23,6 +23,7 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { SessionStore } from '../database';
+import { ConflictError } from '@backstage/errors';
 
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -376,9 +377,71 @@ describe('DefaultAgentService', () => {
         'user:default/guest',
         [
           { role: 'user', content: 'hello' },
-          { role: 'assistant', content: 'hi' },
+          {
+            role: 'assistant',
+            content: 'hi',
+            parts: [{ type: 'text', text: 'hi' }],
+          },
         ],
       );
+    });
+
+    it('refuses a second run on a conversation with one in flight, and caps tool outputs', async () => {
+      const svc = new DefaultAgentService(
+        loggerMock,
+        userInfoMock,
+        new Map<string, Agent>([['testAgent', agentMock]]),
+        {
+          getSession: jest.fn().mockResolvedValue({
+            sessionId: 's1',
+            principal: owner,
+          } as ChatSession),
+          appendTurns: jest.fn().mockResolvedValue(undefined),
+        } as unknown as SessionStore,
+        [],
+        undefined,
+        { maxToolOutputBytes: 4, maxReasoningChars: 10 },
+      );
+      agentMock.stream.mockResolvedValue(
+        eventStream([
+          { type: 'ToolEvent', id: 't1', name: 'x', input: '{}' },
+          {
+            type: 'ToolResultEvent',
+            id: 't1',
+            output: 'abcdef',
+            isError: false,
+          },
+          { type: 'ChunkEvent', token: 'ok' },
+        ]),
+      );
+      const first = await svc.stream('a', {
+        agentName: 'testAgent',
+        sessionId: 's1',
+        credentials,
+      });
+      await expect(
+        svc.stream('b', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      const events = await drain(first);
+      expect(events[1]).toEqual({
+        type: 'ToolResultEvent',
+        id: 't1',
+        output: 'abcd\n… [output truncated]',
+        isError: false,
+      });
+
+      // Settled, so the conversation takes its next run.
+      agentMock.stream.mockResolvedValue(eventStream(replyEvents));
+      await expect(
+        svc
+          .stream('c', { agentName: 'testAgent', sessionId: 's1', credentials })
+          .then(drain),
+      ).resolves.toEqual(replyEvents);
     });
 
     it('passes the resolved context to the agent only, never to the stored turns', async () => {

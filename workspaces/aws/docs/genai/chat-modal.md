@@ -118,4 +118,7 @@ const { open, modal } = useAgentChatModal({
 - The modal has no history column. Use the Assistant page to rename, pin or
   delete conversations.
 - The agent cannot be changed inside the modal.
-- Deploy the backend first: an older backend ignores the context field.
+- Deploy the backend first: an older backend ignores the context field, and
+  sends no end-of-run marker, so answers would be marked interrupted.
+- The modal shows reasoning, tool calls and stopped answers the same way as the
+  [Assistant page](assistant-page.md#streaming-reasoning-and-tools).

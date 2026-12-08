@@ -26,6 +26,13 @@ export type ChatContext =
   | { kind: 'catalog'; filters?: Record<string, string[]> };
 
 /**
+ * An optional part of the event stream a client declares it understands.
+ *
+ * @public
+ */
+export type ChatFeature = 'toolResults' | 'reasoning' | 'done';
+
+/**
  * @public
  */
 export interface ChatRequest {
@@ -63,6 +70,12 @@ export interface ChatRequest {
    * discriminated union that throws on an unknown type.
    */
   toolResults?: boolean;
+  /**
+   * Optional event types the caller understands. `toolResults: true` counts as
+   * including `toolResults`. Names the server does not know are ignored, so a
+   * newer client keeps working against an older server.
+   */
+  features?: ChatFeature[];
 }
 
 /**
@@ -175,6 +188,17 @@ export interface ToolInvocation {
 }
 
 /**
+ * One ordered part of a stored assistant turn. Parts keep the order in which
+ * the run produced reasoning, text and tool calls.
+ *
+ * @public
+ */
+export type ConversationPart =
+  | { type: 'text'; text: string }
+  | { type: 'reasoning'; text: string }
+  | ({ type: 'tool-call' } & ToolInvocation);
+
+/**
  * @public
  */
 export type ConversationRole = 'user' | 'assistant';
@@ -188,6 +212,11 @@ export interface ConversationTurn {
   role: ConversationRole;
   content: string;
   toolInvocations?: ToolInvocation[];
+  /**
+   * The turn as ordered parts. Absent on turns stored before parts existed:
+   * read those as their tool invocations followed by `content`.
+   */
+  parts?: ConversationPart[];
   /**
    * Set on an assistant turn whose run failed after producing some text, so a
    * reader can tell a truncated answer from a complete one.

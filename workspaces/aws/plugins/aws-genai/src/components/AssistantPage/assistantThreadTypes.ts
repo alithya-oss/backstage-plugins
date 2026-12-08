@@ -38,6 +38,15 @@ export type AssistantTurnStatus =
   | { type: 'cancelled' }
   | { type: 'error'; message: string };
 
+/**
+ * One ordered part of an assistant turn. A `tool-call` part refers to the
+ * invocation with the same id in {@link AssistantTurn.invocations}.
+ */
+export type AssistantPart =
+  | { type: 'text'; text: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'tool-call'; id: string };
+
 /** One turn of the conversation as the page holds it. */
 export interface AssistantTurn {
   id: string;
@@ -45,6 +54,11 @@ export interface AssistantTurn {
   /** The concatenation of the fragments received so far. */
   text: string;
   invocations?: AssistantToolInvocation[];
+  /**
+   * The order reasoning, text and tool calls arrived in. Absent on a turn
+   * that has none, which renders as its invocations followed by its text.
+   */
+  parts?: AssistantPart[];
   /** Absent on a user turn. */
   status?: AssistantTurnStatus;
 }

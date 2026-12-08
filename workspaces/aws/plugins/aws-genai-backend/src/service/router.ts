@@ -32,6 +32,10 @@ import { Config } from '@backstage/config';
 import { InputError } from '@backstage/errors';
 import { MAX_TITLE_LENGTH } from '../database';
 import { validateChatContext } from './chatContext';
+import { forFeatures, readFeatures } from './limits';
+
+/** Interval of the SSE comment that keeps an idle stream open. */
+const KEEP_ALIVE_MS = 15_000;
 
 /**
  * @public
@@ -69,14 +73,23 @@ export async function createRouter(
       return;
     }
 
+    if (payload.features !== undefined && !Array.isArray(payload.features)) {
+      response.status(400).send('features must be a string array');
+      return;
+    }
+    const features = readFeatures(payload);
     const context = validateChatContext(payload.context);
 
     const credentials = await httpAuth.credentials(request);
 
     const abortController = new AbortController();
 
+    const run: { reader?: ReadableStreamDefaultReader<ChatEvent> } = {};
     request.on('close', () => {
       abortController.abort();
+      // Ends the run's stream for whoever records it and releases the
+      // conversation for its next run, even when the agent ignores the abort.
+      run.reader?.cancel().catch(() => {});
     });
 
     // Resolved before the stream starts, so a refused run (unknown, foreign
@@ -95,6 +108,15 @@ export async function createRouter(
     });
 
     const reader = stream.getReader();
+    run.reader = reader;
+
+    // Reasoning models can stay silent for long and proxies close an idle
+    // stream. Clients ignore an SSE comment.
+    const keepAlive = setInterval(() => {
+      response.write(': ping\n\n');
+      // @ts-ignore
+      response.flush?.();
+    }, KEEP_ALIVE_MS);
 
     try {
       // eslint-disable-next-line no-constant-condition
@@ -102,7 +124,12 @@ export async function createRouter(
         const { done, value } = await reader.read();
         if (done) break;
 
-        response.write(stringifyEvent(value));
+        // A client throws on an event type it does not know, so only what it
+        // opted into is sent.
+        const visible = forFeatures(value, features);
+        if (!visible) continue;
+
+        response.write(stringifyEvent(visible));
 
         // @ts-ignore
         response.flush();
@@ -117,6 +144,7 @@ export async function createRouter(
         }),
       );
     } finally {
+      clearInterval(keepAlive);
       reader.releaseLock();
     }
 

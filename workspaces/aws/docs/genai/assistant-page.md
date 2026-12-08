@@ -81,6 +81,42 @@ sections. The [chat modal](chat-modal.md) shows the same answers with Copy and
 Download but has no conversation header, so it has no Download conversation. Ask for markdown in the agent `prompt`, as in the default prompt in
 `app-config.yaml`; the agent passes the prompt to the model unchanged.
 
+### Streaming, reasoning and tools
+
+Answers stream in as they are written. Reasoning, text and tool calls appear in
+the order the agent produced them, so a tool call made between two paragraphs
+shows between them.
+
+When the agent has [reasoning](langgraph-agent.md#reasoning) turned on, a
+**Thinking…** block opens above the answer while the model reasons and folds
+into **Thoughts** once the answer text starts. Open it again at any time. The
+reasoning is kept with the conversation, up to `genai.chat.maxReasoningChars`
+characters per answer (16000 by default).
+
+Each tool call is a card with the tool's display title from the tool catalogue
+and its state: **Running**, **Failed** or **Done**. The arguments and the result
+are collapsed and expand on their own. A result longer than
+`genai.chat.maxToolOutputBytes` (64 KiB by default) is cut and marked
+`[output truncated]` in the card and in the stored conversation; the model still
+receives the whole result.
+
+**Cancel** stops the run and keeps what had arrived, marked **Stopped**. The
+conversation reads the same after a reload. An answer whose connection closed
+before the agent said it was finished, for example behind a proxy that cut the
+stream, is marked **Interrupted**. The backend sends a keep-alive comment every
+15 seconds, so a model that thinks for a long time does not trip an idle timeout.
+
+A conversation runs one answer at a time. A second run sent to the same
+conversation while one is in flight, from another tab for example, is refused
+with `409 Conflict`.
+
+```yaml
+genai:
+  chat:
+    maxToolOutputBytes: 65536 # (Optional) Longest tool result streamed and stored, in bytes
+    maxReasoningChars: 16000 # (Optional) Most reasoning characters stored per answer
+```
+
 ### Composer
 
 The composer is docked at the bottom of the card with the input, a **+** button
@@ -166,6 +202,11 @@ the new request fields and receives none of the new events. A newer frontend
 against an older backend asks for endpoints that do not exist. No configuration is
 required: without `genai.search.indexes` the two core indexes are offered, and
 without `enabledActions` a run reaches everything the agent's tool filter already allowed.
+
+Reasoning, tool results and the end-of-run marker are only sent to a client that
+asks for them, so an older frontend sees the events it always saw. A newer
+frontend against an older backend gets no end-of-run marker and marks every
+answer as interrupted: deploy the backend first.
 
 ## Not included
 

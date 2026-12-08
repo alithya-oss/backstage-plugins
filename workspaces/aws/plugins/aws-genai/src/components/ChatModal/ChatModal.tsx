@@ -125,6 +125,7 @@ export const ChatModal = ({
             <div className={styles.thread}>
               <Thread
                 title="Ask the assistant"
+                tools={chat.tools.items}
                 footer={
                   <>
                     {chat.error && <RunErrorBanner error={chat.error} />}

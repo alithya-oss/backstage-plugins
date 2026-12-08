@@ -62,7 +62,11 @@ function createStream() {
   };
 }
 
-function renderPage(stream = createStream(), title?: string) {
+function renderPage(
+  stream = createStream(),
+  title?: string,
+  tools: object[] = [],
+) {
   const chatStream = jest.fn().mockReturnValue(stream.iterable);
   const { unmount } = render(
     <TestApiProvider
@@ -71,7 +75,7 @@ function renderPage(stream = createStream(), title?: string) {
           agentApiRef,
           {
             chatStream,
-            getAgentTools: async () => [],
+            getAgentTools: async () => tools,
             getSearchIndexes: async () => [],
             getConversations: async () => [],
             getModelStatus: async () => ({
@@ -218,6 +222,53 @@ describe('AssistantPageContent', () => {
 
     await user.click(screen.getByRole('button', { name: 'Error' }));
     expect(await screen.findByText('denied')).toBeInTheDocument();
+  });
+
+  it('shows reasoning that folds once the answer starts, tool titles and states, and keeps a stopped answer', async () => {
+    const user = userEvent.setup();
+    const { stream } = renderPage(createStream(), undefined, [
+      { name: 'search-catalog', title: 'Search the catalog' },
+    ]);
+    await user.type(
+      await screen.findByLabelText('Type a message'),
+      'go{Enter}',
+    );
+    await stream.push({
+      type: 'ReasoningEvent',
+      token: 'Looking for components',
+    } as ChatEvent);
+    const thinking = await screen.findByRole('button', { name: /Thinking/ });
+    expect(thinking).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      await screen.findByText('Looking for components'),
+    ).toBeInTheDocument();
+
+    await stream.push({
+      type: 'ToolEvent',
+      id: 'a',
+      name: 'search-catalog',
+      input: '{}',
+    } as ChatEvent);
+    expect(await screen.findByText('Search the catalog')).toBeInTheDocument();
+    expect(screen.getByText('Running')).toBeInTheDocument();
+    await stream.push({
+      type: 'ToolResultEvent',
+      id: 'a',
+      output: '[]',
+      isError: false,
+    } as ChatEvent);
+    expect(await screen.findByText('Done')).toBeInTheDocument();
+
+    await stream.push(chunk('Found nothing so far'));
+    expect(
+      await screen.findByRole('button', { name: /Thoughts/ }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByText(/Found nothing so far/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Stopped')).toBeInTheDocument();
+    expect(screen.getByText(/Found nothing so far/)).toBeInTheDocument();
+    expect(screen.queryByText(/Interrupted/)).not.toBeInTheDocument();
   });
 
   it('shows an agent failure as page state above the composer and keeps the interrupted turn', async () => {

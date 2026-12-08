@@ -19,26 +19,40 @@ import {
   BaseMessage,
   HumanMessage,
   MessageContent,
-  MessageContentText,
   SystemMessage,
   trimMessages,
 } from '@langchain/core/messages';
 
+/**
+ * The text of one content block that counts towards the context window:
+ * answer text and reasoning text. Signatures, redacted reasoning and tool
+ * blocks carry nothing the encoder can count, so they are ignored.
+ */
+function blockText(block: any): string {
+  switch (block?.type) {
+    case 'text':
+      return typeof block.text === 'string' ? block.text : '';
+    case 'reasoning':
+      return typeof block.reasoning === 'string' ? block.reasoning : '';
+    case 'thinking':
+      return typeof block.thinking === 'string' ? block.thinking : '';
+    case 'reasoning_content':
+      return typeof block.reasoningText?.text === 'string'
+        ? block.reasoningText.text
+        : '';
+    default:
+      return '';
+  }
+}
+
 async function strTokenCounter(
   messageContent: MessageContent,
 ): Promise<number> {
-  if (typeof messageContent === 'string') {
-    return (await encodingForModel('gpt-4')).encode(messageContent).length;
-  }
-
-  if (messageContent.every(x => x.type === 'text' && x.text)) {
-    return (await encodingForModel('gpt-4')).encode(
-      (messageContent as MessageContentText[]).map(({ text }) => text).join(''),
-    ).length;
-  }
-  throw new Error(
-    `Unsupported message content ${JSON.stringify(messageContent)}`,
-  );
+  const text =
+    typeof messageContent === 'string'
+      ? messageContent
+      : messageContent.map(blockText).join('');
+  return (await encodingForModel('gpt-4')).encode(text).length;
 }
 
 export async function tiktokenCounter(

@@ -19,14 +19,75 @@ import { useApi } from '@backstage/core-plugin-api';
 import type { AppendMessage, ExternalStoreAdapter } from '@assistant-ui/react';
 import type {
   ChatContext,
+  ChatFeature,
   ConversationTurn,
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { agentApiRef, ChatServiceUnavailableError } from '../../api';
 import { convertMessage } from './convertMessage';
 import type {
+  AssistantPart,
   AssistantThreadError,
   AssistantTurn,
 } from './assistantThreadTypes';
+
+/** The optional events this page renders. */
+const FEATURES: ChatFeature[] = ['toolResults', 'reasoning', 'done'];
+
+/** Shown on a turn whose stream ended without saying the run was done. */
+const UNTERMINATED = 'The connection closed before the answer was finished.';
+
+/**
+ * Appends answer text. A fragment that starts a new text part, after
+ * reasoning or a tool call, drops its leading line breaks: they only separate
+ * it from the text before, which the parts already do.
+ */
+export function appendText(turn: AssistantTurn, token: string): AssistantTurn {
+  const parts = [...(turn.parts ?? [])];
+  const last = parts[parts.length - 1];
+  if (last?.type === 'text') {
+    parts[parts.length - 1] = { type: 'text', text: last.text + token };
+  } else {
+    const text = token.replace(/^\n+/, '');
+    if (text) {
+      parts.push({ type: 'text', text });
+    }
+  }
+  return { ...turn, text: turn.text + token, parts };
+}
+
+/** Appends reasoning text to the reasoning part being streamed. */
+export function appendReasoning(
+  turn: AssistantTurn,
+  token: string,
+): AssistantTurn {
+  const parts = [...(turn.parts ?? [])];
+  const last = parts[parts.length - 1];
+  if (last?.type === 'reasoning') {
+    parts[parts.length - 1] = { type: 'reasoning', text: last.text + token };
+  } else {
+    parts.push({ type: 'reasoning', text: token });
+  }
+  return { ...turn, parts };
+}
+
+/** Whether a turn holds anything worth keeping. */
+function isEmpty(turn: AssistantTurn): boolean {
+  return (
+    !turn.text &&
+    !turn.invocations?.length &&
+    !turn.parts?.some(part => part.type === 'reasoning')
+  );
+}
+
+/** Calls `callback` before the next repaint, or soon where there is none. */
+function nextFrame(callback: () => void): () => void {
+  if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+    const handle = window.requestAnimationFrame(callback);
+    return () => window.cancelAnimationFrame(handle);
+  }
+  const handle = setTimeout(callback, 16);
+  return () => clearTimeout(handle);
+}
 
 /**
  * Reads the text a composer submitted. Only `text` parts carry a prompt.
@@ -45,17 +106,28 @@ export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
     if (turn.role === 'user') {
       return { id: `stored-${index}`, role: 'user', text: turn.content };
     }
+    const fromParts = turn.parts?.filter(part => part.type === 'tool-call');
+    const invocations = (
+      fromParts?.length ? fromParts : turn.toolInvocations
+    )?.map(invocation => ({
+      id: invocation.id,
+      name: invocation.name,
+      input: invocation.input,
+      output: invocation.output,
+      isError: invocation.isError,
+    }));
+    const parts = turn.parts?.map(
+      (part): AssistantPart =>
+        part.type === 'tool-call'
+          ? { type: 'tool-call', id: part.id }
+          : { type: part.type, text: part.text },
+    );
     return {
       id: `stored-${index}`,
       role: 'assistant',
       text: turn.content,
-      invocations: turn.toolInvocations?.map(invocation => ({
-        id: invocation.id,
-        name: invocation.name,
-        input: invocation.input,
-        output: invocation.output,
-        isError: invocation.isError,
-      })),
+      invocations,
+      ...(parts && { parts }),
       status: turn.interrupted
         ? { type: 'error', message: 'The run was interrupted.' }
         : { type: 'complete' },
@@ -120,6 +192,8 @@ export function useAssistantThread(
   const turnsRef = useRef<AssistantTurn[]>([]);
   const sessionIdRef = useRef<string | undefined>(undefined);
   const runRef = useRef<AbortController | null>(null);
+  /** Applies the fragments the running turn has buffered. */
+  const flushRef = useRef<(() => void) | undefined>(undefined);
   const idRef = useRef(0);
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -168,16 +242,50 @@ export function useAssistantThread(
           role: 'assistant',
           text: '',
           invocations: [],
+          parts: [],
           status: { type: 'running' },
         },
       ]);
+
+      // Fragments are applied once per frame rather than once per token, so a
+      // fast stream does not re-render the thread for every token. Any other
+      // event, and the end of the run, applies what is buffered first, which
+      // keeps the order of parts.
+      let buffered: { type: 'text' | 'reasoning'; token: string }[] = [];
+      let cancelFrame: (() => void) | undefined;
+      const flushBuffer = () => {
+        cancelFrame?.();
+        cancelFrame = undefined;
+        if (!buffered.length) {
+          return;
+        }
+        const pending = buffered;
+        buffered = [];
+        patchTurn(assistantId, turn =>
+          pending.reduce(
+            (next, fragment) =>
+              fragment.type === 'text'
+                ? appendText(next, fragment.token)
+                : appendReasoning(next, fragment.token),
+            turn,
+          ),
+        );
+      };
+      const buffer = (type: 'text' | 'reasoning', token: string) => {
+        buffered.push({ type, token });
+        if (!cancelFrame) {
+          cancelFrame = nextFrame(flushBuffer);
+        }
+      };
+      flushRef.current = flushBuffer;
 
       // A failure is page state, not assistant content. Text that already
       // arrived is kept and marked interrupted; an empty turn is dropped so no
       // blank assistant bubble is left behind.
       const fail = (failure: AssistantThreadError) => {
+        flushBuffer();
         const turn = turnsRef.current.find(t => t.id === assistantId);
-        if (turn && !turn.text && !turn.invocations?.length) {
+        if (turn && isEmpty(turn)) {
           commit(turnsRef.current.filter(t => t.id !== assistantId));
         } else {
           patchTurn(assistantId, t => ({
@@ -189,6 +297,7 @@ export function useAssistantThread(
       };
 
       let failed = false;
+      let done = false;
       try {
         const {
           enabledActions,
@@ -196,7 +305,6 @@ export function useAssistantThread(
           agentName: agent,
           context,
         } = optionsRef.current;
-
         for await (const event of agentApi.chatStream(
           {
             userMessage: text,
@@ -205,18 +313,26 @@ export function useAssistantThread(
             enabledActions,
             enabledSearchIndexes,
             toolResults: true,
+            features: FEATURES,
             ...(context && { context }),
           },
           controller.signal,
         )) {
+          if (controller.signal.aborted) {
+            break;
+          }
+          if (event.type === 'ChunkEvent') {
+            buffer('text', event.token);
+            continue;
+          }
+          if (event.type === 'ReasoningEvent') {
+            buffer('reasoning', event.token);
+            continue;
+          }
+          flushBuffer();
           if (event.type === 'ResponseEvent') {
             sessionIdRef.current = event.sessionId;
             setSessionIdState(event.sessionId);
-          } else if (event.type === 'ChunkEvent') {
-            patchTurn(assistantId, turn => ({
-              ...turn,
-              text: turn.text + event.token,
-            }));
           } else if (event.type === 'ToolEvent') {
             const id = event.id ?? nextId();
             patchTurn(assistantId, turn => ({
@@ -225,6 +341,7 @@ export function useAssistantThread(
                 ...(turn.invocations ?? []),
                 { id, name: event.name, input: event.input },
               ],
+              parts: [...(turn.parts ?? []), { type: 'tool-call', id }],
             }));
           } else if (event.type === 'ToolResultEvent') {
             // Filled in place by id, so a resolving invocation never appears
@@ -241,18 +358,23 @@ export function useAssistantThread(
                   : invocation,
               ),
             }));
+          } else if (event.type === 'DoneEvent') {
+            done = true;
           } else if (event.type === 'ErrorEvent') {
             failed = true;
             fail({ kind: 'agent', message: event.message });
             break;
           }
         }
-
-        // No terminal event exists: the end of the stream is completion.
         if (!failed && !controller.signal.aborted) {
+          flushBuffer();
+          // A stream cut before the run said it was done, by a proxy or a
+          // restart, is an incomplete answer, not a complete one.
           patchTurn(assistantId, turn => ({
             ...turn,
-            status: { type: 'complete' },
+            status: done
+              ? { type: 'complete' }
+              : { type: 'error', message: UNTERMINATED },
           }));
         }
       } catch (caught) {
@@ -272,8 +394,10 @@ export function useAssistantThread(
           });
         }
       } finally {
+        cancelFrame?.();
         if (runRef.current === controller) {
           runRef.current = null;
+          flushRef.current = undefined;
           setIsRunning(false);
         }
       }
@@ -307,11 +431,24 @@ export function useAssistantThread(
     if (!controller) {
       return;
     }
+    // What arrived before Stop is kept, as the backend keeps it.
+    flushRef.current?.();
+    flushRef.current = undefined;
     controller.abort();
     runRef.current = null;
     setIsRunning(false);
-    // Drop the partial turn rather than leaving it marked running.
-    commit(turnsRef.current.filter(turn => turn.status?.type !== 'running'));
+    // The partial turn is kept and marked stopped, the way the conversation
+    // reads after a reload. An empty one is dropped.
+    commit(
+      turnsRef.current.flatMap(turn => {
+        if (turn.status?.type !== 'running') {
+          return [turn];
+        }
+        return isEmpty(turn)
+          ? []
+          : [{ ...turn, status: { type: 'cancelled' as const } }];
+      }),
+    );
   }, [commit]);
 
   // The runtime hands the list back after a removal; an id we no longer hold
