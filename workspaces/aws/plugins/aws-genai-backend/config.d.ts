@@ -21,6 +21,24 @@ export interface Config {
      */
     registerCoreActions?: boolean;
     /**
+     * (Optional) Limits applied to the chat
+     */
+    chat?: {
+      /**
+       * (Optional) Largest tool output, in bytes, that is streamed to the
+       * client and stored with the conversation. Longer outputs are cut and
+       * marked as truncated. The model still receives the full output.
+       * Defaults to 65536.
+       */
+      maxToolOutputBytes?: number;
+      /**
+       * (Optional) Most characters of reasoning text stored per answer. The
+       * client still receives all of it while the answer streams. Defaults to
+       * 16000.
+       */
+      maxReasoningChars?: number;
+    };
+    /**
      * (Optional) Chat modal settings
      */
     chatModal?: {

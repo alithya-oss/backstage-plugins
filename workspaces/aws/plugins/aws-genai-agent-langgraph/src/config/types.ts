@@ -32,6 +32,7 @@ export interface LangGraphAgentConfig {
   maxTokens?: number;
   temperature?: number;
   topP?: number;
+  reasoning?: LangGraphAgentReasoningConfig;
   bedrock?: LangGraphAgentBedrockConfig;
   openai?: LangGraphAgentOpenAIConfig;
   ollama?: LangGraphAgentOllamaConfig;
@@ -52,4 +53,14 @@ export interface LangGraphAgentOpenAIConfig {
 export interface LangGraphAgentOllamaConfig {
   model: string;
   baseUrl: string;
+}
+
+export type LangGraphReasoningEffort = 'low' | 'medium' | 'high';
+
+export interface LangGraphAgentReasoningConfig {
+  enabled: boolean;
+  /** Tokens the model may spend on reasoning. Bedrock Claude only. */
+  budgetTokens?: number;
+  /** How hard the model reasons. OpenAI only. */
+  effort?: LangGraphReasoningEffort;
 }

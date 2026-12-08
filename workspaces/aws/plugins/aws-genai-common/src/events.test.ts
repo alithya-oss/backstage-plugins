@@ -125,4 +125,22 @@ describe('EventSchema', () => {
       z.ZodError,
     );
   });
+
+  it('parses reasoning and done events, and rejects an unknown finish reason', () => {
+    const reasoning = {
+      type: 'ReasoningEvent',
+      token: 'Let me think',
+      id: 'r1',
+    };
+    const done = { type: 'DoneEvent', finishReason: 'stop', messageId: 'm1' };
+    expect(EventSchema.parse(reasoning)).toEqual(reasoning);
+    expect(EventSchema.parse(done)).toEqual(done);
+    expect(() =>
+      EventSchema.parse({ ...done, finishReason: 'later' }),
+    ).toThrow();
+    // A client that predates these events throws on them, which is why they
+    // are opt-in.
+    expect(() => HistoricalEventSchema.parse(reasoning)).toThrow();
+    expect(() => HistoricalEventSchema.parse(done)).toThrow();
+  });
 });

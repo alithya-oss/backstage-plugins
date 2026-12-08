@@ -207,6 +207,7 @@ export const AssistantPageContent = ({
             </div>
             <Thread
               title={cardTitle}
+              tools={composerProps.tools.items}
               footer={
                 <>
                   {error && <RunErrorBanner error={error} />}

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import http from 'http';
+import { AddressInfo } from 'net';
 import express from 'express';
 import request from 'supertest';
 import { ConfigReader } from '@backstage/config';
@@ -194,18 +196,150 @@ describe('older clients', () => {
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('chats with only the historical fields and receives only historical events', async () => {
-    stream.mockResolvedValue(
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue({ type: 'ToolEvent', name: 'a', input: '{}' });
-          controller.enqueue({ type: 'ChunkEvent', token: 'Hi' });
-          controller.enqueue({ type: 'ResponseEvent', sessionId: 's1' });
-          controller.close();
-        },
-      }),
-    );
+  /** A run that produces every event type the agent can emit. */
+  function runEvents() {
+    return new ReadableStream({
+      start(controller) {
+        controller.enqueue({ type: 'ReasoningEvent', token: 'hmm' });
+        controller.enqueue({
+          type: 'ToolEvent',
+          id: 'c1',
+          name: 'a',
+          input: '{}',
+        });
+        controller.enqueue({
+          type: 'ToolResultEvent',
+          id: 'c1',
+          output: 'ok',
+          isError: false,
+        });
+        controller.enqueue({ type: 'ChunkEvent', token: 'Hi' });
+        controller.enqueue({ type: 'ResponseEvent', sessionId: 's1' });
+        controller.enqueue({
+          type: 'DoneEvent',
+          finishReason: 'stop',
+          messageId: 'm1',
+        });
+        controller.close();
+      },
+    });
+  }
 
+  function dataEvents(text: string) {
+    return text
+      .split('\n')
+      .filter(line => line.startsWith('data:'))
+      .map(line => JSON.parse(line.slice('data:'.length)));
+  }
+
+  it('sends exactly the opted-in events, ignoring unknown feature names', async () => {
+    stream.mockResolvedValue(runEvents());
+    const legacy = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'x', agentName: 'general', toolResults: true });
+    expect(dataEvents(legacy.text).map(e => e.type)).toEqual([
+      'ToolEvent',
+      'ToolResultEvent',
+      'ChunkEvent',
+      'ResponseEvent',
+    ]);
+
+    stream.mockResolvedValue(runEvents());
+    const full = await request(await app())
+      .post('/v1/chat')
+      .send({
+        userMessage: 'x',
+        agentName: 'general',
+        features: ['toolResults', 'reasoning', 'done', 'from-the-future'],
+      });
+    expect(full.status).toBe(200);
+    expect(dataEvents(full.text).map(e => e.type)).toEqual([
+      'ReasoningEvent',
+      'ToolEvent',
+      'ToolResultEvent',
+      'ChunkEvent',
+      'ResponseEvent',
+      'DoneEvent',
+    ]);
+
+    const malformed = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'x', agentName: 'general', features: 'done' });
+    expect(malformed.status).toBe(400);
+  });
+
+  it('keeps an idle stream open with SSE comments', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      let finish: () => void = () => {};
+      let started: () => void = () => {};
+      const ready = new Promise<void>(resolve => {
+        started = resolve;
+      });
+      stream.mockImplementation(async () => {
+        started();
+        return new ReadableStream({
+          start(controller) {
+            finish = () => {
+              controller.enqueue({ type: 'ChunkEvent', token: 'late' });
+              controller.close();
+            };
+          },
+        });
+      });
+      const pending = request(await app())
+        .post('/v1/chat')
+        .send({ userMessage: 'x', agentName: 'general' })
+        .then(r => r);
+      await ready;
+      await jest.advanceTimersByTimeAsync(31_000);
+      finish();
+      const response = await pending;
+      expect(response.text.match(/^: ping$/gm)).toHaveLength(2);
+      expect(dataEvents(response.text)).toEqual([
+        { type: 'ChunkEvent', token: 'late' },
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('cancels a run whose client left before the stream resolved', async () => {
+    const cancel = jest.fn();
+    let release: (s: ReadableStream) => void = () => {};
+    let started: () => void = () => {};
+    const ready = new Promise<void>(resolve => {
+      started = resolve;
+    });
+    stream.mockImplementation(() => {
+      started();
+      return new Promise(resolve => {
+        release = resolve;
+      });
+    });
+    const server = (await app()).listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const req = http.request({
+        port,
+        method: 'POST',
+        path: '/v1/chat',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      req.on('error', () => {});
+      req.end(JSON.stringify({ userMessage: 'x', agentName: 'general' }));
+      await ready;
+      req.destroy();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      release(new ReadableStream({ cancel }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(cancel).toHaveBeenCalledTimes(1);
+    } finally {
+      server.close();
+    }
+  });
+  it('chats with only the historical fields and receives only historical events', async () => {
+    stream.mockResolvedValue(runEvents());
     const response = await request(await app())
       .post('/v1/chat')
       .send({ userMessage: 'hello', agentName: 'general', sessionId: 's1' });
@@ -221,10 +355,7 @@ describe('older clients', () => {
       credentials,
       signal: expect.any(AbortSignal),
     });
-    const events = response.text
-      .split('\n')
-      .filter(line => line.startsWith('data:'))
-      .map(line => JSON.parse(line.slice('data:'.length)));
+    const events = dataEvents(response.text);
     expect(events.map(e => e.type)).toEqual([
       'ToolEvent',
       'ChunkEvent',

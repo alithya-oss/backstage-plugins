@@ -82,6 +82,35 @@ describe('AgentApiClient', () => {
     });
   });
 
+  it('ignores keep-alive comments between events', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(': ping\n\n'));
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({ type: 'ChunkEvent', token: 'Hi' })}\n\n`,
+          ),
+        );
+        controller.enqueue(encoder.encode(': ping\n\n'));
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({
+              type: 'DoneEvent',
+              finishReason: 'stop',
+              messageId: 'm1',
+            })}\n\n`,
+          ),
+        );
+        controller.close();
+      },
+    });
+    const fetch = jest.fn().mockResolvedValue({ ok: true, body });
+    expect(await collect(createClient(fetch).chatStream(request))).toEqual([
+      { type: 'ChunkEvent', token: 'Hi' },
+      { type: 'DoneEvent', finishReason: 'stop', messageId: 'm1' },
+    ]);
+  });
+
   it('passes through a stream ending in an ErrorEvent', async () => {
     const events = [
       { type: 'ChunkEvent', token: 'Hi' },

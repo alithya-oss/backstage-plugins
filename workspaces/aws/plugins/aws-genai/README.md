@@ -123,7 +123,11 @@ model selector next to Send shows the model name; its popover shows the agent an
 the model status with an opt-in connection check. The chat modal has the same
 selector in its composer and a status chip in its header. Answers render as GitHub-flavoured
 markdown (code blocks have syntax highlighting and a copy button) and each completed answer can be copied or
-downloaded as a `.md` file; **Download conversation** saves the whole conversation. The deprecated `AgentChatPage` export of
+downloaded as a `.md` file; **Download conversation** saves the whole conversation.
+Reasoning, text and tool calls stream in the order the agent produced them. Tool
+cards show the tool's title and Running, Failed or Done, reasoning (when the
+agent turns it on) folds once the answer starts, and **Cancel** keeps what had
+arrived, marked Stopped. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 

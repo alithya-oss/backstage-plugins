@@ -16,6 +16,7 @@
 
 import {
   ChatSession,
+  ConversationPart,
   ConversationSummary,
   ConversationTurn,
   ToolInvocation,
@@ -44,6 +45,7 @@ type RawTurnRow = {
   role: string;
   content: string;
   tool_invocations?: string | null;
+  parts?: string | null;
   interrupted: boolean | number;
   created: Date;
 };
@@ -69,6 +71,19 @@ export function deriveTitle(prompt: string): string | undefined {
         .slice(0, MAX_TITLE_LENGTH - 1)
         .join('')
         .trimEnd()}…`;
+}
+
+/**
+ * Parts of a turn stored before parts existed: its tool invocations, then its
+ * text, which is the order the page showed them in.
+ */
+function legacyParts(turn: ConversationTurn): ConversationPart[] {
+  return [
+    ...(turn.toolInvocations ?? []).map(
+      (invocation): ConversationPart => ({ type: 'tool-call', ...invocation }),
+    ),
+    ...(turn.content ? [{ type: 'text' as const, text: turn.content }] : []),
+  ];
 }
 
 export interface SessionStore {
@@ -294,6 +309,7 @@ export class DatabaseSessionStore implements SessionStore {
           tool_invocations: turn.toolInvocations?.length
             ? JSON.stringify(turn.toolInvocations)
             : null,
+          parts: turn.parts?.length ? JSON.stringify(turn.parts) : null,
           interrupted: Boolean(turn.interrupted),
         })),
       );
@@ -336,6 +352,11 @@ export class DatabaseSessionStore implements SessionStore {
         turn.toolInvocations = JSON.parse(
           row.tool_invocations,
         ) as ToolInvocation[];
+      }
+      if (row.role === 'assistant') {
+        turn.parts = row.parts
+          ? (JSON.parse(row.parts) as ConversationPart[])
+          : legacyParts(turn);
       }
       if (row.interrupted) {
         turn.interrupted = true;

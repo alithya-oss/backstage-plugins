@@ -68,6 +68,19 @@ genai:
           baseUrl: ${OLLAMA_BASE_URL} # (Required) Base URL for Ollama
 ```
 
+#### Reasoning
+
+Off by default. `reasoning: { enabled: true, budgetTokens?, effort? }` under
+`langgraph` shows the model's reasoning in the chat. Bedrock supports Claude
+models (`budgetTokens`, with `maxTokens` greater than it and `temperature` unset
+or 1), OpenAI uses the Responses API (`effort`), Ollama asks the model to think.
+Unsupported combinations, such as Amazon Nova on Bedrock, stop the backend at
+startup with a clear message. See the
+[LangGraph agent documentation](../../docs/genai/langgraph-agent.md#reasoning).
+
+Tool calls are reported with their result, and a tool that fails returns its
+error to the model instead of ending the run.
+
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.

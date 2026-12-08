@@ -64,6 +64,27 @@ export interface Config {
            */
           topP?: number;
           /**
+           * (Optional) Show the model's reasoning in the chat. Off by default.
+           * Bedrock supports it for Claude models, OpenAI through the
+           * Responses API, Ollama for models that can think.
+           */
+          reasoning?: {
+            /**
+             * (Required) Turns reasoning on for this agent
+             */
+            enabled: boolean;
+            /**
+             * (Optional) Tokens the model may spend on reasoning, at least
+             * 1024, default 4000. Bedrock only. `maxTokens` must be set and
+             * greater than this, and `temperature` must be unset or 1.
+             */
+            budgetTokens?: number;
+            /**
+             * (Optional) How hard the model reasons. OpenAI only.
+             */
+            effort?: 'low' | 'medium' | 'high';
+          };
+          /**
            * (Optional) Specific configuration for Amazon Bedrock
            */
           bedrock?: {

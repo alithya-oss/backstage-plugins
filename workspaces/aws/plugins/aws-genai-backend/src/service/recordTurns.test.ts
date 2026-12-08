@@ -82,8 +82,48 @@ describe('recordTurns', () => {
             isError: false,
           },
         ],
+        parts: [
+          {
+            type: 'tool-call',
+            id: 't1',
+            name: 'search',
+            input: '{}',
+            output: 'found',
+            isError: false,
+          },
+          { type: 'text', text: 'Hello' },
+        ],
       },
     ] as ConversationTurn[]);
+  });
+
+  it('keeps reasoning, text and tools in run order and caps reasoning', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    await drain(
+      recordTurns(
+        source([
+          { type: 'ReasoningEvent', token: 'abcd' },
+          { type: 'ReasoningEvent', token: 'efgh' },
+          chunk('Looking.'),
+          { type: 'ToolEvent', name: 't', input: '{}', id: 'c1' },
+          { type: 'ReasoningEvent', token: 'more' },
+          chunk('\n\nDone.'),
+          { type: 'DoneEvent', finishReason: 'stop', messageId: 'm' },
+        ]),
+        'p',
+        persist,
+        jest.fn(),
+        { maxReasoningChars: 6 },
+      ),
+    );
+    const assistant = persist.mock.calls[0][0][1];
+    expect(assistant.content).toBe('Looking.\n\nDone.');
+    expect(assistant.parts).toEqual([
+      { type: 'reasoning', text: 'abcdef' },
+      { type: 'text', text: 'Looking.' },
+      { type: 'tool-call', id: 'c1', name: 't', input: '{}' },
+      { type: 'text', text: 'Done.' },
+    ]);
   });
 
   it('gives an invocation an id when the run did not opt into tool results', async () => {

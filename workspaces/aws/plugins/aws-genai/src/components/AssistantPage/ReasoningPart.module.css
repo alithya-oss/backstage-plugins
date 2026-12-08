@@ -1,0 +1,13 @@
+@layer components {
+  .reasoning {
+    margin: var(--bui-space-2) 0;
+    border-left: 2px solid var(--bui-border-1);
+    padding-left: var(--bui-space-3);
+  }
+
+  .text {
+    white-space: pre-wrap;
+    color: var(--bui-fg-secondary);
+    font-size: var(--bui-font-size-2);
+  }
+}

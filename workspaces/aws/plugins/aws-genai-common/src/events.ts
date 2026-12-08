@@ -20,9 +20,10 @@ import { z } from 'zod';
  * Events a chat run streams.
  *
  * This is a strict discriminated union: a client throws on a `type` it does not
- * know. `ToolResultEvent`, and the `id` on `ToolEvent`, are therefore emitted
- * only to a request that set `toolResults` on its `ChatRequest` — every
- * other request sees the four shapes that predate them, unchanged.
+ * know. `ToolResultEvent`, the `id` on `ToolEvent`, `ReasoningEvent` and
+ * `DoneEvent` are therefore emitted only to a request that opted into them
+ * through `features` (or `toolResults`) on its `ChatRequest`. Every other
+ * request sees the four shapes that predate them, unchanged.
  *
  * @public
  */
@@ -52,6 +53,18 @@ export const EventSchema = z.discriminatedUnion('type', [
     id: z.string(),
     output: z.string(),
     isError: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('ReasoningEvent'),
+    /** A fragment of the model's reasoning text. */
+    token: z.string(),
+    id: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('DoneEvent'),
+    /** Why the run ended. Only `stop` is emitted until approvals exist. */
+    finishReason: z.enum(['stop', 'approval', 'cancelled']),
+    messageId: z.string(),
   }),
   z.object({
     type: z.literal('ErrorEvent'),

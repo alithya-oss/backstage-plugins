@@ -39,6 +39,7 @@ import {
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import {
   LangGraphAgentConfig,
+  DEFAULT_BUDGET_TOKENS,
   readLangGraphAgentConfig,
   readSharedLangGraphAgentConfig,
   SharedLangGraphAgentConfig,
@@ -191,15 +192,25 @@ export class LangGraphReactAgentType implements AgentType {
 
   private static createBedrockModel(config: LangGraphAgentConfig) {
     const { modelId, region, profile } = config.bedrock!;
+    const reasoning = config.reasoning?.enabled ? config.reasoning : undefined;
 
     return new ChatBedrockConverse({
       model: modelId,
       region: region,
       streaming: true,
-      temperature: config.temperature,
+      // Claude only thinks with temperature 1, validated at config read.
+      temperature: reasoning ? 1 : config.temperature,
       maxTokens: config.maxTokens,
       topP: config.topP,
       profile,
+      ...(reasoning && {
+        additionalModelRequestFields: {
+          thinking: {
+            type: 'enabled',
+            budget_tokens: reasoning.budgetTokens ?? DEFAULT_BUDGET_TOKENS,
+          },
+        },
+      }),
     });
   }
 
@@ -215,7 +226,13 @@ export class LangGraphReactAgentType implements AgentType {
       `Instantiating ChatOpenAI model '${modelName}' using baseUrl '${baseUrl}'`,
     );
 
+    const reasoning = config.reasoning?.enabled ? config.reasoning : undefined;
     return new ChatOpenAI({
+      // Chat Completions does not return reasoning, the Responses API does.
+      ...(reasoning && {
+        useResponsesApi: true,
+        reasoning: { summary: 'auto', effort: reasoning.effort },
+      }),
       configuration: {
         baseURL: baseUrl,
       },
@@ -237,6 +254,7 @@ export class LangGraphReactAgentType implements AgentType {
     logger.info(`Instantiating ChatOllama model using baseUrl '${baseUrl}'`);
 
     return new ChatOllama({
+      ...(config.reasoning?.enabled && { think: true }),
       model: model,
       baseUrl: baseUrl,
       streaming: true,

@@ -122,3 +122,9 @@ The Assistant page lists the actions discovered from the registry, grouped by th
 plugin that registered them with their ID, title, description and attributes, and
 the peer agents the agent can query in an **Agents** group. Each can be switched off for the next run from the panel.
 See [Assistant page](./assistant-page.md#side-panel).
+
+While a run is in flight, each call shows as a card with the tool's display
+title, its arguments and its result, and Running, Failed or Done. Results longer
+than `genai.chat.maxToolOutputBytes` (64 KiB by default) are cut in the card and
+in the stored conversation; the model receives them in full. See
+[Streaming, reasoning and tools](./assistant-page.md#streaming-reasoning-and-tools).

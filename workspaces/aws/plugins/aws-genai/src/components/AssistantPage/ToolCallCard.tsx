@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { ToolCallMessagePartComponent } from '@assistant-ui/react';
 import {
   Accordion,
@@ -45,6 +45,14 @@ function format(text: string): string {
   }
 }
 
+/**
+ * Display titles of the agent's tools, by action name and by action id, as
+ * the tool catalogue advertises them. A tool missing from it shows its name.
+ */
+export const ToolTitlesContext = createContext<ReadonlyMap<string, string>>(
+  new Map(),
+);
+
 const CodeBlock = ({ text }: { text: string }) => (
   <MarkdownContent content={`~~~\n${text}\n~~~`} />
 );
@@ -52,8 +60,8 @@ const CodeBlock = ({ text }: { text: string }) => (
 /**
  * The one component rendering every tool invocation, wired in the
  * `tools.Fallback` slot of `MessagePrimitive.Parts`. The set of tools is an
- * adopter's configuration, so nothing here knows a tool by name: the name is
- * always visible, the arguments and the outcome are collapsed and expand
+ * adopter's configuration, so nothing here knows a tool by name: its display
+ * title is always visible, with Running, Failed or Done, the arguments and the outcome are collapsed and expand
  * independently, the outcome can be copied, and a failure is told apart from a
  * success.
  */
@@ -64,6 +72,7 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
   isError,
 }) => {
   const [copied, setCopied] = useState(false);
+  const title = useContext(ToolTitlesContext).get(toolName) ?? toolName;
   const hasResult = result !== undefined;
   let status: 'running' | 'failed' | 'done' = 'done';
   if (!hasResult) {
@@ -84,8 +93,8 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
   return (
     <div className={styles.card} data-status={status}>
       <div className={styles.header}>
-        <Text weight="bold" className={styles.name}>
-          {toolName}
+        <Text weight="bold" className={styles.name} title={toolName}>
+          {title}
         </Text>
         {status === 'running' && (
           <Text
@@ -99,6 +108,15 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
         {status === 'failed' && (
           <Text variant="body-small" className={styles.status}>
             <RiErrorWarningLine aria-hidden size={16} /> Failed
+          </Text>
+        )}
+        {status === 'done' && (
+          <Text
+            variant="body-small"
+            color="secondary"
+            className={styles.status}
+          >
+            <RiCheckLine aria-hidden size={16} /> Done
           </Text>
         )}
       </div>

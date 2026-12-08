@@ -92,6 +92,14 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
 
       await knex.migrate.up({ directory: migrationsDir });
       expect(await knex.schema.hasColumn('chat_sessions', 'title')).toBe(true);
+      await knex.migrate.latest({ directory: migrationsDir });
+      expect(
+        await knex.schema.hasColumn('chat_session_messages', 'parts'),
+      ).toBe(true);
+      await knex.migrate.down({ directory: migrationsDir });
+      expect(
+        await knex.schema.hasColumn('chat_session_messages', 'parts'),
+      ).toBe(false);
     });
 
     itDb('reads turns back in stored order with invocations', async () => {
@@ -124,6 +132,41 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
       ]);
       expect(turns![1].interrupted).toBeUndefined();
       expect(turns![3].interrupted).toBe(true);
+      // Turns stored without parts read as their invocations, then the text.
+      expect(turns![1].parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 't1',
+          name: 'tool',
+          input: '{}',
+          output: 'ok',
+        },
+        { type: 'text', text: 'a1' },
+      ]);
+      expect(turns![0].parts).toBeUndefined();
+    });
+
+    itDb('stores and reads back the ordered parts of a turn', async () => {
+      const { store } = await setup();
+      await session(store, 's1');
+      const parts = [
+        { type: 'reasoning' as const, text: 'thinking' },
+        { type: 'text' as const, text: 'Looking.' },
+        { type: 'tool-call' as const, id: 't1', name: 'x', input: '{}' },
+        { type: 'text' as const, text: 'Done.' },
+      ];
+      await store.appendTurns('agent', 's1', 'user:default/alice', [
+        { role: 'user', content: 'q' },
+        {
+          role: 'assistant',
+          content: 'Looking.\n\nDone.',
+          toolInvocations: [{ id: 't1', name: 'x', input: '{}' }],
+          parts,
+        },
+      ]);
+      const turns = await store.getTurns('agent', 's1', 'user:default/alice');
+      expect(turns![1].parts).toEqual(parts);
+      expect(turns![1].content).toBe('Looking.\n\nDone.');
     });
 
     itDb(

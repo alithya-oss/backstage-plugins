@@ -68,6 +68,39 @@ genai:
           baseUrl: ${OLLAMA_BASE_URL} # (Required) Base URL for Ollama
 ```
 
+#### Reasoning
+
+Reasoning is off by default. Turn it on per agent to show the model's reasoning
+above its answers in the Assistant page and the chat modal:
+
+```yaml
+genai:
+  agents:
+    default:
+      langgraph:
+        messagesMaxTokens: 150000
+        maxTokens: 8000
+        reasoning:
+          enabled: true # (Required) Turns reasoning on
+          budgetTokens: 4000 # (Optional) Bedrock only, at least 1024, default 4000
+          # effort: medium # (Optional) OpenAI only: low, medium or high
+        bedrock:
+          modelId: 'anthropic.claude-sonnet-4-20250514-v1:0'
+          region: us-west-2
+```
+
+| Provider | Supported models                                   | How it is requested                                          | Constraints                                                                                                                       |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Bedrock  | Claude (model ID contains `anthropic` or `claude`) | Extended thinking with `budgetTokens`                        | `maxTokens` must be set and greater than `budgetTokens`; `temperature` unset or `1`; `topP` unset or at least `0.95`; no `effort` |
+| OpenAI   | Reasoning models                                   | Responses API with a reasoning summary and optional `effort` | No `budgetTokens`                                                                                                                 |
+| Ollama   | Models that can think                              | `think: true`                                                | No `budgetTokens`, no `effort`                                                                                                    |
+
+Other Bedrock models, Amazon Nova included, are rejected: the agent fails at
+startup with a message naming the setting to change, rather than at the first
+request. Reasoning signatures stay in the agent's memory and never reach the
+browser or the stored conversation. With `messagesMaxTokens`, reasoning text
+counts towards the limit and a tool call is never separated from its result.
+
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.
@@ -86,6 +119,13 @@ genai:
           region: ca-central-1
           profile: my-profile
 ```
+
+### Tool calls
+
+The agent reports each tool call as soon as the model asks for it, with its
+arguments, then its result. A tool that throws does not end the run: the model
+receives the error as the tool's result and can recover, and the card shows
+**Failed**.
 
 ### Page context
 

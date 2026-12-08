@@ -70,6 +70,36 @@ describe('convertMessage', () => {
     ]);
   });
 
+  it('keeps the order of parts and drops empty reasoning or text', () => {
+    const message = convertMessage({
+      id: 'a2',
+      role: 'assistant',
+      text: 'Before\n\nAfter',
+      status: { type: 'complete' },
+      invocations: [{ id: 'i1', name: 'x', input: '{}', output: 'ok' }],
+      parts: [
+        { type: 'reasoning', text: 'thinking' },
+        { type: 'text', text: 'Before' },
+        { type: 'tool-call', id: 'i1' },
+        { type: 'reasoning', text: '' },
+        { type: 'text', text: 'After' },
+      ],
+    });
+    expect(message.content).toEqual([
+      { type: 'reasoning', text: 'thinking' },
+      { type: 'text', text: 'Before' },
+      {
+        type: 'tool-call',
+        toolCallId: 'i1',
+        toolName: 'x',
+        args: {},
+        argsText: '{}',
+        result: 'ok',
+      },
+      { type: 'text', text: 'After' },
+    ]);
+  });
+
   it('maps complete, error and cancelled to the runtime statuses', () => {
     const base = { id: 'a', role: 'assistant', text: 'x' } as const;
 
