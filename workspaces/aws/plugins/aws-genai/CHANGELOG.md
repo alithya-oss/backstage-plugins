@@ -1,5 +1,12 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.9.1
+
+### Patch Changes
+
+- 41c780b: The composer of the Assistant page and the chat modal is now slightly narrower than the conversation and translucent, so the conversation stays visible, blurred, behind it. Pressing the Up arrow in an empty composer opens your last message for editing.
+- 41c780b: The chat modal's floating button, and the composer's Send and Stop buttons, are now round icon-only buttons. Send shows an up arrow, and the button that stops a running answer shows a red stop icon. That button is now labelled "Stop" instead of "Cancel", so end-to-end tests that look it up by the name "Cancel" need to use "Stop".
+
 ## 0.9.0
 
 ### Minor Changes
