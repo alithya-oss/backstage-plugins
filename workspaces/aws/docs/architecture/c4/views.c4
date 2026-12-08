@@ -1,0 +1,49 @@
+views {
+  view context {
+    title "System context"
+    description "The AWS GenAI plugin, its users and external systems"
+    include adopter, genai
+    include bedrock, otherLlm, agentcoreApi, braveApi, langfuse
+    include backstageCore, catalog, otherBackends
+  }
+
+  view containers of genai {
+    title "Containers"
+    description "Packages of the AWS GenAI plugin and what they call"
+    include *
+    include adopter, bedrock, otherLlm, agentcoreApi, braveApi, langfuse, backstageCore, catalog, otherBackends
+  }
+
+  view frontend of genai.frontend {
+    title "Frontend components"
+    description "Assistant page, chat modal, composer, branching and the deprecated historical page"
+    include *
+    include adopter, genai.backend.router, genai.common
+  }
+
+  view backend of genai.backend {
+    title "Backend components"
+    description "Router, run pipeline, history store and actions"
+    include *
+    include genai.langgraph, genai.agentcoreSearch, genai.braveSearch, genai.node, backstageCore, catalog, otherBackends
+  }
+
+  dynamic view chatRun {
+    title "One chat run"
+    description "POST /v1/chat, from the browser to the stored turns"
+    genai.frontend.agentApi -> genai.backend.router "POST /api/aws-genai/v1/chat"
+    genai.backend.router -> genai.backend.agentService "stream()"
+    genai.backend.agentService -> genai.backend.validate "validateRunRequest"
+    genai.backend.agentService -> genai.backend.history "open session"
+    genai.backend.agentService -> genai.backend.runLock "acquire(sessionId)"
+    genai.backend.agentService -> genai.backend.planner "plan"
+    genai.backend.agentService -> genai.backend.startRun "startAgentRun"
+    genai.backend.startRun -> genai.langgraph "agent.stream"
+    genai.langgraph -> bedrock "model call"
+    genai.backend.agentService -> genai.backend.decorate "decorateRunStream"
+    genai.backend.agentService -> genai.backend.finish "finishRun"
+    genai.backend.finish -> genai.backend.history "record turns"
+    genai.backend.finish -> genai.backend.runLock "release"
+    genai.backend.router -> genai.frontend.agentApi "text/event-stream events"
+  }
+}

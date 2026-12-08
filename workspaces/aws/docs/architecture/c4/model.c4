@@ -1,0 +1,181 @@
+model {
+  actor adopter "Backstage User" {
+    description "Chats with agents from the Assistant page, the chat modal or (deprecated) the historical page"
+  }
+
+  external bedrock "Amazon Bedrock" {
+    description "Model provider for the LangGraph agent (genai.langgraph region and profile config)"
+  }
+  external otherLlm "OpenAI / Ollama" {
+    description "Alternative model providers supported by the LangGraph agent"
+  }
+  external agentcoreApi "Amazon Bedrock AgentCore" {
+    description "Web Search API (InvokeWebSearch). Used only by the web search module, there is no AgentCore agent type"
+  }
+  external braveApi "Brave Search API" {
+    description "Web search API, needs genai.braveSearch.apiKey"
+  }
+  external langfuse "LangFuse" {
+    description "Optional tracing for the LangGraph agent"
+  }
+  external backstageCore "Backstage core services" {
+    description "logger, httpRouter, rootConfig, auth, discovery, httpAuth, userInfo, database, auditor, actions registry and actions service"
+  }
+  external catalog "Backstage catalog" {
+    description "catalogServiceRef: page context and the aws-genai:search-catalog action"
+  }
+  external otherBackends "TechDocs, Search and other plugin actions" {
+    description "Reached through discovery and auth, or through the actions registry (catalog:*, scaffolder:*)"
+  }
+
+  system genai "AWS GenAI plugin" {
+    description "Backstage plugins that host LLM agents with tool use"
+
+    container frontend "aws-genai (frontend plugin)" {
+      description """
+        @alithya-oss/backstage-plugins-aws-genai
+        createFrontendPlugin pluginId aws-genai, routes root and assistant.
+        Legacy frontend system export (awsGenAiPlugin, AgentChatPage) is deprecated and renders the Assistant page.
+      """
+      component assistantPage "Assistant page" {
+        description "page:aws-genai/assistant at /aws-genai-assistant/:agentName. Built on @assistant-ui/react and @backstage/ui. Thread, history sidebar, model selector, tool cards, sources, reasoning, run error banner"
+      }
+      component composer "Composer" {
+        description "Floating translucent composer. Send and Stop icon buttons, tools popover (+), model selector, Up arrow edits the last user message"
+      }
+      component branching "Branching" {
+        description "BranchControls: edit, regenerate and version picker over conversation branches"
+      }
+      component chatModal "Chat modal" {
+        description "chatModalHost (AppRootElement), round icon trigger, chatModalApi local state, entityChatMenuItem. Surfaces: search, catalog, entity. Shares the composer"
+      }
+      component legacyPage "Historical chat page (deprecated)" {
+        #deprecated
+        description """
+          page:aws-genai at /aws-genai/:agentName. AgentPageContent with ChatHistoryComponent, ChatInputComponent,
+          useChatSession and a localStorage chatManager. Replaced by the Assistant page, still routable.
+        """
+        style {
+          color red
+          border dotted
+        }
+      }
+      component agentApi "AgentApiClient" {
+        description "agentApiRef. Calls v1/chat (SSE), agents/:a/{tools,suggestions,search-indexes,model,model/check}, conversations, session and endSession"
+      }
+      component toolUi "Tool UI extension point" {
+        description "AssistantToolUiBlueprint, assistantToolUiApi"
+      }
+    }
+
+    container common "aws-genai-common" {
+      description "Types shared by frontend and backend: ChatRequest, ChatContext, ConversationTurn, ToolApproval. events (zod EventSchema, ChatEvent). client (DefaultAgentClient)"
+    }
+
+    container node "aws-genai-node" {
+      description "Extension points agentToolExtensionPoint (deprecated), agentTypeExtensionPoint, genaiSourceExtractorsExtensionPoint. AgentType, AgentTypeFactory, PeerAgentTool (query-agent-<name>)"
+    }
+
+    container backend "aws-genai-backend" {
+      description "createBackendPlugin pluginId aws-genai. Express router under /api/aws-genai: POST /v1/chat, /v1/generate, /v1/endSession, /v1/mcp/:agent and GET/PATCH/PUT/DELETE conversation and agent routes. /health and /v1/index are unauthenticated"
+
+      component router "Router" {
+        description "service/router.ts. Validates the body, authenticates through httpAuth, streams server-sent events with a 15 s keep-alive, aborts the run when the client disconnects"
+      }
+      component agentService "DefaultAgentService" {
+        description "Orchestrates stream(): resolves user and agent, then runs the run pipeline"
+      }
+      component validate "validateRunRequest" {
+        description "Pure request validation, throws InputError"
+      }
+      component runLock "RunLock" {
+        description "In-memory per-session lock, ConflictError (409) when held, idempotent release, one backend instance"
+      }
+      component planner "RunPlanner" {
+        description "Builds a RunPlan: fresh, resume, supersede or branch. Uses approvalStates"
+      }
+      component approvalStates "approvalStates" {
+        description "withApprovalStates, hasUnansweredCall, pendingApprovalIds"
+      }
+      component startRun "startAgentRun" {
+        description "Resolves page context (chatContext) and calls agent.stream"
+      }
+      component decorate "decorateRunStream" {
+        description "Adds sources (extractSources), limitToolOutputs and approval audit (audit.watch)"
+      }
+      component finish "finishRun" {
+        description "recordTurns append or update, follow-up suggestions, then releases the lock"
+      }
+      component history "Conversation history store" {
+        description "DatabaseSessionStore (Knex). Tables chat_sessions (title, pinned, head_message_id) and chat_session_messages (parts, message_id, parent_id, checkpoint_id, interrupted). Migrations in migrations/"
+      }
+      component actions "Actions" {
+        description "query-agent actions always. With genai.registerCoreActions: catalog search, TechDocs read and search"
+      }
+      component mcp "McpService" {
+        description "Serves agents over POST /v1/mcp/:agent"
+      }
+    }
+
+    container langgraph "aws-genai-agent-langgraph" {
+      description "Backend module agent-langgraph, registers agent type langgraph-react (LangGraphReactAgentType). Tool calls, approval, reasoning. Checkpointer in the Backstage database when genai.langgraph.memory is backstage"
+    }
+
+    container agentcoreSearch "aws-genai-backend-module-agentcore-web-search" {
+      description "Registers action aws-genai:agentcore-web-search. Signs with credentials from @backstage/integration-aws-node"
+    }
+
+    container braveSearch "aws-genai-backend-module-brave-search" {
+      description "Registers action aws-genai:brave-web-search"
+    }
+  }
+
+  adopter -> genai.frontend.assistantPage "chats" 
+  adopter -> genai.frontend.chatModal "asks from search, catalog, entity pages"
+  adopter -> genai.frontend.legacyPage "uses (deprecated)"
+
+  genai.frontend.assistantPage -> genai.frontend.composer "contains"
+  genai.frontend.assistantPage -> genai.frontend.branching "contains"
+  genai.frontend.chatModal -> genai.frontend.composer "reuses"
+  genai.frontend.assistantPage -> genai.frontend.agentApi "calls"
+  genai.frontend.chatModal -> genai.frontend.agentApi "calls"
+  genai.frontend.legacyPage -> genai.frontend.agentApi "calls"
+  genai.frontend.assistantPage -> genai.frontend.toolUi "renders tool UIs from"
+  genai.frontend -> genai.common "imports types and events"
+  genai.frontend.agentApi -> genai.backend.router "HTTP /api/aws-genai/v1/*, SSE" {
+    technology "HTTP"
+  }
+
+  genai.backend -> genai.common "imports types and events"
+  genai.backend -> genai.node "registers extension points"
+  genai.langgraph -> genai.node "implements AgentType"
+  genai.agentcoreSearch -> genai.backend.actions "registers action in actions registry"
+  genai.braveSearch -> genai.backend.actions "registers action in actions registry"
+
+  genai.backend.router -> genai.backend.agentService "stream()"
+  genai.backend.agentService -> genai.backend.validate "1 validates"
+  genai.backend.agentService -> genai.backend.history "2 opens session"
+  genai.backend.agentService -> genai.backend.runLock "3 acquire(sessionId)"
+  genai.backend.agentService -> genai.backend.planner "4 plan"
+  genai.backend.planner -> genai.backend.approvalStates "uses"
+  genai.backend.agentService -> genai.backend.startRun "5 starts run"
+  genai.backend.startRun -> genai.langgraph "agent.stream"
+  genai.backend.agentService -> genai.backend.decorate "6 decorates stream"
+  genai.backend.agentService -> genai.backend.finish "7 finishes"
+  genai.backend.finish -> genai.backend.history "stores turns"
+  genai.backend.finish -> genai.backend.runLock "releases"
+  genai.backend.router -> genai.backend.mcp "POST /v1/mcp/:agent"
+
+  genai.backend -> backstageCore "uses core services"
+  genai.backend.startRun -> catalog "page context"
+  genai.backend.actions -> catalog "search-catalog"
+  genai.backend.actions -> otherBackends "TechDocs and registry actions"
+  genai.backend.decorate -> backstageCore "audit events to the auditor service"
+
+  genai.langgraph -> bedrock "invokes models"
+  genai.langgraph -> otherLlm "invokes models (alternative)"
+  genai.langgraph -> langfuse "traces (optional)"
+  genai.langgraph -> backstageCore "database checkpointer, actions"
+  genai.agentcoreSearch -> agentcoreApi "InvokeWebSearch"
+  genai.braveSearch -> braveApi "web search"
+}

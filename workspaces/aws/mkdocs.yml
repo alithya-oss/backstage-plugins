@@ -11,6 +11,7 @@ nav:
       - LangGraph agent: genai/langgraph-agent.md
       - Agent implementation: genai/agent-types.md
       - Prompting tips: genai/prompting-tips.md
+      - Architecture: genai/architecture.md
   - Maintainers:
       - Contribute to Harmonix upstream: maintainers/contribute-to-upstream.md
 plugins:
