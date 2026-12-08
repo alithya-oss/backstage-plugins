@@ -100,6 +100,16 @@ are collapsed and expand on their own. A result longer than
 `[output truncated]` in the card and in the stored conversation; the model still
 receives the whole result.
 
+A call that needs approval shows **Awaiting approval** with its arguments open
+and **Approve** and **Deny**. The run waits, and **Cancel** stays available.
+When every pending call has an answer, the run continues and the approved calls
+run. **Cancel** while a run waits denies every pending call. A
+request that ran out shows **Expired**, and one whose conversation can no longer
+be resumed, after a restart for example, shows **Can no longer be approved**.
+The composer takes no new message while a run waits. See
+[Approving tool calls](actions-and-tools.md#approving-tool-calls) for the
+configuration.
+
 **Cancel** stops the run and keeps what had arrived, marked **Stopped**. The
 conversation reads the same after a reload. An answer whose connection closed
 before the agent said it was finished, for example behind a proxy that cut the
@@ -206,7 +216,9 @@ without `enabledActions` a run reaches everything the agent's tool filter alread
 Reasoning, tool results and the end-of-run marker are only sent to a client that
 asks for them, so an older frontend sees the events it always saw. A newer
 frontend against an older backend gets no end-of-run marker and marks every
-answer as interrupted: deploy the backend first.
+answer as interrupted: deploy the backend first. Approval requests are sent only
+to a frontend that asks for them. An older frontend never sees one, and a tool
+that needs approval is refused for it.
 
 ## Not included
 

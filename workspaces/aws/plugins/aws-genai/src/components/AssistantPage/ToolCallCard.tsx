@@ -20,14 +20,17 @@ import {
   Accordion,
   AccordionPanel,
   AccordionTrigger,
+  Button,
   ButtonIcon,
   Text,
 } from '@backstage/ui';
 import {
   RiCheckLine,
+  RiCloseLine,
   RiErrorWarningLine,
   RiFileCopyLine,
   RiLoader4Line,
+  RiTimeLine,
 } from '@remixicon/react';
 import { MarkdownContent } from '../MarkdownContent';
 import styles from './ToolCallCard.module.css';
@@ -64,14 +67,23 @@ const CodeBlock = ({ text }: { text: string }) => (
  * title is always visible, with Running, Failed or Done, the arguments and the outcome are collapsed and expand
  * independently, the outcome can be copied, and a failure is told apart from a
  * success.
+ *
+ * A call that needs the user's approval shows Approve and Deny with its
+ * arguments open, so the user sees what they would allow. Once answered it
+ * shows Approved or Denied, and a request that ran out, or whose run is gone,
+ * says so and offers nothing.
  */
 export const ToolCallCard: ToolCallMessagePartComponent = ({
   toolName,
   argsText,
   result,
   isError,
+  approval,
+  respondToApproval,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [answering, setAnswering] = useState(false);
+  const [answerFailed, setAnswerFailed] = useState(false);
   const title = useContext(ToolTitlesContext).get(toolName) ?? toolName;
   const hasResult = result !== undefined;
   let status: 'running' | 'failed' | 'done' = 'done';
@@ -81,6 +93,27 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
     status = 'failed';
   }
   const outcome = hasResult ? format(toText(result)) : undefined;
+  let gate: 'awaiting' | 'denied' | 'expired' | 'lost' | undefined;
+  if (approval?.resolution === 'expired') {
+    gate = 'expired';
+  } else if (approval?.resolution === 'cancelled') {
+    gate = 'lost';
+  } else if (approval?.approved === false) {
+    gate = 'denied';
+  } else if (approval && approval.approved === undefined) {
+    gate = 'awaiting';
+  }
+  const answer = async (approved: boolean) => {
+    setAnswering(true);
+    setAnswerFailed(false);
+    try {
+      await respondToApproval({ approved });
+    } catch {
+      setAnswerFailed(true);
+    } finally {
+      setAnswering(false);
+    }
+  };
 
   const copy = async () => {
     if (outcome === undefined) {
@@ -91,12 +124,49 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
   };
 
   return (
-    <div className={styles.card} data-status={status}>
+    <div className={styles.card} data-status={gate ? 'gated' : status}>
       <div className={styles.header}>
         <Text weight="bold" className={styles.name} title={toolName}>
           {title}
         </Text>
-        {status === 'running' && (
+        {gate === 'awaiting' && (
+          <Text
+            variant="body-small"
+            color="secondary"
+            className={styles.status}
+          >
+            <RiTimeLine aria-hidden size={16} /> Awaiting approval
+          </Text>
+        )}
+        {gate === 'denied' && (
+          <Text
+            variant="body-small"
+            color="secondary"
+            className={styles.status}
+          >
+            <RiCloseLine aria-hidden size={16} /> Denied
+          </Text>
+        )}
+        {gate === 'expired' && (
+          <Text
+            variant="body-small"
+            color="secondary"
+            className={styles.status}
+          >
+            <RiTimeLine aria-hidden size={16} /> Expired
+          </Text>
+        )}
+        {gate === 'lost' && (
+          <Text
+            variant="body-small"
+            color="secondary"
+            className={styles.status}
+          >
+            <RiErrorWarningLine aria-hidden size={16} /> Can no longer be
+            approved
+          </Text>
+        )}
+        {!gate && status === 'running' && (
           <Text
             variant="body-small"
             color="secondary"
@@ -105,12 +175,12 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
             <RiLoader4Line aria-hidden size={16} /> Running
           </Text>
         )}
-        {status === 'failed' && (
+        {!gate && status === 'failed' && (
           <Text variant="body-small" className={styles.status}>
             <RiErrorWarningLine aria-hidden size={16} /> Failed
           </Text>
         )}
-        {status === 'done' && (
+        {!gate && status === 'done' && (
           <Text
             variant="body-small"
             color="secondary"
@@ -120,12 +190,37 @@ export const ToolCallCard: ToolCallMessagePartComponent = ({
           </Text>
         )}
       </div>
-      <Accordion>
+      <Accordion isExpanded={gate === 'awaiting' ? true : undefined}>
         <AccordionTrigger title="Arguments" />
         <AccordionPanel>
           <CodeBlock text={format(argsText ?? '{}')} />
         </AccordionPanel>
       </Accordion>
+      {gate === 'awaiting' && (
+        <div className={styles.actions}>
+          <Button
+            variant="primary"
+            size="small"
+            isDisabled={answering}
+            onPress={() => answer(true)}
+          >
+            Approve
+          </Button>
+          <Button
+            variant="secondary"
+            size="small"
+            isDisabled={answering}
+            onPress={() => answer(false)}
+          >
+            Deny
+          </Button>
+          {answerFailed && (
+            <Text variant="body-small" role="alert">
+              The answer could not be sent. Try again.
+            </Text>
+          )}
+        </div>
+      )}
       {outcome !== undefined && (
         <Accordion>
           <AccordionTrigger title={status === 'failed' ? 'Error' : 'Result'} />

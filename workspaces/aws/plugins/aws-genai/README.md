@@ -127,7 +127,8 @@ downloaded as a `.md` file; **Download conversation** saves the whole conversati
 Reasoning, text and tool calls stream in the order the agent produced them. Tool
 cards show the tool's title and Running, Failed or Done, reasoning (when the
 agent turns it on) folds once the answer starts, and **Cancel** keeps what had
-arrived, marked Stopped. The deprecated `AgentChatPage` export of
+arrived, marked Stopped. A tool call that needs approval shows Approve and Deny
+and the run continues from the answer. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 

@@ -82,6 +82,7 @@ export const awsGenAiPlugin = createBackendPlugin({
         actionsRegistry: actionsRegistryServiceRef,
         actions: actionsServiceRef,
         catalog: catalogServiceRef,
+        auditor: coreServices.auditor,
       },
       async init({
         logger,
@@ -95,6 +96,7 @@ export const awsGenAiPlugin = createBackendPlugin({
         actionsRegistry,
         actions,
         catalog,
+        auditor,
       }) {
         const sessionStore = await DatabaseSessionStore.create({
           database,
@@ -109,6 +111,7 @@ export const awsGenAiPlugin = createBackendPlugin({
           sessionStore,
           actions,
           catalog,
+          auditor,
         });
 
         const genaiConfig = readConfig(config);

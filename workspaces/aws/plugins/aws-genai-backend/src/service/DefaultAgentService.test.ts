@@ -86,6 +86,7 @@ describe('DefaultAgentService', () => {
       updateSession(session: ChatSession) {
         return session;
       },
+      getLastTurn: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<SessionStore>;
 
     const agents = new Map<string, Agent>([['testAgent', agentMock]]);
@@ -345,7 +346,10 @@ describe('DefaultAgentService', () => {
         loggerMock,
         userInfoMock,
         new Map<string, Agent>([['testAgent', agentMock]]),
-        store as SessionStore,
+        {
+          getLastTurn: jest.fn().mockResolvedValue(undefined),
+          ...store,
+        } as SessionStore,
       );
     }
 
@@ -392,6 +396,7 @@ describe('DefaultAgentService', () => {
         userInfoMock,
         new Map<string, Agent>([['testAgent', agentMock]]),
         {
+          getLastTurn: jest.fn().mockResolvedValue(undefined),
           getSession: jest.fn().mockResolvedValue({
             sessionId: 's1',
             principal: owner,
@@ -452,6 +457,7 @@ describe('DefaultAgentService', () => {
         userInfoMock,
         new Map<string, Agent>([['testAgent', agentMock]]),
         {
+          getLastTurn: jest.fn().mockResolvedValue(undefined),
           getSession: jest.fn().mockResolvedValue({
             sessionId: 's1',
             principal: owner,

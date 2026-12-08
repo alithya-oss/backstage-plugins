@@ -224,4 +224,75 @@ describe('recordTurns', () => {
     expect(out).toEqual(events);
     expect(onError).toHaveBeenCalledTimes(1);
   });
+  it('stores a run that paused for approval without any text, then continues it in place', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const now = () => new Date('2026-01-01T00:00:00.000Z');
+    await drain(
+      recordTurns(
+        source([
+          { type: 'ToolEvent', name: 'run', input: '{}', id: 't1' },
+          {
+            type: 'ApprovalRequestEvent',
+            approvalId: 'a1',
+            toolCallId: 't1',
+            name: 'run',
+            input: '{}',
+            expiresAt: '2026-01-01T00:30:00.000Z',
+          },
+          { type: 'DoneEvent', finishReason: 'approval', messageId: 'm' },
+        ]),
+        'go',
+        persist,
+        jest.fn(),
+        { now },
+      ),
+    );
+    const approval = {
+      id: 'a1',
+      state: 'pending',
+      requestedAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2026-01-01T00:30:00.000Z',
+    };
+    expect(persist).toHaveBeenCalledWith([
+      { role: 'user', content: 'go' },
+      {
+        role: 'assistant',
+        content: '',
+        toolInvocations: [expect.objectContaining({ id: 't1', approval })],
+        parts: [expect.objectContaining({ type: 'tool-call', approval })],
+      },
+    ]);
+    const stored = persist.mock.calls[0][0][1] as ConversationTurn;
+    const resumed = jest.fn().mockResolvedValue(undefined);
+    await drain(
+      recordTurns(
+        source([
+          { type: 'ToolResultEvent', id: 't1', output: 'ran', isError: false },
+          chunk('Done.'),
+        ]),
+        '',
+        resumed,
+        jest.fn(),
+        {
+          continueFrom: {
+            ...stored,
+            parts: [{ type: 'text', text: 'Going.' }, ...stored.parts!],
+            content: 'Going.',
+          },
+        },
+      ),
+    );
+    expect(resumed).toHaveBeenCalledTimes(1);
+    const [turns] = resumed.mock.calls[0];
+    expect(turns).toHaveLength(1);
+    expect(turns[0].content).toBe('Going.\n\nDone.');
+    expect(turns[0].parts).toEqual([
+      { type: 'text', text: 'Going.' },
+      expect.objectContaining({ type: 'tool-call', output: 'ran', approval }),
+      { type: 'text', text: 'Done.' },
+    ]);
+    expect(turns[0].toolInvocations[0]).toEqual(
+      expect.objectContaining({ id: 't1', output: 'ran', isError: false }),
+    );
+  });
 });

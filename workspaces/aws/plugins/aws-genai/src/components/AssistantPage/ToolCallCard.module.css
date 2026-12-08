@@ -11,6 +11,14 @@
     border-color: var(--bui-fg-danger);
   }
 
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bui-space-2);
+    margin-top: var(--bui-space-2);
+  }
+
   .header {
     display: flex;
     align-items: center;

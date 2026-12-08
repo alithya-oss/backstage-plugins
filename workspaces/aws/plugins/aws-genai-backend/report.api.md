@@ -4,13 +4,16 @@
 
 ```ts
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
+import { AgentApprovalDecision } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentConfig } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentModelStatus } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { AgentPendingApproval } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { AgentType } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { AgentTypeFactory } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { BackendFeature } from '@backstage/backend-plugin-api';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
+import { ChatApprovalDecision } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatContext } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ChatSession } from '@alithya-oss/backstage-plugins-aws-genai-common';
