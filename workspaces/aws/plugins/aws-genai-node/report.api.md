@@ -26,6 +26,16 @@ export interface AgentActionFilter {
   include?: string[];
 }
 
+// @public
+export interface AgentApprovalDecision {
+  // (undocumented)
+  approvalId: string;
+  // (undocumented)
+  decision: 'approve' | 'reject';
+  // (undocumented)
+  reason?: string;
+}
+
 // @public (undocumented)
 export interface AgentConfig {
   actionFilter?: AgentActionFilter;
@@ -44,6 +54,18 @@ export interface AgentConfig {
   tools: string[];
   // (undocumented)
   type?: string;
+}
+
+// @public
+export interface AgentPendingApproval {
+  action?: string;
+  // (undocumented)
+  approvalId: string;
+  expiresAt?: string;
+  input: string;
+  // (undocumented)
+  name: string;
+  toolCallId: string;
 }
 
 // @public (undocumented)
@@ -72,6 +94,14 @@ export interface AgentType {
       credentials: BackstageCredentials;
     },
   ): Promise<GenerateResponse>;
+  getPendingApprovals?(
+    sessionId: string,
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
+    options: {
+      credentials: BackstageCredentials;
+    },
+  ): Promise<AgentPendingApproval[]>;
   // (undocumented)
   stream(
     userMessage: string,
@@ -85,6 +115,10 @@ export interface AgentType {
       credentials: BackstageCredentials;
       signal?: AbortSignal;
       runContext?: string;
+      resume?: AgentApprovalDecision[];
+      approval?: {
+        interactive: boolean;
+      };
     },
   ): Promise<ReadableStream<ChatEvent>>;
 }
@@ -110,6 +144,40 @@ export interface AgentTypeFactory {
 export interface GenAIConfig {
   // (undocumented)
   registerCoreActions: boolean;
+}
+
+// @public
+export interface GenaiSource {
+  entityRef?: string;
+  kind: string;
+  // (undocumented)
+  snippet?: string;
+  // (undocumented)
+  title: string;
+  url?: string;
+}
+
+// @public
+export interface GenaiSourceExtractor {
+  extract(call: GenaiSourceToolCall): GenaiSource[] | Promise<GenaiSource[]>;
+  tools: string[];
+}
+
+// @public (undocumented)
+export interface GenaiSourceExtractorsExtensionPoint {
+  // (undocumented)
+  addSourceExtractors(...extractors: GenaiSourceExtractor[]): void;
+}
+
+// @public (undocumented)
+export const genaiSourceExtractorsExtensionPoint: ExtensionPoint<GenaiSourceExtractorsExtensionPoint>;
+
+// @public
+export interface GenaiSourceToolCall {
+  actionId?: string;
+  input: unknown;
+  output: unknown;
+  toolName: string;
 }
 
 // @public (undocumented)

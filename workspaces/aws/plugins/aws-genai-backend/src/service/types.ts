@@ -17,6 +17,7 @@
 import {
   AgentModelStatus,
   AgentToolDescriptor,
+  ChatApprovalDecision,
   ChatContext,
   ChatEvent,
   ChatSession,
@@ -52,6 +53,13 @@ export interface AgentService {
       signal?: AbortSignal;
       enabledActions?: string[];
       context?: ChatContext;
+      /**
+       * Continues the run the conversation paused with a decision for each of
+       * its pending approvals. Throws ConflictError when none is pending.
+       */
+      resume?: ChatApprovalDecision[];
+      /** Whether the caller can show approval requests to a user. */
+      canApprove?: boolean;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 

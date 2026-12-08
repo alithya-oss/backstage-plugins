@@ -8,15 +8,15 @@
 
 ## 2. P2 Approval
 
-- [ ] 2.1 Config, interrupt wrapper, resume path, router validation, store update
-- [ ] 2.2 Approval card, adapter wiring, audit logging
-- [ ] 2.3 Docs, changesets, api reports
+- [x] 2.1 Config, interrupt wrapper, resume path, router validation, store update
+- [x] 2.2 Approval card, adapter wiring, audit logging
+- [x] 2.3 Docs, changesets, api reports
 
 ## 3. P3 Sources and generative UI
 
-- [ ] 3.1 Extension point, extractors, SourceEvent, persistence
-- [ ] 3.2 Sources list, tool UI registry, built-ins, blueprint
-- [ ] 3.3 Docs, changesets, api reports
+- [x] 3.1 Extension point, extractors, SourceEvent, persistence
+- [x] 3.2 Sources list, tool UI registry, built-ins, blueprint
+- [x] 3.3 Docs, changesets, api reports
 
 ## 4. P4 Suggestions
 

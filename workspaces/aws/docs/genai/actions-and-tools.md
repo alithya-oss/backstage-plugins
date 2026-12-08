@@ -116,6 +116,147 @@ genai:
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
 
+## Approving tool calls
+
+An agent can ask the user before it runs a tool. A call that needs approval
+stops the run before anything happens. The Assistant page and the chat modal
+show the call with its arguments and **Approve** and **Deny**, and the run
+continues once every pending call is answered. Only the LangGraph agent type
+supports it.
+
+```yaml
+genai:
+  agents:
+    default:
+      tools:
+        include: ['scaffolder:*']
+        approval:
+          required: ['scaffolder:*'] # Globs on action IDs that always ask
+          destructive: require # require (default) asks for destructive actions, skip does not
+          timeoutMinutes: 30 # How long a request stays valid
+```
+
+- Without an `approval` block, a destructive action that `tools.include` opts in
+  asks for approval, and read-only actions never do. Set `destructive: skip` to
+  run destructive actions without asking.
+- Tools of peer agents never ask. Their calls run through `generate`, which has no
+  user.
+- A request that nobody answers within `timeoutMinutes` counts as denied: the
+  card shows **Expired** and the model is told the action was not run. A message
+  sent through the API while a request is pending denies it the same way. The
+  page does not allow that: it waits for an answer or **Cancel**.
+- Approving never replaces a permission check. The run that continues uses the
+  credentials of the user who answered, and the actions registry still refuses an
+  action that user may not run.
+- The arguments shown are the ones the model chose. They cannot be edited.
+- A run needs a signed-in user and a client that asks for approvals. For a service
+  principal, or a client that predates approvals, a call that needs approval is
+  refused and the model receives the refusal as an error.
+- The conversation waits in the agent's checkpoint. With the in-memory
+  checkpointer, or the SQLite one, a restart drops it, and the card shows **Can no
+  longer be approved**.
+
+Requests, decisions and the execution of approved calls are logged with the user,
+agent, conversation, action, approval id and decision. Tool arguments appear at
+`debug` level only. The backend also records each decision with the `auditor`
+service as `tool-approval`.
+
+## Sources
+
+An answer lists the sources it drew on in a **Sources** list under the text:
+numbered, with the type of source and a link. A page cited twice is listed once.
+The Assistant page and the chat modal show it.
+
+The backend finds sources in the output of tool calls with extractors. Built in:
+
+| Tool                             | Source                    |
+| -------------------------------- | ------------------------- |
+| `aws-genai:search-techdocs`      | each TechDocs page found  |
+| `aws-genai:read-techdocs`        | the TechDocs page read    |
+| `aws-genai:search-catalog`       | each catalog entity found |
+| `catalog:get-catalog-entity`     | the entity                |
+| `catalog:query-catalog-entities` | each entity in the result |
+
+Nothing else is mined: a URL in the text of a tool's output is not a source. An
+extractor reads the whole output of the call, before it is cut to
+`genai.chat.maxToolOutputBytes`. A source is stored with the conversation, so it
+shows again when the conversation is reopened. Links are made only for `http(s)`
+addresses and paths of the Backstage app. An entity opens its catalog page when
+the catalog plugin is installed. Anything else shows as text.
+
+### Writing an extractor
+
+Add extractors from a backend module with the
+`genaiSourceExtractorsExtensionPoint` of `@alithya-oss/backstage-plugins-aws-genai-node`:
+
+```ts
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { genaiSourceExtractorsExtensionPoint } from '@alithya-oss/backstage-plugins-aws-genai-node';
+
+export const mySources = createBackendModule({
+  pluginId: 'aws-genai',
+  moduleId: 'my-sources',
+  register(env) {
+    env.registerInit({
+      deps: { sources: genaiSourceExtractorsExtensionPoint },
+      async init({ sources }) {
+        sources.addSourceExtractors({
+          tools: ['my-plugin:search-*'], // Globs on action IDs
+          extract: ({ output }) =>
+            (output as { hits: { url: string; title: string }[] }).hits.map(
+              hit => ({ kind: 'web', title: hit.title, url: hit.url }),
+            ),
+        });
+      },
+    });
+  },
+});
+```
+
+`extract` gets the tool's name, its action ID when known, and the parsed
+arguments and output of a call that succeeded. It returns the sources, each with
+a `kind`, a `title` and optionally a `url`, an `entityRef` and a `snippet`. At
+most 10 sources are kept per call and 50 per answer. An extractor that throws is
+logged at `warn` and finds nothing: a run never fails because of its sources.
+
+## Tool displays
+
+A tool call is shown as a generic card with its arguments and result. Some
+results have a better display. The Assistant page and the chat modal show the
+result of these tools as a view of its own:
+
+- `catalog:get-catalog-entity` and `catalog:query-catalog-entities`: a list of
+  links to the entities, with their kind and description.
+- `aws-genai:search-techdocs`: a list of links to the pages found, with an excerpt.
+
+A call that is running, failed or waits for approval, and a result that is not in
+the shape a view reads, keep the generic card. So does a view that fails to load
+or throws.
+
+### Writing a tool display
+
+With the new frontend system, a plugin adds a display with
+`AssistantToolUiBlueprint` from `@alithya-oss/backstage-plugins-aws-genai`:
+
+```tsx
+import { AssistantToolUiBlueprint } from '@alithya-oss/backstage-plugins-aws-genai';
+
+export const searchHitsToolUi = AssistantToolUiBlueprint.make({
+  name: 'my-search-hits',
+  params: {
+    tools: ['my-plugin:search-*'], // Globs on action IDs
+    component: () => import('./SearchHits').then(m => m.SearchHits),
+  },
+});
+```
+
+The component receives the properties of an assistant-ui tool call: `toolName`,
+`args`, `argsText`, `result` (usually JSON text) and `isError`. Parse the result
+defensively and throw when it is not what you expect: the generic card is shown
+instead. The component is the same on the page and in the modal. A display an
+app adds takes precedence over a built-in one for the same tool. The old
+frontend system gets the built-in displays only.
+
 ## Tools in the Assistant page
 
 The Assistant page lists the actions discovered from the registry, grouped by the

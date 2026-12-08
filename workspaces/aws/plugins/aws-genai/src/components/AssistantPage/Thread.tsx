@@ -21,12 +21,18 @@ import {
   useAuiState,
 } from '@assistant-ui/react';
 import { Text } from '@backstage/ui';
-import type { AgentToolDescriptor } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import type {
+  AgentToolDescriptor,
+  ConversationSource,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { RiArrowDownLine, RiLoader4Line } from '@remixicon/react';
 import { MessageActions } from './MessageActions';
 import { MarkdownText } from './MarkdownText';
 import { ReasoningPart } from './ReasoningPart';
-import { ToolCallCard, ToolTitlesContext } from './ToolCallCard';
+import { ToolTitlesContext } from './ToolCallCard';
+import { SOURCE_METADATA_KEY } from './convertMessage';
+import { SourcesList } from '../SourcesList';
+import { ToolUi, ToolUiContext } from '../ToolUi';
 import styles from './Thread.module.css';
 
 const UserMessage = () => (
@@ -37,6 +43,33 @@ const UserMessage = () => (
   </MessagePrimitive.Root>
 );
 
+/** The sources of the message, in the order they were cited. */
+const MessageSources = () => {
+  const content = useAuiState(state => state.message.content);
+  const sources = useMemo(
+    () =>
+      content.flatMap((part): ConversationSource[] => {
+        if (part.type !== 'source') {
+          return [];
+        }
+        const own = part.providerMetadata?.[SOURCE_METADATA_KEY] as
+          | Partial<ConversationSource>
+          | undefined;
+        return [
+          {
+            id: part.id,
+            kind: own?.kind ?? 'web',
+            title: part.title ?? part.url ?? part.id,
+            ...(part.url && { url: part.url }),
+            ...(own?.entityRef && { entityRef: own.entityRef }),
+            ...(own?.snippet && { snippet: own.snippet }),
+          },
+        ];
+      }),
+    [content],
+  );
+  return <SourcesList sources={sources} />;
+};
 const AssistantMessage = ({ title }: { title: string }) => {
   const isInterrupted = useAuiState(
     state =>
@@ -55,9 +88,10 @@ const AssistantMessage = ({ title }: { title: string }) => {
         components={{
           Text: MarkdownText,
           Reasoning: ReasoningPart,
-          tools: { Fallback: ToolCallCard },
+          tools: { Fallback: ToolUi },
         }}
       />
+      <MessageSources />
       {isInterrupted && (
         <Text color="secondary" className={styles.interrupted}>
           Interrupted: this reply is incomplete.
@@ -100,54 +134,69 @@ export const Thread = ({
       ),
     [tools],
   );
+  const toolUis = useMemo(
+    () => ({
+      actionIds: new Map(
+        tools.flatMap(tool => (tool.id ? [[tool.name, tool.id] as const] : [])),
+      ),
+    }),
+    [tools],
+  );
   const Assistant = useMemo(
     () => () => <AssistantMessage title={title} />,
     [title],
   );
-  const isRunning = useAuiState(state => state.thread.isRunning);
+  const isWaiting = useAuiState(
+    state =>
+      state.thread.messages[state.thread.messages.length - 1]?.status?.type ===
+      'requires-action',
+  );
+  const isRunning = useAuiState(state => state.thread.isRunning) && !isWaiting;
 
   return (
     <ToolTitlesContext.Provider value={toolTitles}>
-      <ThreadPrimitive.Root className={styles.root}>
-        <ThreadPrimitive.Viewport className={styles.viewport}>
-          <div className={styles.column}>
-            <ThreadPrimitive.Empty>
-              <div className={styles.empty}>
-                <Text as="h2" variant="title-small">
-                  How can I help?
-                </Text>
-                <Text color="secondary">
-                  Ask the assistant something to begin.
-                </Text>
-              </div>
-            </ThreadPrimitive.Empty>
-            <ThreadPrimitive.Messages
-              components={{ UserMessage, AssistantMessage: Assistant }}
-            />
-            {isRunning && (
-              <div className={styles.running} role="status">
-                <RiLoader4Line aria-hidden size={16} />
-                <Text color="secondary">The assistant is working…</Text>
-              </div>
-            )}
-          </div>
-        </ThreadPrimitive.Viewport>
-        <div className={styles.floating}>
-          <div className={styles.floatingInner}>
-            <div className={styles.scrollAnchor}>
-              {/* The primitive disables this control while the thread is at the
-              bottom, and the style hides it then. */}
-              <ThreadPrimitive.ScrollToBottom
-                className={styles.scrollToBottom}
-                aria-label="Scroll to bottom"
-              >
-                <RiArrowDownLine aria-hidden size={20} />
-              </ThreadPrimitive.ScrollToBottom>
+      <ToolUiContext.Provider value={toolUis}>
+        <ThreadPrimitive.Root className={styles.root}>
+          <ThreadPrimitive.Viewport className={styles.viewport}>
+            <div className={styles.column}>
+              <ThreadPrimitive.Empty>
+                <div className={styles.empty}>
+                  <Text as="h2" variant="title-small">
+                    How can I help?
+                  </Text>
+                  <Text color="secondary">
+                    Ask the assistant something to begin.
+                  </Text>
+                </div>
+              </ThreadPrimitive.Empty>
+              <ThreadPrimitive.Messages
+                components={{ UserMessage, AssistantMessage: Assistant }}
+              />
+              {isRunning && (
+                <div className={styles.running} role="status">
+                  <RiLoader4Line aria-hidden size={16} />
+                  <Text color="secondary">The assistant is working…</Text>
+                </div>
+              )}
             </div>
-            {footer}
+          </ThreadPrimitive.Viewport>
+          <div className={styles.floating}>
+            <div className={styles.floatingInner}>
+              <div className={styles.scrollAnchor}>
+                {/* The primitive disables this control while the thread is at the
+              bottom, and the style hides it then. */}
+                <ThreadPrimitive.ScrollToBottom
+                  className={styles.scrollToBottom}
+                  aria-label="Scroll to bottom"
+                >
+                  <RiArrowDownLine aria-hidden size={20} />
+                </ThreadPrimitive.ScrollToBottom>
+              </div>
+              {footer}
+            </div>
           </div>
-        </div>
-      </ThreadPrimitive.Root>
+        </ThreadPrimitive.Root>
+      </ToolUiContext.Provider>
     </ToolTitlesContext.Provider>
   );
 };

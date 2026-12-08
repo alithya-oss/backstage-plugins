@@ -175,9 +175,15 @@ export class ChatSessionManager {
             // This page never opts into tool outcomes, so the backend never
             // sends one. The branch only keeps the match exhaustive.
           })
-          .with({ type: 'ReasoningEvent' }, { type: 'DoneEvent' }, () => {
-            // Opt-in events this page never asks for, so never sent to it.
-          })
+          .with(
+            { type: 'ReasoningEvent' },
+            { type: 'ApprovalRequestEvent' },
+            { type: 'SourceEvent' },
+            { type: 'DoneEvent' },
+            () => {
+              // Opt-in events this page never asks for, so never sent to it.
+            },
+          )
           .with({ type: 'ErrorEvent' }, e => {
             const lastIndex = this.messages.length - 1;
             const lastMessage = this.messages[lastIndex];

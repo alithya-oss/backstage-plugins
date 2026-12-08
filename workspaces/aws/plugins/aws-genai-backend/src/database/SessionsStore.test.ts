@@ -102,6 +102,54 @@ describe.each(['SQLITE_3', 'POSTGRES_17'] as const)(
       ).toBe(false);
     });
 
+    itDb('reads and replaces the last turn, only for its owner', async () => {
+      const { store } = await setup();
+      await session(store, 's1');
+      const alice = 'user:default/alice';
+      expect(await store.getLastTurn('agent', 's1', alice)).toBeUndefined();
+      await store.appendTurns('agent', 's1', alice, [
+        { role: 'user', content: 'go' },
+        {
+          role: 'assistant',
+          content: '',
+          parts: [
+            {
+              type: 'tool-call',
+              id: 't1',
+              name: 'run',
+              input: '{}',
+              approval: { id: 'a1', state: 'pending', requestedAt: 'then' },
+            },
+          ],
+        },
+      ]);
+      const last = await store.getLastTurn('agent', 's1', alice);
+      expect(last!.sequence).toBe(1);
+      expect(last!.turn.parts).toEqual([
+        expect.objectContaining({
+          approval: expect.objectContaining({ state: 'pending' }),
+        }),
+      ]);
+      expect(
+        await store.getLastTurn('agent', 's1', 'user:default/bob'),
+      ).toBeUndefined();
+      const patch = {
+        role: 'assistant' as const,
+        content: 'Done.',
+        parts: [{ type: 'text' as const, text: 'Done.' }],
+      };
+      expect(
+        await store.updateTurn('agent', 's1', 'user:default/bob', 1, patch),
+      ).toBe(false);
+      expect(await store.updateTurn('agent', 's1', alice, 9, patch)).toBe(
+        false,
+      );
+      expect(await store.updateTurn('agent', 's1', alice, 1, patch)).toBe(true);
+      const turns = await store.getTurns('agent', 's1', alice);
+      expect(turns).toHaveLength(2);
+      expect(turns![1]).toEqual({ ...patch });
+    });
+
     itDb('reads turns back in stored order with invocations', async () => {
       const { store } = await setup();
       await session(store, 's1');

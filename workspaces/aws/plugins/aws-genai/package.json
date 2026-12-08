@@ -60,7 +60,8 @@
     "highlight.js": "^10.7.3",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "ts-pattern": "^5.5.0"
+    "ts-pattern": "^5.5.0",
+    "zod": "^3.23.8"
   },
   "peerDependencies": {
     "react": "^18",

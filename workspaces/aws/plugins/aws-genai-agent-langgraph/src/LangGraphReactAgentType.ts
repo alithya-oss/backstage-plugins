@@ -27,25 +27,39 @@ import {
 import { ChatBedrockConverse } from '@langchain/aws';
 import { ChatOpenAI } from '@langchain/openai';
 import { ChatOllama } from '@langchain/ollama';
-import { BaseCheckpointSaver, MemorySaver } from '@langchain/langgraph';
+import {
+  BaseCheckpointSaver,
+  Command,
+  interrupt,
+  MemorySaver,
+} from '@langchain/langgraph';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool, ToolInterface } from '@langchain/core/tools';
 import {
+  ApprovalAnswer,
+  ApprovalInterruptValue,
   createPromptModifier,
+  deniedResult,
   InvokeAgentTool,
+  isApprovalInterruptValue,
+  PausedCall,
+  requiresApproval,
   ResponseTransformStream,
 } from './util';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import {
   LangGraphAgentConfig,
+  DEFAULT_APPROVAL_TIMEOUT_MINUTES,
   DEFAULT_BUDGET_TOKENS,
   readLangGraphAgentConfig,
   readSharedLangGraphAgentConfig,
   SharedLangGraphAgentConfig,
 } from './config';
 import {
+  AgentApprovalDecision,
   AgentConfig,
+  AgentPendingApproval,
   AgentType,
   PeerAgentToolInstance,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
@@ -376,6 +390,8 @@ export class LangGraphReactAgentType implements AgentType {
       credentials: BackstageCredentials;
       signal?: AbortSignal;
       runContext?: string;
+      resume?: AgentApprovalDecision[];
+      approval?: { interactive: boolean };
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const messages: (SystemMessage | HumanMessage)[] = [];
@@ -391,7 +407,12 @@ export class LangGraphReactAgentType implements AgentType {
     messages.push(new HumanMessage(userMessage));
 
     const agent = this.createAgent(
-      await this.buildActionsTools(agentActions, peerAgentTools, credentials),
+      await this.buildActionsTools(
+        agentActions,
+        peerAgentTools,
+        credentials,
+        options.approval?.interactive === true,
+      ),
       {
         checkpointer: this.checkpointSaver,
         prompt:
@@ -403,24 +424,39 @@ export class LangGraphReactAgentType implements AgentType {
             : undefined,
       },
     );
-    const eventStreamFinalRes = agent.streamEvents(
-      {
-        messages,
+    const threadConfig = { configurable: { thread_id: sessionId } };
+    // A resumed run answers the interrupts the run before it paused on.
+    const resumed = options.resume
+      ? await this.readPaused(agent, threadConfig)
+      : [];
+    const input = options.resume
+      ? new Command({
+          resume: Object.fromEntries(
+            options.resume.map(
+              ({ approvalId, decision, reason }): [string, ApprovalAnswer] => [
+                approvalId,
+                { decision, ...(reason && { reason }) },
+              ],
+            ),
+          ),
+        })
+      : { messages };
+    const eventStreamFinalRes = agent.streamEvents(input, {
+      version: 'v2',
+      callbacks: this.buildCallbackHandler(sessionId, userEntityRef),
+      recursionLimit: this.sharedConfig.recursionLimit,
+      configurable: {
+        thread_id: sessionId,
+        credentials,
       },
-      {
-        version: 'v2',
-        callbacks: this.buildCallbackHandler(sessionId, userEntityRef),
-        recursionLimit: this.sharedConfig.recursionLimit,
-        configurable: {
-          thread_id: sessionId,
-          credentials,
-        },
-        signal: options.signal,
-      },
-    );
+      signal: options.signal,
+    });
 
     const stream = eventStreamFinalRes.pipeThrough(
-      new ResponseTransformStream(sessionId),
+      new ResponseTransformStream(sessionId, undefined, {
+        resumed,
+        getPaused: () => this.readPaused(agent, threadConfig),
+      }),
     );
 
     return new ReadableStream({
@@ -472,7 +508,12 @@ export class LangGraphReactAgentType implements AgentType {
     let output: any = '';
 
     const agent = this.createAgent(
-      await this.buildActionsTools(agentActions, peerAgentTools, credentials),
+      await this.buildActionsTools(
+        agentActions,
+        peerAgentTools,
+        credentials,
+        false,
+      ),
       { responseFormat },
     );
     const finalState = await agent.invoke(
@@ -515,22 +556,117 @@ export class LangGraphReactAgentType implements AgentType {
     tools: Parameters<typeof createReactAgent>[0]['tools'],
     options: Omit<Parameters<typeof createReactAgent>[0], 'llm' | 'tools'>,
   ) {
-    return createReactAgent({ llm: this.llm, tools, ...options });
+    // Version 2 runs each tool call as its own task, so a call that finished
+    // before another paused for approval is not run again on resume.
+    return createReactAgent({
+      llm: this.llm,
+      tools,
+      version: 'v2',
+      ...options,
+    });
+  }
+  public async getPendingApprovals(
+    sessionId: string,
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
+    options: { credentials: BackstageCredentials },
+  ): Promise<AgentPendingApproval[]> {
+    const agent = this.createAgent(
+      await this.buildActionsTools(
+        agentActions,
+        peerAgentTools,
+        options.credentials,
+        true,
+      ),
+      { checkpointer: this.checkpointSaver },
+    );
+    return (
+      await this.readPaused(agent, { configurable: { thread_id: sessionId } })
+    ).map(({ approvalId, toolCallId, name, input, expiresAt, action }) => ({
+      approvalId,
+      toolCallId,
+      name,
+      action,
+      input,
+      expiresAt,
+    }));
+  }
+  /**
+   * The approval interrupts the checkpoint of a conversation holds.
+   */
+  private async readPaused(
+    agent: ReturnType<LangGraphReactAgentType['createAgent']>,
+    config: { configurable: { thread_id: string } },
+  ): Promise<(PausedCall & { action: string })[]> {
+    const state = await agent.getState(config);
+    const paused: (PausedCall & { action: string })[] = [];
+    for (const task of state.tasks) {
+      for (const pending of task.interrupts) {
+        const value: unknown = pending.value;
+        if (pending.id && isApprovalInterruptValue(value)) {
+          paused.push({
+            approvalId: pending.id,
+            toolCallId: value.toolCallId,
+            name: value.name,
+            action: value.action,
+            input: JSON.stringify(value.input ?? {}),
+            expiresAt: value.expiresAt,
+          });
+        }
+      }
+    }
+    return paused;
   }
 
   private async buildActionsTools(
     agentActions: ActionsServiceAction[],
     peerAgentTools: PeerAgentToolInstance[],
     credentials: BackstageCredentials,
+    interactive: boolean,
   ) {
+    const approval = this.langGraphAgentConfig.approval;
+    const timeoutMinutes =
+      approval?.timeoutMinutes ?? DEFAULT_APPROVAL_TIMEOUT_MINUTES;
     const tools = agentActions.map(action => {
+      const gated = requiresApproval(action, {
+        required: approval?.required ?? [],
+        destructive: approval?.destructive ?? 'require',
+        timeoutMinutes,
+      });
       return new DynamicStructuredTool({
         get name() {
           return action.name;
         },
         description: action.description,
         schema: action.schema.input,
-        func: async input => {
+        func: async (input, _runManager, config) => {
+          if (gated) {
+            if (!interactive) {
+              throw new Error(
+                `Approval is required to run ${action.id} but no user is available to give it`,
+              );
+            }
+            // The first statement before any side effect: a resumed run runs
+            // this function again from the top.
+            const value: ApprovalInterruptValue = {
+              kind: 'approval',
+              toolCallId:
+                (config as { toolCall?: { id?: string } } | undefined)?.toolCall
+                  ?.id ?? action.name,
+              action: action.id,
+              name: action.name,
+              input: input as Record<string, unknown>,
+              expiresAt: new Date(
+                Date.now() + timeoutMinutes * 60_000,
+              ).toISOString(),
+            };
+            const answer = interrupt<ApprovalInterruptValue, ApprovalAnswer>(
+              value,
+            );
+            if (answer.decision !== 'approve') {
+              return deniedResult(answer.reason);
+            }
+          }
           return this.actions.invoke({
             id: action.id,
             input: input as JsonObject,

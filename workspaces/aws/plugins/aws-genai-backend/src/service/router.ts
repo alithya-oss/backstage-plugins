@@ -19,6 +19,7 @@ import Router from 'express-promise-router';
 import { HttpAuthService, LoggerService } from '@backstage/backend-plugin-api';
 import { AgentService } from './types';
 import {
+  ChatApprovalDecision,
   ChatRequest,
   GenerateRequest,
   ChatEvent,
@@ -37,6 +38,59 @@ import { forFeatures, readFeatures } from './limits';
 /** Interval of the SSE comment that keeps an idle stream open. */
 const KEEP_ALIVE_MS = 15_000;
 
+const MAX_APPROVALS = 20;
+const MAX_REASON_LENGTH = 500;
+/**
+ * A chat request holds either a user message or the answers to the approvals
+ * a run paused on, never both and never neither.
+ */
+function validateResume(
+  payload: ChatRequest,
+): ChatApprovalDecision[] | undefined {
+  const hasMessage =
+    typeof payload.userMessage === 'string' && payload.userMessage !== '';
+  if (payload.resume === undefined) {
+    if (!hasMessage) {
+      throw new InputError('userMessage or resume is required');
+    }
+    return undefined;
+  }
+  if (hasMessage) {
+    throw new InputError('userMessage and resume cannot be sent together');
+  }
+  const approvals: unknown = payload.resume?.approvals;
+  if (
+    !Array.isArray(approvals) ||
+    approvals.length === 0 ||
+    approvals.length > MAX_APPROVALS
+  ) {
+    throw new InputError(
+      `resume.approvals must hold between 1 and ${MAX_APPROVALS} entries`,
+    );
+  }
+  const seen = new Set<string>();
+  for (const item of approvals) {
+    if (
+      typeof item?.approvalId !== 'string' ||
+      item.approvalId === '' ||
+      seen.has(item.approvalId) ||
+      (item.decision !== 'approve' && item.decision !== 'reject') ||
+      (item.reason !== undefined &&
+        (typeof item.reason !== 'string' ||
+          item.reason.length > MAX_REASON_LENGTH))
+    ) {
+      throw new InputError(
+        `Each resume approval needs a distinct approvalId, a decision of approve or reject and a reason of at most ${MAX_REASON_LENGTH} characters`,
+      );
+    }
+    seen.add(item.approvalId);
+  }
+  return approvals.map(({ approvalId, decision, reason }) => ({
+    approvalId,
+    decision,
+    ...(reason !== undefined && { reason }),
+  }));
+}
 /**
  * @public
  */
@@ -77,6 +131,7 @@ export async function createRouter(
       response.status(400).send('features must be a string array');
       return;
     }
+    const resume = validateResume(payload);
     const features = readFeatures(payload);
     const context = validateChatContext(payload.context);
 
@@ -96,9 +151,12 @@ export async function createRouter(
 
     // Resolved before the stream starts, so a refused run (unknown, foreign
     // or ended conversation) is answered with an error status.
-    const stream = await agentService.stream(payload.userMessage, {
-      ...payload,
+    const { resume: _resume, ...chatOptions } = payload;
+    const stream = await agentService.stream(payload.userMessage ?? '', {
+      ...chatOptions,
       ...(context && { context }),
+      ...(resume && { resume }),
+      ...(features.has('approvals') && { canApprove: true }),
       credentials,
       signal: abortController.signal,
     });

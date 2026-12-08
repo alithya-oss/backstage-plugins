@@ -127,6 +127,28 @@ export interface Config {
                 destructive?: boolean;
                 idempotent?: boolean;
               };
+              /**
+               * (Optional) Which tool calls need the user's approval before
+               * they run. Peer agents are never gated. Only the LangGraph
+               * agent type supports it.
+               */
+              approval?: {
+                /**
+                 * (Optional) Globs on action IDs, such as `scaffolder:*`.
+                 * Matching actions ask for approval before each run.
+                 */
+                required?: string[];
+                /**
+                 * (Optional) What to do with destructive actions: `require`
+                 * (default) asks for approval, `skip` runs them without.
+                 */
+                destructive?: 'require' | 'skip';
+                /**
+                 * (Optional) Minutes an approval request stays valid, default
+                 * 30. An unanswered request counts as rejected afterwards.
+                 */
+                timeoutMinutes?: number;
+              };
             };
         /**
          * (Optional) Params that will be passed to the agent type for this agent

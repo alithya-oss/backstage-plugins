@@ -15,7 +15,7 @@ are shown. See the [Chat modal documentation](../../docs/genai/chat-modal.md).
 ## Streaming
 
 `POST /v1/chat` takes an optional `features` list (`toolResults`, `reasoning`,
-`done`) naming the optional events the client understands; the stream carries
+`approvals`, `sources`, `done`) naming the optional events the client understands; the stream carries
 nothing else, so older clients are unaffected. Unknown names are ignored. The
 stream sends a keep-alive comment every 15 seconds. A second run on a
 conversation that has one in flight is refused with 409. Tool results are cut
@@ -23,6 +23,29 @@ at `genai.chat.maxToolOutputBytes` (default 65536) in the stream and the stored
 conversation, and stored reasoning at `genai.chat.maxReasoningChars` (default 16000) per answer. A database migration adds the ordered parts of each answer to
 the stored messages and runs on start-up; answers stored before it read as their
 tool calls followed by their text.
+
+## Tool approval
+
+A tool call that an agent's `tools.approval` setting gates stops the run and
+sends an `ApprovalRequestEvent` (the `approvals` feature) followed by a
+`DoneEvent` of `approval`. `POST /v1/chat` then takes
+`resume: { approvals: [{ approvalId, decision: 'approve' | 'reject', reason? }] }`
+in place of `userMessage`, with an answer for every pending approval. A body
+with both or neither is `400`, as are more than 20 answers, an unknown
+`decision` and a `reason` over 500 characters. Answers that match nothing
+pending, or name an action the run no longer offers, are `409`. An expired
+request is run as a rejection, and a new message first rejects what is pending.
+Decisions are logged and sent to the `auditor` service as `tool-approval`.
+See [Approving tool calls](../../docs/genai/actions-and-tools.md#approving-tool-calls).
+
+## Sources
+
+`POST /v1/chat` sends a `SourceEvent` per source an answer cites (the `sources`
+feature), found by extractors in the output of tool calls and stored with the
+answer. Built-in extractors cover TechDocs and the catalog. Add more with
+`genaiSourceExtractorsExtensionPoint` from the node package. An extractor that
+throws is logged at `warn` and finds nothing. See
+[Sources](../../docs/genai/actions-and-tools.md#sources).
 
 ## Assistant page routes
 

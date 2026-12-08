@@ -30,12 +30,41 @@ export type ChatContext =
  *
  * @public
  */
-export type ChatFeature = 'toolResults' | 'reasoning' | 'done';
+export type ChatFeature =
+  | 'toolResults'
+  | 'reasoning'
+  | 'approvals'
+  | 'sources'
+  | 'done';
 
+/**
+ * A user's decision on one approval request.
+ *
+ * @public
+ */
+export interface ChatApprovalDecision {
+  /** The `approvalId` of an `ApprovalRequestEvent`. */
+  approvalId: string;
+  decision: 'approve' | 'reject';
+  /** Why the user decided so. At most 500 characters. */
+  reason?: string;
+}
+/**
+ * Answers the approvals a paused run waits for.
+ *
+ * @public
+ */
+export interface ChatResume {
+  approvals: ChatApprovalDecision[];
+}
 /**
  * @public
  */
 export interface ChatRequest {
+  /**
+   * The user's message. Empty on a resuming request, which sends `resume`
+   * instead.
+   */
   userMessage: string;
   sessionId: string | undefined;
   agentName: string;
@@ -76,6 +105,11 @@ export interface ChatRequest {
    * newer client keeps working against an older server.
    */
   features?: ChatFeature[];
+  /**
+   * Continues a run that paused for approval. Sent without a user message, on
+   * the session that paused.
+   */
+  resume?: ChatResume;
 }
 
 /**
@@ -185,18 +219,63 @@ export interface ToolInvocation {
   /** Absent while the outcome is unknown, or for a run that was interrupted. */
   output?: string;
   isError?: boolean;
+  /** Set on a call that needs, or got, a user's decision before it ran. */
+  approval?: ToolApproval;
 }
 
 /**
+ * The approval state of a tool invocation.
+ *
+ * `lost` means the paused run can no longer be resumed, for example because its
+ * checkpoint was dropped by a restart.
+ *
+ * @public
+ */
+export interface ToolApproval {
+  id: string;
+  state:
+    | 'pending'
+    | 'approved'
+    | 'rejected'
+    | 'expired'
+    | 'superseded'
+    | 'lost';
+  /** ISO 8601 timestamp of the request. */
+  requestedAt: string;
+  /** ISO 8601 timestamp after which a pending request counts as rejected. */
+  expiresAt?: string;
+  reason?: string;
+}
+
+/**
+ * A source an answer cites, such as a TechDocs page or a catalog entity.
+ *
+ * @public
+ */
+export interface ConversationSource {
+  /** Identifies the source within the answer. Equal ids are one source. */
+  id: string;
+  /** What the source is, such as `techdocs` or `catalog`. */
+  kind: string;
+  title: string;
+  /** An `http(s)` URL, or a path relative to the Backstage app. */
+  url?: string;
+  entityRef?: string;
+  snippet?: string;
+  /** Identifier of the tool invocation the source was found by. */
+  toolCallId?: string;
+}
+/**
  * One ordered part of a stored assistant turn. Parts keep the order in which
- * the run produced reasoning, text and tool calls.
+ * the run produced reasoning, text, tool calls and sources.
  *
  * @public
  */
 export type ConversationPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
-  | ({ type: 'tool-call' } & ToolInvocation);
+  | ({ type: 'tool-call' } & ToolInvocation)
+  | ({ type: 'source' } & ConversationSource);
 
 /**
  * @public

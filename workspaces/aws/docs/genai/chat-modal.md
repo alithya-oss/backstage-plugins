@@ -95,6 +95,12 @@ conversations are saved like any other and show in the Assistant page history.
 The page context is not kept on the saved conversation, so follow-up questions
 asked on the Assistant page have no context.
 
+## Sources and tool displays
+
+The modal shows the same **Sources** list and tool displays as the Assistant
+page. See [Sources](actions-and-tools.md#sources) and
+[Tool displays](actions-and-tools.md#tool-displays).
+
 ## Old frontend system
 
 Nothing is mounted automatically. Render the modal where you want it:
@@ -121,4 +127,5 @@ const { open, modal } = useAgentChatModal({
 - Deploy the backend first: an older backend ignores the context field, and
   sends no end-of-run marker, so answers would be marked interrupted.
 - The modal shows reasoning, tool calls and stopped answers the same way as the
-  [Assistant page](assistant-page.md#streaming-reasoning-and-tools).
+  [Assistant page](assistant-page.md#streaming-reasoning-and-tools), and asks for
+  approval of a tool call with the same Approve and Deny card.

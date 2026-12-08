@@ -52,6 +52,14 @@ export interface AgentToolDescriptor {
 }
 
 // @public
+export interface ChatApprovalDecision {
+  approvalId: string;
+  // (undocumented)
+  decision: 'approve' | 'reject';
+  reason?: string;
+}
+
+// @public
 export type ChatContext =
   | {
       kind: 'entity';
@@ -71,7 +79,12 @@ export type ChatContext =
 export type ChatEvent = z.TypeOf<typeof EventSchema>;
 
 // @public
-export type ChatFeature = 'toolResults' | 'reasoning' | 'done';
+export type ChatFeature =
+  | 'toolResults'
+  | 'reasoning'
+  | 'approvals'
+  | 'sources'
+  | 'done';
 
 // @public (undocumented)
 export interface ChatRequest {
@@ -81,11 +94,17 @@ export interface ChatRequest {
   enabledActions?: string[];
   enabledSearchIndexes?: string[];
   features?: ChatFeature[];
+  resume?: ChatResume;
   // (undocumented)
   sessionId: string | undefined;
   toolResults?: boolean;
-  // (undocumented)
   userMessage: string;
+}
+
+// @public
+export interface ChatResume {
+  // (undocumented)
+  approvals: ChatApprovalDecision[];
 }
 
 // @public (undocumented)
@@ -116,10 +135,27 @@ export type ConversationPart =
     }
   | ({
       type: 'tool-call';
-    } & ToolInvocation);
+    } & ToolInvocation)
+  | ({
+      type: 'source';
+    } & ConversationSource);
 
 // @public (undocumented)
 export type ConversationRole = 'user' | 'assistant';
+
+// @public
+export interface ConversationSource {
+  // (undocumented)
+  entityRef?: string;
+  id: string;
+  kind: string;
+  // (undocumented)
+  snippet?: string;
+  // (undocumented)
+  title: string;
+  toolCallId?: string;
+  url?: string;
+}
 
 // @public
 export interface ConversationSummary {
@@ -262,6 +298,71 @@ export const EventSchema: z.ZodDiscriminatedUnion<
     >,
     z.ZodObject<
       {
+        type: z.ZodLiteral<'ApprovalRequestEvent'>;
+        approvalId: z.ZodString;
+        toolCallId: z.ZodString;
+        name: z.ZodString;
+        input: z.ZodString;
+        message: z.ZodOptional<z.ZodString>;
+        expiresAt: z.ZodString;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        input: string;
+        type: 'ApprovalRequestEvent';
+        name: string;
+        approvalId: string;
+        toolCallId: string;
+        expiresAt: string;
+        message?: string | undefined;
+      },
+      {
+        input: string;
+        type: 'ApprovalRequestEvent';
+        name: string;
+        approvalId: string;
+        toolCallId: string;
+        expiresAt: string;
+        message?: string | undefined;
+      }
+    >,
+    z.ZodObject<
+      {
+        type: z.ZodLiteral<'SourceEvent'>;
+        id: z.ZodString;
+        kind: z.ZodString;
+        title: z.ZodString;
+        url: z.ZodOptional<z.ZodString>;
+        entityRef: z.ZodOptional<z.ZodString>;
+        snippet: z.ZodOptional<z.ZodString>;
+        toolCallId: z.ZodOptional<z.ZodString>;
+      },
+      'strip',
+      z.ZodTypeAny,
+      {
+        title: string;
+        type: 'SourceEvent';
+        id: string;
+        kind: string;
+        toolCallId?: string | undefined;
+        url?: string | undefined;
+        entityRef?: string | undefined;
+        snippet?: string | undefined;
+      },
+      {
+        title: string;
+        type: 'SourceEvent';
+        id: string;
+        kind: string;
+        toolCallId?: string | undefined;
+        url?: string | undefined;
+        entityRef?: string | undefined;
+        snippet?: string | undefined;
+      }
+    >,
+    z.ZodObject<
+      {
         type: z.ZodLiteral<'DoneEvent'>;
         finishReason: z.ZodEnum<['stop', 'approval', 'cancelled']>;
         messageId: z.ZodString;
@@ -331,7 +432,26 @@ export interface SyncResponse {
 }
 
 // @public
+export interface ToolApproval {
+  expiresAt?: string;
+  // (undocumented)
+  id: string;
+  // (undocumented)
+  reason?: string;
+  requestedAt: string;
+  // (undocumented)
+  state:
+    | 'pending'
+    | 'approved'
+    | 'rejected'
+    | 'expired'
+    | 'superseded'
+    | 'lost';
+}
+
+// @public
 export interface ToolInvocation {
+  approval?: ToolApproval;
   // (undocumented)
   id: string;
   // (undocumented)

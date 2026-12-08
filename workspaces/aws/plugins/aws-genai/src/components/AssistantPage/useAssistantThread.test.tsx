@@ -137,7 +137,7 @@ describe('useAssistantThread', () => {
         enabledActions: ['search-catalog'],
         enabledSearchIndexes: ['software-catalog'],
         toolResults: true,
-        features: ['toolResults', 'reasoning', 'done'],
+        features: ['toolResults', 'reasoning', 'approvals', 'sources', 'done'],
       },
       expect.any(AbortSignal),
     );
@@ -428,6 +428,49 @@ describe('useAssistantThread', () => {
     expect(chatStream.mock.calls[0][0].sessionId).toBe('stored-session');
   });
 
+  it('keeps a cited source in its place among the parts, once, and restores it from history', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+    let run: Promise<void>;
+    await act(async () => {
+      run = result.current.adapter.onNew(append('docs?'));
+    });
+    const cited = {
+      type: 'SourceEvent',
+      id: 'techdocs:/docs/a',
+      kind: 'techdocs',
+      title: 'A',
+      url: '/docs/a',
+    } as const;
+    await act(async () => {
+      stream.push({ type: 'ToolEvent', id: 't1', name: 'x', input: '{}' });
+      stream.push(cited);
+      stream.push(cited);
+      stream.push({ type: 'ChunkEvent', token: 'see A' });
+      stream.push({ type: 'DoneEvent', finishReason: 'stop', messageId: 'm' });
+      stream.close();
+      await run;
+    });
+    await frame();
+    const { type: _type, ...source } = cited;
+    expect(result.current.turns[1].parts).toEqual([
+      { type: 'tool-call', id: 't1' },
+      { type: 'source', ...source },
+      { type: 'text', text: 'see A' },
+    ]);
+    const [restored] = toAssistantTurns([
+      {
+        role: 'assistant',
+        content: 'see A',
+        parts: [
+          { type: 'source', ...source },
+          { type: 'text', text: 'see A' },
+        ],
+      },
+    ]);
+    expect(restored.parts?.[0]).toEqual({ type: 'source', ...source });
+  });
   it('offers no edit or regenerate control and exactly the fixed handler set', () => {
     const chatStream = jest.fn();
     const { result } = setup(chatStream);
@@ -441,6 +484,7 @@ describe('useAssistantThread', () => {
         'messages',
         'onCancel',
         'onNew',
+        'onRespondToToolApproval',
         'setMessages',
       ].sort(),
     );
@@ -449,5 +493,185 @@ describe('useAssistantThread', () => {
     const capabilities = runtime.result.current.thread.getState().capabilities;
     expect(capabilities.edit).toBe(false);
     expect(capabilities.reload).toBe(false);
+  });
+  describe('approval', () => {
+    const request = (id: string, call: string): ChatEvent => ({
+      type: 'ApprovalRequestEvent',
+      approvalId: id,
+      toolCallId: call,
+      name: 'run',
+      input: '{}',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    async function pause() {
+      const first = createStream();
+      const second = createStream();
+      const chatStream = jest
+        .fn()
+        .mockReturnValueOnce(first.iterable)
+        .mockReturnValueOnce(second.iterable);
+      const hook = setup(chatStream);
+      await act(async () => {
+        hook.result.current.adapter.onNew(append('go'));
+      });
+      await act(async () => {
+        first.push({ type: 'ResponseEvent', sessionId: 's1' });
+        first.push({ type: 'ToolEvent', id: 'c1', name: 'run', input: '{}' });
+        first.push({ type: 'ToolEvent', id: 'c2', name: 'run', input: '{}' });
+        first.push(request('a1', 'c1'));
+        first.push(request('a2', 'c2'));
+        first.push({
+          type: 'DoneEvent',
+          finishReason: 'approval',
+          messageId: 'm',
+        });
+        first.close();
+      });
+      await flush();
+      return { ...hook, chatStream, second };
+    }
+
+    it('pauses on a request, continues the same turn once every call is answered, and denies on stop', async () => {
+      const { result, chatStream, second } = await pause();
+      expect(result.current.turns).toHaveLength(2);
+      expect(result.current.turns[1]).toMatchObject({
+        status: { type: 'paused' },
+        invocations: [
+          { id: 'c1', approval: { id: 'a1', state: 'pending' } },
+          { id: 'c2', approval: { id: 'a2', state: 'pending' } },
+        ],
+      });
+      // A paused run counts as running, so Stop stays available.
+      expect(result.current.adapter.isRunning).toBe(true);
+      expect(result.current.isRunning).toBe(false);
+      await act(async () => {
+        await result.current.adapter.onRespondToToolApproval!({
+          approvalId: 'a1',
+          approved: true,
+        });
+      });
+      expect(chatStream).toHaveBeenCalledTimes(1);
+      expect(result.current.turns[1].invocations![0].approval?.state).toBe(
+        'approved',
+      );
+      await act(async () => {
+        result.current.adapter.onRespondToToolApproval!({
+          approvalId: 'a2',
+          approved: false,
+          reason: 'no',
+        });
+      });
+      expect(chatStream).toHaveBeenCalledTimes(2);
+      expect(chatStream.mock.calls[1][0]).toMatchObject({
+        userMessage: '',
+        sessionId: 's1',
+        resume: {
+          approvals: [
+            { approvalId: 'a1', decision: 'approve' },
+            { approvalId: 'a2', decision: 'reject', reason: 'no' },
+          ],
+        },
+      });
+      expect(result.current.turns[1].status?.type).toBe('running');
+      await act(async () => {
+        second.push({ type: 'ResponseEvent', sessionId: 's1' });
+        second.push({
+          type: 'ToolResultEvent',
+          id: 'c1',
+          output: 'ran',
+          isError: false,
+        });
+        second.push({ type: 'ChunkEvent', token: 'Done.' });
+        second.push({
+          type: 'DoneEvent',
+          finishReason: 'stop',
+          messageId: 'm',
+        });
+        second.close();
+      });
+      await frame();
+      await flush();
+      expect(result.current.turns).toHaveLength(2);
+      expect(result.current.turns[1]).toMatchObject({
+        status: { type: 'complete' },
+        invocations: [{ id: 'c1', output: 'ran' }, { id: 'c2' }],
+        parts: [
+          { type: 'tool-call', id: 'c1' },
+          { type: 'tool-call', id: 'c2' },
+          { type: 'text', text: 'Done.' },
+        ],
+      });
+    });
+
+    it('rejects every pending call when stopped while paused, and marks failed answers as lost', async () => {
+      const { result, chatStream, second } = await pause();
+      await act(async () => {
+        result.current.adapter.onCancel!();
+      });
+      expect(chatStream.mock.calls[1][0].resume.approvals).toEqual([
+        { approvalId: 'a1', decision: 'reject' },
+        { approvalId: 'a2', decision: 'reject' },
+      ]);
+      await act(async () => {
+        second.fail(new Error('There is no pending approval'));
+      });
+      await flush();
+      expect(result.current.turns[1].status?.type).toBe('error');
+      expect(
+        result.current.turns[1].invocations!.map(i => i.approval?.state),
+      ).toEqual(['lost', 'lost']);
+      expect(result.current.error?.message).toMatch(/no pending approval/);
+    });
+
+    it('sends an approval that ran out as a rejection with the answers', async () => {
+      const stored = toAssistantTurns([
+        { role: 'user', content: 'go' },
+        {
+          role: 'assistant',
+          content: '',
+          parts: [
+            {
+              type: 'tool-call',
+              id: 'c1',
+              name: 'run',
+              input: '{}',
+              approval: {
+                id: 'a1',
+                state: 'pending',
+                requestedAt: 'then',
+                expiresAt: new Date(Date.now() - 1000).toISOString(),
+              },
+            },
+            {
+              type: 'tool-call',
+              id: 'c2',
+              name: 'run',
+              input: '{}',
+              approval: {
+                id: 'a2',
+                state: 'pending',
+                requestedAt: 'then',
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              },
+            },
+          ],
+        },
+      ]);
+      expect(stored[1].status).toEqual({ type: 'paused' });
+      const chatStream = jest.fn().mockReturnValue(createStream().iterable);
+      const { result } = setup(chatStream);
+      act(() => result.current.setConversation(stored, 's1'));
+      await act(async () => {
+        result.current.adapter.onRespondToToolApproval!({
+          approvalId: 'a2',
+          approved: true,
+        });
+      });
+      expect(chatStream.mock.calls[0][0].resume.approvals).toEqual([
+        { approvalId: 'a2', decision: 'approve' },
+        { approvalId: 'a1', decision: 'reject', reason: 'expired' },
+      ]);
+    });
   });
 });

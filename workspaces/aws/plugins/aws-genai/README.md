@@ -127,7 +127,8 @@ downloaded as a `.md` file; **Download conversation** saves the whole conversati
 Reasoning, text and tool calls stream in the order the agent produced them. Tool
 cards show the tool's title and Running, Failed or Done, reasoning (when the
 agent turns it on) folds once the answer starts, and **Cancel** keeps what had
-arrived, marked Stopped. The deprecated `AgentChatPage` export of
+arrived, marked Stopped. A tool call that needs approval shows Approve and Deny
+and the run continues from the answer. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 
@@ -319,6 +320,14 @@ genai:
 ```
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
+
+### Sources and tool displays
+
+Answers list the sources they cite, and catalog and TechDocs results show as
+lists of links. With the new frontend system, a plugin can add a display for its
+own tools with `AssistantToolUiBlueprint`. See
+[Sources](../../docs/genai/actions-and-tools.md#sources) and
+[Tool displays](../../docs/genai/actions-and-tools.md#tool-displays).
 
 ## Further reading
 

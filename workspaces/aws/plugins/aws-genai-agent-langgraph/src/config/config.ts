@@ -16,6 +16,7 @@
 
 import { Config } from '@backstage/config';
 import {
+  LangGraphAgentApprovalConfig,
   LangGraphAgentBedrockConfig,
   LangGraphAgentConfig,
   LangGraphAgentLangFuseConfig,
@@ -64,6 +65,7 @@ export function readLangGraphAgentConfig(
     temperature: config.getOptionalNumber('temperature'),
     topP: config.getOptionalNumber('topP'),
     reasoning: readLangGraphAgentReasoningConfig(config),
+    approval: readApprovalConfig(agentConfig),
     bedrock: readLangGraphAgentBedrockConfig(config),
     openai: readLangGraphAgentOpenAIConfig(config),
     ollama: readLangGraphAgentOllamaConfig(config),
@@ -72,6 +74,37 @@ export function readLangGraphAgentConfig(
   return result;
 }
 
+export const DEFAULT_APPROVAL_TIMEOUT_MINUTES = 30;
+/**
+ * Reads `tools.approval` of an agent. `tools` is a list for agents that only
+ * use toolkit tools, and has no approval setting then.
+ */
+export function readApprovalConfig(
+  agentConfig: Config,
+): LangGraphAgentApprovalConfig {
+  const tools = agentConfig.getOptional('tools');
+  const config =
+    tools !== undefined && !Array.isArray(tools)
+      ? agentConfig.getOptionalConfig('tools.approval')
+      : undefined;
+  const destructive = config?.getOptionalString('destructive') ?? 'require';
+  if (destructive !== 'require' && destructive !== 'skip') {
+    throw new Error(
+      `tools.approval.destructive must be 'require' or 'skip', got '${destructive}'`,
+    );
+  }
+  const timeoutMinutes =
+    config?.getOptionalNumber('timeoutMinutes') ??
+    DEFAULT_APPROVAL_TIMEOUT_MINUTES;
+  if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
+    throw new Error('tools.approval.timeoutMinutes must be greater than 0');
+  }
+  return {
+    required: config?.getOptionalStringArray('required') ?? [],
+    destructive,
+    timeoutMinutes,
+  };
+}
 const MIN_BUDGET_TOKENS = 1024;
 export const DEFAULT_BUDGET_TOKENS = 4000;
 const EFFORTS: readonly LangGraphReasoningEffort[] = ['low', 'medium', 'high'];

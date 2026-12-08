@@ -372,6 +372,81 @@ describe('older clients', () => {
     }
   });
 
+  it('validates a resuming request and passes only the approvals that opted in', async () => {
+    stream.mockResolvedValue(runEvents());
+    const post = async (body: Record<string, unknown>) =>
+      request(await app())
+        .post('/v1/chat')
+        .send({ agentName: 'general', sessionId: 's1', ...body });
+    const approvals = [{ approvalId: 'a1', decision: 'approve' }];
+    for (const body of [
+      {},
+      { userMessage: '' },
+      { userMessage: 'hi', resume: { approvals } },
+      { resume: { approvals: [] } },
+      { resume: { approvals: 'a1' } },
+      {
+        resume: {
+          approvals: Array.from({ length: 21 }, (_, i) => ({
+            approvalId: `a${i}`,
+            decision: 'approve',
+          })),
+        },
+      },
+      { resume: { approvals: [{ approvalId: 'a1', decision: 'maybe' }] } },
+      { resume: { approvals: [{ decision: 'approve' }] } },
+      { resume: { approvals: [...approvals, ...approvals] } },
+      {
+        resume: {
+          approvals: [{ ...approvals[0], reason: 'x'.repeat(501) }],
+        },
+      },
+    ]) {
+      expect((await post(body)).status).toBe(400);
+    }
+    expect(stream).not.toHaveBeenCalled();
+    const ok = await post({
+      resume: { approvals: [{ ...approvals[0], reason: 'fine', extra: 1 }] },
+      features: ['toolResults', 'approvals', 'done'],
+    });
+    expect(ok.status).toBe(200);
+    expect(stream.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        resume: [{ approvalId: 'a1', decision: 'approve', reason: 'fine' }],
+        canApprove: true,
+      }),
+    );
+  });
+  it('sends approval requests only to a client that asked for them', async () => {
+    const request_ = {
+      type: 'ApprovalRequestEvent',
+      approvalId: 'a1',
+      toolCallId: 'c1',
+      name: 'run',
+      input: '{}',
+      expiresAt: '2026-01-01T00:00:00.000Z',
+    };
+    const events = () =>
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(request_);
+          controller.close();
+        },
+      });
+    stream.mockImplementation(async () => events());
+    const without = await request(await app())
+      .post('/v1/chat')
+      .send({ userMessage: 'hi', agentName: 'general' });
+    const withFeature = await request(await app())
+      .post('/v1/chat')
+      .send({
+        userMessage: 'hi',
+        agentName: 'general',
+        features: ['approvals'],
+      });
+    expect(dataEvents(without.text)).toEqual([]);
+    expect(dataEvents(withFeature.text)).toEqual([request_]);
+  });
   it('leaves generate and session reads as they were', async () => {
     generate.mockResolvedValue({ answer: 'x' });
     getUserSession.mockResolvedValue({ sessionId: 's1' });

@@ -114,4 +114,98 @@ describe('convertMessage', () => {
         .status,
     ).toEqual({ type: 'incomplete', reason: 'error', error: 'bad' });
   });
+  it('maps the approval of a tool call and a run waiting for it', () => {
+    const past = new Date(Date.now() - 1000).toISOString();
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const call = (id: string, approval: any) => ({
+      id,
+      name: 'run',
+      input: '{}',
+      approval: { id: `a-${id}`, requestedAt: 'then', ...approval },
+    });
+    const message = convertMessage({
+      id: 'a1',
+      role: 'assistant',
+      text: '',
+      status: { type: 'paused' },
+      invocations: [
+        call('open', { state: 'pending', expiresAt: future }),
+        call('late', { state: 'pending', expiresAt: past }),
+        call('yes', { state: 'approved' }),
+        call('no', { state: 'rejected', reason: 'nope' }),
+        call('later', { state: 'superseded' }),
+        call('gone', { state: 'lost' }),
+        call('timed', { state: 'expired' }),
+      ],
+      parts: ['open', 'late', 'yes', 'no', 'later', 'gone', 'timed'].map(
+        id => ({
+          type: 'tool-call' as const,
+          id,
+        }),
+      ),
+    });
+    expect(message.status).toEqual({
+      type: 'requires-action',
+      reason: 'tool-calls',
+    });
+    expect(
+      (message.content as any[]).map(part => [part.toolCallId, part.approval]),
+    ).toEqual([
+      ['open', { id: 'a-open' }],
+      ['late', { id: 'a-late', resolution: 'expired' }],
+      ['yes', { id: 'a-yes', approved: true }],
+      ['no', { id: 'a-no', approved: false, reason: 'nope' }],
+      ['later', { id: 'a-later', approved: false }],
+      ['gone', { id: 'a-gone', resolution: 'cancelled' }],
+      ['timed', { id: 'a-timed', resolution: 'expired' }],
+    ]);
+  });
+  it('turns a source into a runtime source part, linked only when it has an address', () => {
+    const message = convertMessage({
+      id: 'a',
+      role: 'assistant',
+      text: 'see',
+      parts: [
+        {
+          type: 'source',
+          id: 'techdocs:/docs/a',
+          kind: 'techdocs',
+          title: 'A',
+          url: '/docs/a',
+          snippet: 'first',
+        },
+        {
+          type: 'source',
+          id: 'catalog:component:default/b',
+          kind: 'catalog',
+          title: 'b',
+          entityRef: 'component:default/b',
+        },
+        { type: 'text', text: 'see' },
+      ],
+    });
+    expect(message.content).toEqual([
+      {
+        type: 'source',
+        sourceType: 'url',
+        id: 'techdocs:/docs/a',
+        url: '/docs/a',
+        title: 'A',
+        providerMetadata: {
+          'aws-genai': { kind: 'techdocs', snippet: 'first' },
+        },
+      },
+      {
+        type: 'source',
+        sourceType: 'document',
+        id: 'catalog:component:default/b',
+        title: 'b',
+        mediaType: 'text/plain',
+        providerMetadata: {
+          'aws-genai': { kind: 'catalog', entityRef: 'component:default/b' },
+        },
+      },
+      { type: 'text', text: 'see' },
+    ]);
+  });
 });

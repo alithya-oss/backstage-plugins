@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+import type {
+  ConversationSource,
+  ToolApproval,
+} from '@alithya-oss/backstage-plugins-aws-genai-common';
+
 /**
  * One tool invocation belonging to an assistant turn. `output` and `isError`
  * stay absent until the matching `ToolResultEvent` arrives; that absence is
@@ -21,6 +26,8 @@
  */
 export interface AssistantToolInvocation {
   id: string;
+  /** Set on a call that needs, or got, the user's decision before it ran. */
+  approval?: ToolApproval;
   name: string;
   /** The arguments exactly as the backend reported them (a JSON string). */
   input: string;
@@ -35,17 +42,21 @@ export interface AssistantToolInvocation {
 export type AssistantTurnStatus =
   | { type: 'running' }
   | { type: 'complete' }
+  /** The run stopped to wait for the user to approve or deny tool calls. */
+  | { type: 'paused' }
   | { type: 'cancelled' }
   | { type: 'error'; message: string };
 
 /**
  * One ordered part of an assistant turn. A `tool-call` part refers to the
- * invocation with the same id in {@link AssistantTurn.invocations}.
+ * invocation with the same id in {@link AssistantTurn.invocations}. A `source`
+ * part is a source the answer cites.
  */
 export type AssistantPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
-  | { type: 'tool-call'; id: string };
+  | { type: 'tool-call'; id: string }
+  | ({ type: 'source' } & ConversationSource);
 
 /** One turn of the conversation as the page holds it. */
 export interface AssistantTurn {
@@ -55,7 +66,7 @@ export interface AssistantTurn {
   text: string;
   invocations?: AssistantToolInvocation[];
   /**
-   * The order reasoning, text and tool calls arrived in. Absent on a turn
+   * The order reasoning, text, tool calls and sources arrived in. Absent on a turn
    * that has none, which renders as its invocations followed by its text.
    */
   parts?: AssistantPart[];
