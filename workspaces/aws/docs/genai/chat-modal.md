@@ -12,11 +12,11 @@ when your app uses `app.packages: all` or installs the plugin as a feature.
 
 | Page                              | Trigger                                                       |
 | --------------------------------- | ------------------------------------------------------------- |
-| `/search`                         | Floating **Ask the assistant** button                         |
-| `/catalog`                        | Floating **Ask the assistant** button                         |
+| `/search`                         | Round floating **Ask the assistant** button (sparkle icon)    |
+| `/catalog`                        | Round floating **Ask the assistant** button (sparkle icon)    |
 | `/catalog/:namespace/:kind/:name` | Floating button and an **Ask the assistant** entity menu item |
 
-On other routes no floating button is rendered. The dialog traps focus, closes
+The trigger is icon-only; **Ask the assistant** is its accessible name, and the icon shows a spinner while a run is in flight. On other routes no floating button is rendered. The dialog traps focus, closes
 on Escape, returns focus to the trigger and is full screen on narrow viewports.
 Closing it while an answer streams does not stop the run.
 
@@ -26,7 +26,7 @@ The modal shows a removable chip above the composer with what the question is
 about, and offers starter prompts that match it.
 
 The composer has the same model selector as the
-[Assistant page](assistant-page.md): it shows the model name next to Send, and
+[Assistant page](assistant-page.md): it shows the model name next to the round Send button, and
 its popover shows the agent, the model status and an opt-in **Check connection**.
 The dialog header shows a read-only chip with the model status (for example
 _Configured_).
@@ -137,5 +137,8 @@ const { open, modal } = useAgentChatModal({
 - The modal shows reasoning, tool calls and stopped answers the same way as the
   [Assistant page](assistant-page.md#streaming-reasoning-and-tools), and asks for
   approval of a tool call with the same Approve and Deny card.
+- The composer is the one of the Assistant page: the Send button turns into the
+  red **Stop** button during a run, and the Up arrow in an empty composer edits
+  your last message.
 - Edit, Regenerate and the version picker work as on the
   [Assistant page](assistant-page.md#editing-and-regenerating).

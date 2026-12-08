@@ -144,7 +144,7 @@ genai:
 - A request that nobody answers within `timeoutMinutes` counts as denied: the
   card shows **Expired** and the model is told the action was not run. A message
   sent through the API while a request is pending denies it the same way. The
-  page does not allow that: it waits for an answer or **Cancel**.
+  page does not allow that: it waits for an answer or **Stop**.
 - Approving never replaces a permission check. The run that continues uses the
   credentials of the user who answered, and the actions registry still refuses an
   action that user may not run.
@@ -261,8 +261,8 @@ frontend system gets the built-in displays only.
 
 The Assistant page lists the actions discovered from the registry, grouped by the
 plugin that registered them with their ID, title, description and attributes, and
-the peer agents the agent can query in an **Agents** group. Each can be switched off for the next run from the panel.
-See [Assistant page](./assistant-page.md#side-panel).
+the peer agents the agent can query in an **Agents** group. Each can be switched off for the next run from the tools popover in the
+composer. See [Assistant page](./assistant-page.md#composer).
 
 While a run is in flight, each call shows as a card with the tool's display
 title, its arguments and its result, and Running, Failed or Done. Results longer

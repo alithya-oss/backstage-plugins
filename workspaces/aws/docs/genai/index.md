@@ -33,22 +33,26 @@ The example LangGraph implementation provided can use:
 
 1. [Amazon Bedrock](https://aws.amazon.com/bedrock/)
 1. [OpenAI](https://openai.com/)
+1. [Ollama](https://ollama.com/)
 
 To explore support for other models/providers please raise a GitHub issue.
 
 ## Packages
 
-| Package                                                    | Description                                             |
-| ---------------------------------------------------------- | ------------------------------------------------------- |
-| `@alithya-oss/backstage-plugins-aws-genai`                 | Frontend plugin providing the chat assistant page       |
-| `@alithya-oss/backstage-plugins-aws-genai-backend`         | Backend plugin exposing the agent API                   |
-| `@alithya-oss/backstage-plugins-aws-genai-node`            | Node library with the extension points and agent types  |
-| `@alithya-oss/backstage-plugins-aws-genai-common`          | Types shared between the frontend and the backend       |
-| `@alithya-oss/backstage-plugins-aws-genai-agent-langgraph` | LangGraph based agent implementation used by this guide |
+| Package                                                                        | Description                                             |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `@alithya-oss/backstage-plugins-aws-genai`                                     | Frontend plugin providing the chat assistant page       |
+| `@alithya-oss/backstage-plugins-aws-genai-backend`                             | Backend plugin exposing the agent API                   |
+| `@alithya-oss/backstage-plugins-aws-genai-node`                                | Node library with the extension points and agent types  |
+| `@alithya-oss/backstage-plugins-aws-genai-common`                              | Types shared between the frontend and the backend       |
+| `@alithya-oss/backstage-plugins-aws-genai-agent-langgraph`                     | LangGraph based agent implementation used by this guide |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search` | Web search action backed by Amazon Bedrock AgentCore    |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search`         | Web search action backed by Brave Search                |
 
 ## Documentation
 
 1. [Installation](installation.md): install and configure the plugin and your first agent.
+1. [Assistant page](assistant-page.md): the conversation UI with history, tool switches, branches and approvals.
 1. [Actions and tools](actions-and-tools.md): give agents access to Backstage data and let agents talk to each other.
 1. [Chat modal](chat-modal.md): ask the assistant from the Search page, the catalog and entity pages.
 1. [LangGraph agent](langgraph-agent.md): full configuration reference for the provided agent implementation.

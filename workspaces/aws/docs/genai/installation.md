@@ -52,8 +52,11 @@ export default createApp({
 });
 ```
 
-The chat page is mounted at `/aws-genai/:agentName`. Override the path from
-`app-config.yaml` if you prefer another one:
+The plugin mounts two pages per agent: the Assistant page at
+`/aws-genai-assistant/:agentName` (see [Assistant page](assistant-page.md)) and the
+historical chat page at `/aws-genai/:agentName`. Override a path from
+`app-config.yaml` if you prefer another one (`page:aws-genai/assistant` for the
+Assistant page, `page:aws-genai` for the historical page):
 
 ```yaml
 app:
@@ -69,6 +72,11 @@ link to a concrete agent path from your app's nav content, for example:
 
 ```tsx
 <SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
+<SidebarItem
+  icon={AssistantIcon}
+  to="aws-genai-assistant/general"
+  text="Assistant UI"
+/>
 ```
 
 The path segment `general` is the name of the agent we configure below.

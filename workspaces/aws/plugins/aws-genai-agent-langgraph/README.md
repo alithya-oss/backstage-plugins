@@ -5,7 +5,7 @@ This package implements an agent for the Generative AI plugin for Backstage base
 Features:
 
 1. [ReAct pattern](https://react-lm.github.io/) to use available tools to answer prompts
-1. Choose between Amazon Bedrock or OpenAI as the model provider
+1. Choose between Amazon Bedrock, OpenAI or Ollama as the model provider
 1. Optionally use the Backstage sqlite/Postgres database as a checkpoint store
 1. Integrate with [LangFuse](https://github.com/langfuse/langfuse) for observability
 
@@ -60,7 +60,7 @@ genai:
           profile: my-profile # (Optional) AWS CLI profile used to authenticate the Bedrock client
         # OpenAI only
         openai:
-          apiKey: ${OPENAI_API_KEY} # (Required) OpenAI model name
+          apiKey: ${OPENAI_API_KEY} # (Required) OpenAI API key
           modelName: 'gpt-3.5-turbo-instruct' # (Optional) OpenAI model name
           baseUrl: ${OPENAI_API_BASE_URL} # (Optional) URL for OpenAI API endpoint
         ollama:

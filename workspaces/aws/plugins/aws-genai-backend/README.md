@@ -20,7 +20,7 @@ nothing else, so older clients are unaffected. Unknown names are ignored. The
 stream sends a keep-alive comment every 15 seconds. A second run on a
 conversation that has one in flight is refused with 409. Tool results are cut
 at `genai.chat.maxToolOutputBytes` (default 65536) in the stream and the stored
-conversation, and stored reasoning at `genai.chat.maxReasoningChars` (default 16000) per answer. A database migration adds the ordered parts of each answer to
+conversation, and stored reasoning at `genai.chat.maxReasoningChars` (default 16000) per answer. A database migration (already applied on start-up) adds the ordered parts of each answer to
 the stored messages and runs on start-up; answers stored before it read as their
 tool calls followed by their text.
 
@@ -86,4 +86,20 @@ authenticated and scoped to the signed-in user:
   renames or pins a conversation. `DELETE` on the same path removes the
   conversation and its messages permanently (hard delete).
 - `GET /v1/agents/:agent/tools` lists the actions discovered from the actions registry (with ID, plugin and attributes), selected by the agent's `tools` filter, and the peer agents of the agent.
-  A new database migration adds `chat_sessions.pinned` and runs on start-up.
+  The `chat_sessions.pinned` column, added by a migration that runs on start-up, backs pinning.
+- `GET /v1/agents/:agent/suggestions`, `GET /v1/agents/:agent/search-indexes`, `GET /v1/conversations/:agent` and `GET /v1/session/:agent/:sessionId` serve suggestions, search indexes, the conversation list and the stored session.
+- `POST /v1/generate`, `POST /v1/mcp/:agent` and `POST /v1/endSession` serve non-streaming calls, the MCP entry point and session end.
+- `GET /health` and `/v1/index` are the only unauthenticated paths.
+
+## Run pipeline
+
+`POST /v1/chat` runs through `DefaultAgentService.stream`, which composes the steps in `src/service/run/` in this order:
+
+1. `validateRunRequest` checks the request shape and throws an input error (400).
+2. `RunLock` takes an in-memory lock on the session. A second run on the same session gets a conflict (409). The lock covers one backend instance and its release is idempotent.
+3. `RunPlanner` decides what the run is: a fresh message, a resume after approval, a superseding message, or a branch (edit or regenerate). `approvalStates` marks pending tool calls and finds unanswered ones for it.
+4. `startAgentRun` resolves the page context and calls the agent's `stream`.
+5. `decorateRunStream` extracts sources, cuts long tool outputs and audits approvals.
+6. `finishRun` stores the turns (for user principals), adds follow-ups and releases the lock when the stream settles.
+
+If a step after the lock fails, the lock is released and the error is rethrown.

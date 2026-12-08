@@ -42,8 +42,9 @@ behaves as before.
 
 The page follows the Software Catalog page and fills the content area of Backstage,
 in the light and the dark theme. A header shows the agent's name with a primary
-**New chat** button. Below it, a filter column on the left and a white card with the
-conversation on the right.
+**New chat** button. Below it, a filter column on the left and the
+conversation on the right. The conversation has no card: it sits on the page
+background, under a header with its title.
 
 ### Filter column
 
@@ -63,8 +64,8 @@ opens it as a drawer. Choosing a conversation closes the drawer.
 
 ### Conversation
 
-The card header shows the title of the open conversation, or **New chat**. The
-conversation is a centered column. Your messages are right-aligned pills; the
+The conversation header shows the title of the open conversation, or **New chat**. The
+conversation is a centered column, at most 48 rem wide. Your messages are right-aligned pills; the
 assistant's answers are not in a bubble but run the width of the column as
 formatted markdown (headings, tables, code). A round button above the composer
 scrolls back down when you have scrolled up.
@@ -84,7 +85,11 @@ Download but has no conversation header, so it has no Download conversation. Ask
 ### Editing and regenerating
 
 A pencil under your message, **Edit**, opens it for editing in place; sending
-it starts a new version of the conversation from that message. **Regenerate**,
+it starts a new version of the conversation from that message. Pressing the
+Up arrow in an empty composer opens your last message for editing the same
+way. The key is left alone when the composer holds text, when Shift, Ctrl, Alt
+or Meta is held, during IME composition, while a run is in flight, and when that
+message can no longer start a branch (the rule that hides its pencil). **Regenerate**,
 in the row under an answer, asks for a new answer to the same message. Each
 version sits next to the one it replaces: a **‹ 2 / 3 ›** picker under the
 message switches between them, and the conversation shows the version you
@@ -119,9 +124,9 @@ are collapsed and expand on their own. A result longer than
 receives the whole result.
 
 A call that needs approval shows **Awaiting approval** with its arguments open
-and **Approve** and **Deny**. The run waits, and **Cancel** stays available.
+and **Approve** and **Deny**. The run waits, and **Stop** stays available.
 When every pending call has an answer, the run continues and the approved calls
-run. **Cancel** while a run waits denies every pending call. A
+run. **Stop** while a run waits denies every pending call. A
 request that ran out shows **Expired**, and one whose conversation can no longer
 be resumed, after a restart for example, shows **Can no longer be approved**.
 The composer takes no new message while a run waits. See
@@ -133,7 +138,7 @@ found: numbered, deduplicated and linked. See
 [Sources](actions-and-tools.md#sources). The results of catalog and TechDocs
 tools show as lists of links instead of raw JSON, and plugins can add displays
 for their own tools. See [Tool displays](actions-and-tools.md#tool-displays).
-**Cancel** stops the run and keeps what had arrived, marked **Stopped**. The
+**Stop**, the round red button that replaces Send while a run is in flight, stops the run and keeps what had arrived, marked **Stopped**. The
 conversation reads the same after a reload. An answer whose connection closed
 before the agent said it was finished, for example behind a proxy that cut the
 stream, is marked **Interrupted**. The backend sends a keep-alive comment every
@@ -178,9 +183,15 @@ backend first.
 
 ### Composer
 
-The composer is docked at the bottom of the card with the input, a **+** button
-and a chip (for example `3 of 4 tools`) that both open the tools popover, the model selector, and Send (Cancel while a run is in flight). A line under the card reminds you that
-the assistant can make mistakes and acts only through the tools you enable.
+The composer floats over the bottom of the conversation, which scrolls under
+it, and is inset by four characters on each side of the 48 rem column. It is
+translucent and blurred, so the lines behind it stay visible. It holds the input,
+a round **+** button and a chip (for example `3 of 4 tools`) that both open the
+tools popover, the model selector, and a round icon-only button on the right.
+That button is **Send** (an up arrow, accessible name `Send`) and becomes
+**Stop** (a stop icon, red, accessible name `Stop`) while a run is in flight. A
+line under the composer reminds you that the assistant can make mistakes and acts
+only through the tools you enable.
 
 - **Tools.** The popover lists the actions discovered from the actions registry,
   grouped by the plugin that registered them (for example `catalog`), with peer
@@ -191,7 +202,7 @@ the assistant can make mistakes and acts only through the tools you enable.
   adopter opted in, start switched off. A switch limits the next run only; it never
   grants an action the agent's `tools` filter does not already grant. The same popover
   lists the **search indexes** with their switches.
-- **Model.** The model selector, to the left of Send, shows the model ID with a
+- **Model.** The model selector, to the left of the Send button, shows the model ID with a
   chevron (only the icon under 480 px; the full name stays in its accessible
   label). It is read-only: the agent comes from the page's route, so the model
   cannot be switched. Its popover opens upward, closes on Escape and shows the

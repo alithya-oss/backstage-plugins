@@ -18,7 +18,7 @@ so make sure its stylesheet is imported once in `packages/app/src/index.tsx`:
 import '@backstage/ui/css/styles.css';
 ```
 
-In `packages/app/src/App.tsx`, add a route for the chat UI page:
+In `packages/app/src/App.tsx`, add a route for the Assistant page:
 
 ```tsx
 import { AgentChatPage } from '@alithya-oss/backstage-plugins-aws-genai';
@@ -66,14 +66,16 @@ for how to configure it.
 
 ### Deprecated exports
 
+`AgentChatPage` renders the Assistant page, not the page at `/aws-genai/:agentName`.
+
 These named exports of `@alithya-oss/backstage-plugins-aws-genai` exist only for
 the old frontend system and are all deprecated:
 
-| Export           | Replacement                                                              |
-| ---------------- | ------------------------------------------------------------------------ |
-| `awsGenAiPlugin` | the package default export (a `createFrontendPlugin` plugin)             |
-| `AgentChatPage`  | the `page:aws-genai` extension, contributed by the default export        |
-| `AgentPageProps` | the `page:aws-genai` extension config (`title` is set by the app config) |
+| Export           | Replacement                                                                 |
+| ---------------- | --------------------------------------------------------------------------- |
+| `awsGenAiPlugin` | the package default export (a `createFrontendPlugin` plugin)                |
+| `AgentChatPage`  | the `page:aws-genai/assistant` extension, contributed by the default export |
+| `AgentPageProps` | the `page:aws-genai/assistant` extension config                             |
 
 The default export is the new frontend system plugin, so the two systems can be
 told apart at the import site:

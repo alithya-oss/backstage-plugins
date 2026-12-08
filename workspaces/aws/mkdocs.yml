@@ -6,6 +6,7 @@ nav:
       - Overview: genai/index.md
       - Installation: genai/installation.md
       - Assistant page: genai/assistant-page.md
+      - Chat modal: genai/chat-modal.md
       - Actions and tools: genai/actions-and-tools.md
       - LangGraph agent: genai/langgraph-agent.md
       - Agent implementation: genai/agent-types.md

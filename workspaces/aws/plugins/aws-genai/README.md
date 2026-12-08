@@ -117,8 +117,8 @@ like the Software Catalog page: a header with the agent name and a **New chat**
 button, a filter column on the left (search, an
 All/Pinned filter and the conversations grouped by recency with rename, pin and
 delete), and the conversation without a card, centered on the page background (your messages as pills, the
-answers as plain markdown) under a plain title header, and a floating composer at its bottom, with a **+**
-popover for the grouped tools and search indexes and their per-tool switches. A
+answers as plain markdown) under a plain title header, and a composer floating over its bottom (translucent, inset on both sides, with round icon-only **Send** and red **Stop** buttons), with a **+**
+popover for the grouped tools and search indexes and their per-tool switches. The Up arrow in an empty composer edits your last message. A
 model selector next to Send shows the model name; its popover shows the agent and
 the model status with an opt-in connection check. The chat modal has the same
 selector in its composer and a status chip in its header. Answers render as GitHub-flavoured
@@ -126,7 +126,7 @@ markdown (code blocks have syntax highlighting and a copy button) and each compl
 downloaded as a `.md` file; **Download conversation** saves the whole conversation.
 Reasoning, text and tool calls stream in the order the agent produced them. Tool
 cards show the tool's title and Running, Failed or Done, reasoning (when the
-agent turns it on) folds once the answer starts, and **Cancel** keeps what had
+agent turns it on) folds once the answer starts, and **Stop** keeps what had
 arrived, marked Stopped. A tool call that needs approval shows Approve and Deny
 and the run continues from the answer. **Edit** on a sent message and
 **Regenerate** on an answer start a new version of the conversation, with a
@@ -161,7 +161,7 @@ removed from this plugin in a future release.
 ### Chat modal
 
 The assistant also opens in a dialog from the Search page, the Software Catalog
-and catalog entity pages, through a floating **Ask the assistant** button and an
+and catalog entity pages, through a round, icon-only floating **Ask the assistant** button and an
 entity page menu item. The modal knows where it was opened (the entity, the
 search term or the catalog filters), shows that as a chip the user can remove,
 and can hand the conversation over to the Assistant page. The page sends
