@@ -89,9 +89,9 @@ export function getEnvProvidersAction(options: {
     envDeployManualApproval: boolean;
     envProviders: {
       region: string;
-      accountId: string;
       envProviderPrefix: string;
       envProviderName: string;
+      accountId: string;
       envProviderType: string;
       vpcId: string;
       publicSubnets: string;
