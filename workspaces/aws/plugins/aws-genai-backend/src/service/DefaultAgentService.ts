@@ -230,6 +230,8 @@ export class DefaultAgentService implements AgentService {
           })
         : undefined,
       readChatLimits(config),
+      options.auditor,
+      [...builtInSourceExtractors, ...(options.sourceExtractors ?? [])],
     );
 
     return service;

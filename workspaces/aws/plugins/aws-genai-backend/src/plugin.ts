@@ -120,6 +120,7 @@ export const awsGenAiPlugin = createBackendPlugin({
           actions,
           catalog,
           auditor,
+          sourceExtractors,
         });
 
         const genaiConfig = readConfig(config);
