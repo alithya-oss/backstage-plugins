@@ -482,6 +482,7 @@ export class LangGraphReactAgentType implements AgentType {
       runContext?: string;
       resume?: AgentApprovalDecision[];
       approval?: { interactive: boolean };
+      checkpointId?: string;
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const messages: (SystemMessage | HumanMessage)[] = [];
@@ -537,6 +538,8 @@ export class LangGraphReactAgentType implements AgentType {
       recursionLimit: this.sharedConfig.recursionLimit,
       configurable: {
         thread_id: sessionId,
+        // A run that starts from an earlier checkpoint forks the thread.
+        ...(options.checkpointId && { checkpoint_id: options.checkpointId }),
         credentials,
       },
       signal: options.signal,
@@ -654,6 +657,32 @@ export class LangGraphReactAgentType implements AgentType {
       version: 'v2',
       ...options,
     });
+  }
+  public async getCheckpointId(
+    sessionId: string,
+    position: 'latest' | 'first',
+  ): Promise<string | undefined> {
+    const config = { configurable: { thread_id: sessionId } };
+    if (position === 'latest') {
+      return (await this.checkpointSaver.getTuple(config))?.config.configurable
+        ?.checkpoint_id;
+    }
+    let first: string | undefined;
+    for await (const tuple of this.checkpointSaver.list(config)) {
+      if (!tuple.parentConfig) {
+        first = tuple.config.configurable?.checkpoint_id;
+      }
+    }
+    return first;
+  }
+  public async hasCheckpoint(
+    sessionId: string,
+    checkpointId: string,
+  ): Promise<boolean> {
+    const tuple = await this.checkpointSaver.getTuple({
+      configurable: { thread_id: sessionId, checkpoint_id: checkpointId },
+    });
+    return tuple !== undefined;
   }
   public async getPendingApprovals(
     sessionId: string,

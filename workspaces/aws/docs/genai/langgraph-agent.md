@@ -147,6 +147,23 @@ to survive a restart. Custom agent types receive optional `resume` and `approval
 options on `stream` and can implement `getPendingApprovals`; an agent type that
 does neither never pauses.
 
+### Branches
+
+Editing a sent message or regenerating an answer on the Assistant page starts
+a new branch of the conversation. The backend records, on each stored user
+message, the checkpoint the agent was at before it, and runs the branch from
+that checkpoint (`configurable.checkpoint_id`), which LangGraph treats as a fork
+of the same thread. The model sees exactly the history up to the edited point,
+tool calls and reasoning included, and nothing of the branches beside it.
+
+Branches need a checkpointer that keeps old checkpoints across restarts: use
+`genai.langgraph.memory: backstage` with PostgreSQL. With `in-memory`, or with
+`backstage` on SQLite (which keeps checkpoints in memory), the checkpoints are
+lost on restart: the page then hides Edit and Regenerate on the older messages
+and the backend answers `409` to a request for them. Custom agent types opt in
+by implementing `getCheckpointId` and `hasCheckpoint` and honouring the
+`checkpointId` option of `stream`; an agent type without them never branches.
+
 ### Page context
 
 When a conversation is opened from the [chat modal](chat-modal.md), the backend

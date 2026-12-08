@@ -25,7 +25,12 @@ describe('convertMessage', () => {
       role: 'user',
       id: 'u1',
       content: [{ type: 'text', text: 'list my components' }],
+      metadata: { custom: { canBranch: true } },
     });
+    expect(
+      convertMessage({ id: 'u1', role: 'user', text: 'x', canBranch: false })
+        .metadata,
+    ).toEqual({ custom: { canBranch: false } });
   });
 
   it('maps a running turn, keyed invocations and their outcome', () => {

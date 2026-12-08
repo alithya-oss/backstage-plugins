@@ -16,7 +16,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import type { AppendMessage, ExternalStoreAdapter } from '@assistant-ui/react';
+import {
+  bindExternalStoreMessage,
+  ExportedMessageRepository,
+} from '@assistant-ui/react';
+import type {
+  AppendMessage,
+  ExternalStoreAdapter,
+  ThreadMessage,
+} from '@assistant-ui/react';
 import type {
   ChatApprovalDecision,
   ChatContext,
@@ -110,6 +118,35 @@ function isOpen(approval: ToolApproval | undefined, now = Date.now()) {
 function isPaused(turn: AssistantTurn | undefined): boolean {
   return turn?.status?.type === 'paused';
 }
+/** A conversation with its branches: every turn, and the last visible one. */
+interface Tree {
+  nodes: AssistantTurn[];
+  headId: string | null;
+}
+/** The turns from the first one to `id`, following each turn's parent. */
+function pathTo(nodes: readonly AssistantTurn[], id: string | null) {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const path: AssistantTurn[] = [];
+  const seen = new Set<string>();
+  for (
+    let node = id === null ? undefined : byId.get(id);
+    node && !seen.has(node.id);
+    node = node.parentId ? byId.get(node.parentId) : undefined
+  ) {
+    seen.add(node.id);
+    path.unshift(node);
+  }
+  return path;
+}
+/** The last turn of `path` the backend stored, which a new turn follows. */
+function storedParent(path: readonly AssistantTurn[]): string | null {
+  return [...path].reverse().find(turn => !turn.local)?.id ?? null;
+}
+/** A fresh turn id, also used as the id the backend stores the turn under. */
+function newTurnId(): string {
+  const random = globalThis.crypto?.randomUUID?.();
+  return random ?? `turn-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 /** Calls `callback` before the next repaint, or soon where there is none. */
 function nextFrame(callback: () => void): () => void {
   if (typeof window !== 'undefined' && window.requestAnimationFrame) {
@@ -142,12 +179,21 @@ function storedStatus(
 /**
  * Builds page turns from a stored conversation, so the sidebar can hand a
  * selected conversation to {@link UseAssistantThreadResult.setConversation}
- * without inventing turn ids.
+ * without inventing turn ids. Turns with a `parentId` keep their branches;
+ * turns without one follow the turn before them.
  */
 export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
+  const ids = turns.map((turn, index) => turn.id ?? `stored-${index}`);
   return turns.map((turn, index) => {
+    const id = ids[index];
+    const parentId =
+      turn.parentId !== undefined
+        ? turn.parentId
+        : (index > 0 && ids[index - 1]) || null;
+    // A server that does not list branches cannot start one.
+    const canBranch = turn.canBranch === true;
     if (turn.role === 'user') {
-      return { id: `stored-${index}`, role: 'user', text: turn.content };
+      return { id, parentId, canBranch, role: 'user', text: turn.content };
     }
     const fromParts = turn.parts?.filter(part => part.type === 'tool-call');
     const invocations = (
@@ -169,7 +215,9 @@ export function toAssistantTurns(turns: ConversationTurn[]): AssistantTurn[] {
         : { type: part.type, text: part.text };
     });
     return {
-      id: `stored-${index}`,
+      id,
+      parentId,
+      canBranch,
       role: 'assistant',
       text: turn.content,
       invocations,
@@ -210,8 +258,16 @@ export interface UseAssistantThreadResult {
   isRunning: boolean;
   /** The failure of the last run, until the next run starts. */
   error: AssistantThreadError | undefined;
-  /** Replaces the conversation, aborting any run in flight. */
-  setConversation: (turns: AssistantTurn[], sessionId?: string) => void;
+  /**
+   * Replaces the conversation, aborting any run in flight. `turns` may hold
+   * several branches; `headId` is the last turn shown, the last turn by
+   * default.
+   */
+  setConversation: (
+    turns: AssistantTurn[],
+    sessionId?: string,
+    headId?: string | null,
+  ) => void;
   startNewConversation: () => void;
 }
 
@@ -230,14 +286,20 @@ export function useAssistantThread(
   const { isLoading = false } = options;
   const agentApi = useApi(agentApiRef);
 
-  const [turns, setTurnsState] = useState<AssistantTurn[]>([]);
+  const [tree, setTreeState] = useState<Tree>({ nodes: [], headId: null });
   const [sessionId, setSessionIdState] = useState<string | undefined>();
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<AssistantThreadError | undefined>();
   /** What the agent proposed after its last answer. */
   const [followUps, setFollowUps] = useState<string[]>([]);
 
+  const treeRef = useRef<Tree>(tree);
+  /** The turns shown: the branch that ends at the head. */
   const turnsRef = useRef<AssistantTurn[]>([]);
+  /** The head the backend holds, as far as the page knows. */
+  const serverHeadRef = useRef<string | null>(null);
+  /** The save of a branch switch, which the next run waits for. */
+  const headSaveRef = useRef<Promise<void> | undefined>(undefined);
   const sessionIdRef = useRef<string | undefined>(undefined);
   const runRef = useRef<AbortController | null>(null);
   /** Applies the fragments the running turn has buffered. */
@@ -248,24 +310,54 @@ export function useAssistantThread(
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  const commit = useCallback((next: AssistantTurn[]) => {
-    turnsRef.current = next;
-    setTurnsState(next);
+  const commitTree = useCallback((next: Tree) => {
+    treeRef.current = next;
+    turnsRef.current = pathTo(next.nodes, next.headId);
+    setTreeState(next);
   }, []);
+
+  /**
+   * Shows `next` as the visible branch: its turns are added or replaced, the
+   * turns in `drop` are removed, and its last turn becomes the head. Turns of
+   * other branches are kept.
+   */
+  const commit = useCallback(
+    (next: readonly AssistantTurn[], drop: readonly string[] = []) => {
+      const dropped = new Set(drop);
+      const byId = new Map(next.map(turn => [turn.id, turn]));
+      const kept = treeRef.current.nodes
+        .filter(node => !dropped.has(node.id))
+        .map(node => byId.get(node.id) ?? node);
+      const known = new Set(kept.map(node => node.id));
+      commitTree({
+        nodes: [
+          ...kept,
+          ...next.filter(turn => !known.has(turn.id) && !dropped.has(turn.id)),
+        ],
+        headId: next.length ? next[next.length - 1].id : null,
+      });
+    },
+    [commitTree],
+  );
 
   const patchTurn = useCallback(
     (id: string, patch: (turn: AssistantTurn) => AssistantTurn) => {
-      commit(
-        turnsRef.current.map(turn => (turn.id === id ? patch(turn) : turn)),
-      );
+      commitTree({
+        ...treeRef.current,
+        nodes: treeRef.current.nodes.map(turn =>
+          turn.id === id ? patch(turn) : turn,
+        ),
+      });
     },
-    [commit],
+    [commitTree],
   );
 
   const nextId = useCallback(() => {
     idRef.current += 1;
-    return `turn-${idRef.current}`;
+    return newTurnId();
   }, []);
+  // Only a backend that lists branches can start one.
+  const branching = typeof agentApi.getConversationBranches === 'function';
 
   // A closed page must not keep a run alive.
   useEffect(
@@ -281,40 +373,99 @@ export function useAssistantThread(
    * the turn that paused for approval instead of starting a new one.
    */
   const runStream = useCallback(
-    async (input: { text: string } | { resume: ChatApprovalDecision[] }) => {
+    async (
+      input:
+        | { text: string; parentId?: string | null }
+        | { regenerate: string }
+        | { resume: ChatApprovalDecision[] },
+    ) => {
       const controller = new AbortController();
       runRef.current = controller;
       setIsRunning(true);
       setError(undefined);
       setFollowUps([]);
+      // A branch switch the user made is saved before the run starts on it.
+      if (headSaveRef.current) {
+        await headSaveRef.current;
+      }
 
       const resuming = 'resume' in input;
       const pausedTurn = resuming
         ? [...turnsRef.current].reverse().find(isPaused)
         : undefined;
       const assistantId = pausedTurn?.id ?? nextId();
+      let userId: string | undefined;
+      // Where the new turns go in the conversation, and what the backend is
+      // told about it.
+      let branch: {
+        parentMessageId?: string | null;
+        regenerate?: true;
+        messageIds?: { user?: string; assistant: string };
+      } = {};
       if (pausedTurn) {
         patchTurn(assistantId, turn => ({
           ...turn,
           status: { type: 'running' },
         }));
       } else {
-        commit([
-          ...turnsRef.current,
-          {
-            id: nextId(),
-            role: 'user',
-            text: 'text' in input ? input.text : '',
-          },
-          {
-            id: assistantId,
-            role: 'assistant',
-            text: '',
-            invocations: [],
-            parts: [],
-            status: { type: 'running' },
-          },
-        ]);
+        // A new branch leaves the approvals of the one it leaves unanswered.
+        const left = [...turnsRef.current].reverse().find(isPaused);
+        if (left && ('regenerate' in input || 'parentId' in input)) {
+          patchTurn(left.id, turn => ({
+            ...turn,
+            status: { type: 'complete' },
+            invocations: turn.invocations?.map(invocation =>
+              invocation.approval?.state === 'pending'
+                ? {
+                    ...invocation,
+                    approval: { ...invocation.approval, state: 'superseded' },
+                  }
+                : invocation,
+            ),
+          }));
+        }
+        const assistant: AssistantTurn = {
+          id: assistantId,
+          role: 'assistant',
+          text: '',
+          invocations: [],
+          parts: [],
+          status: { type: 'running' },
+          canBranch: branching,
+        };
+        if ('regenerate' in input) {
+          const prefix = pathTo(treeRef.current.nodes, input.regenerate);
+          branch = {
+            parentMessageId: input.regenerate,
+            regenerate: true,
+            messageIds: { assistant: assistantId },
+          };
+          commit([...prefix, { ...assistant, parentId: input.regenerate }]);
+        } else if ('text' in input) {
+          const prefix =
+            input.parentId === undefined
+              ? turnsRef.current
+              : pathTo(treeRef.current.nodes, input.parentId);
+          const parentId = storedParent(prefix);
+          userId = nextId();
+          branch = { messageIds: { user: userId, assistant: assistantId } };
+          // Sent only when the turn is not the backend's head, so a
+          // conversation without branches reads as it always did.
+          if (sessionIdRef.current && parentId !== serverHeadRef.current) {
+            branch.parentMessageId = parentId;
+          }
+          commit([
+            ...prefix,
+            {
+              id: userId,
+              parentId,
+              role: 'user',
+              text: input.text,
+              canBranch: branching,
+            },
+            { ...assistant, parentId: userId },
+          ]);
+        }
       }
 
       // Fragments are applied once per frame rather than once per token, so a
@@ -394,6 +545,7 @@ export function useAssistantThread(
           {
             userMessage: 'text' in input ? input.text : '',
             ...('resume' in input && { resume: { approvals: input.resume } }),
+            ...branch,
             sessionId: sessionIdRef.current,
             agentName: agent,
             enabledActions,
@@ -511,6 +663,24 @@ export function useAssistantThread(
         }
       } finally {
         cancelFrame?.();
+        // The backend stores a run that answered or paused. One that did
+        // neither leaves nothing a branch can start from.
+        const answered = treeRef.current.nodes.find(t => t.id === assistantId);
+        if (!resuming) {
+          if (answered && (answered.text || isPaused(answered))) {
+            serverHeadRef.current = assistantId;
+          } else {
+            for (const id of [userId, assistantId]) {
+              if (id && treeRef.current.nodes.some(t => t.id === id)) {
+                patchTurn(id, turn => ({
+                  ...turn,
+                  local: true,
+                  ...(turn.role === 'assistant' && { canBranch: false }),
+                }));
+              }
+            }
+          }
+        }
         if (runRef.current === controller) {
           runRef.current = null;
           flushRef.current = undefined;
@@ -518,7 +688,7 @@ export function useAssistantThread(
         }
       }
     },
-    [agentApi, commit, patchTurn, nextId],
+    [agentApi, branching, commit, patchTurn, nextId],
   );
 
   const onNew = useCallback(
@@ -540,6 +710,58 @@ export function useAssistantThread(
       await runStream({ text });
     },
     [runStream],
+  );
+
+  /** Sends an edited user message as a new branch next to the original. */
+  const onEdit = useCallback(
+    async (message: AppendMessage) => {
+      const text = textOf(message.content).trim();
+      if (!text || runRef.current || optionsRef.current.isLoading) {
+        return;
+      }
+      await runStream({ text, parentId: message.parentId ?? null });
+    },
+    [runStream],
+  );
+
+  /** Answers the user message `parentId` again, as a new branch. */
+  const onReload = useCallback(
+    async (parentId: string | null) => {
+      const asked = treeRef.current.nodes.find(t => t.id === parentId);
+      if (
+        !asked ||
+        asked.role !== 'user' ||
+        asked.local ||
+        runRef.current ||
+        optionsRef.current.isLoading
+      ) {
+        return;
+      }
+      await runStream({ regenerate: asked.id });
+    },
+    [runStream],
+  );
+
+  /** Keeps the branch the user switched to on the backend, for a reload. */
+  const onBranchChange = useCallback(
+    ({ headId }: { headId: string | null }) => {
+      const session = sessionIdRef.current;
+      const head = treeRef.current.nodes.find(t => t.id === headId);
+      if (!session || !head || head.local || !agentApi.setConversationHead) {
+        return;
+      }
+      headSaveRef.current = agentApi
+        .setConversationHead(optionsRef.current.agentName, session, head.id)
+        .then(() => {
+          serverHeadRef.current = head.id;
+        })
+        // Not saved, the next message names the turn it follows instead.
+        .catch(() => {})
+        .finally(() => {
+          headSaveRef.current = undefined;
+        });
+    },
+    [agentApi],
   );
 
   /**
@@ -645,6 +867,9 @@ export function useAssistantThread(
     setIsRunning(false);
     // The partial turn is kept and marked stopped, the way the conversation
     // reads after a reload. An empty one is dropped.
+    const empty = turnsRef.current.filter(
+      turn => turn.status?.type === 'running' && isEmpty(turn),
+    );
     commit(
       turnsRef.current.flatMap(turn => {
         if (turn.status?.type !== 'running') {
@@ -654,26 +879,38 @@ export function useAssistantThread(
           ? []
           : [{ ...turn, status: { type: 'cancelled' as const } }];
       }),
+      empty.map(turn => turn.id),
     );
   }, [commit, answerApprovals]);
 
-  // The runtime hands the list back after a removal; an id we no longer hold
-  // is dropped rather than resurrected, which keeps the post-cancel resync from
-  // putting the abandoned turn back.
+  // The runtime hands the visible branch back after a branch switch, and
+  // after a removal. An id we no longer hold is dropped rather than
+  // resurrected, which keeps the post-cancel resync from putting the
+  // abandoned turn back. A shorter copy of the branch is a removal.
   const setMessages = useCallback(
     (next: readonly AssistantTurn[]) => {
-      const known = new Map(turnsRef.current.map(turn => [turn.id, turn]));
+      const known = new Map(treeRef.current.nodes.map(turn => [turn.id, turn]));
+      const listed = next
+        .map(turn => known.get(turn.id))
+        .filter((turn): turn is AssistantTurn => turn !== undefined);
+      const current = turnsRef.current;
+      const removal =
+        listed.length < current.length &&
+        listed.every((turn, index) => current[index].id === turn.id);
       commit(
-        next
-          .map(turn => known.get(turn.id))
-          .filter((turn): turn is AssistantTurn => turn !== undefined),
+        listed,
+        removal ? current.slice(listed.length).map(turn => turn.id) : [],
       );
     },
     [commit],
   );
 
   const setConversation = useCallback(
-    (nextTurns: AssistantTurn[], nextSessionId?: string) => {
+    (
+      nextTurns: AssistantTurn[],
+      nextSessionId?: string,
+      headId?: string | null,
+    ) => {
       runRef.current?.abort();
       runRef.current = null;
       decisionsRef.current.clear();
@@ -682,9 +919,15 @@ export function useAssistantThread(
       setFollowUps([]);
       sessionIdRef.current = nextSessionId;
       setSessionIdState(nextSessionId);
-      commit(nextTurns);
+      const head =
+        headId !== undefined && nextTurns.some(t => t.id === headId)
+          ? headId
+          : nextTurns[nextTurns.length - 1]?.id ?? null;
+      serverHeadRef.current = head;
+      headSaveRef.current = undefined;
+      commitTree({ nodes: nextTurns, headId: head });
     },
-    [commit],
+    [commitTree],
   );
 
   const startNewConversation = useCallback(
@@ -692,11 +935,32 @@ export function useAssistantThread(
     [setConversation],
   );
 
-  // Exactly the handler set design.md fixes, plus the answer to an approval.
-  // No onEdit and no onReload: the conversation's memory is server-side, so
-  // editing or regenerating would leave the agent remembering turns the page
-  // discarded. No onAddToolResult and no adapters.threadList, and
-  // unstable_enableToolInvocations stays false.
+  // Edit and Reload start a branch the backend forks its memory for, from
+  // the checkpoint where the edited message started. No onAddToolResult and
+  // no adapters.threadList, and unstable_enableToolInvocations stays false.
+  const turns = useMemo(
+    () => pathTo(tree.nodes, tree.headId),
+    [tree.nodes, tree.headId],
+  );
+  const converted = useRef(new WeakMap<AssistantTurn, ThreadMessage>());
+  const messageRepository = useMemo(() => {
+    const cache = converted.current;
+    return {
+      headId: tree.headId,
+      messages: tree.nodes.map(turn => {
+        let message = cache.get(turn);
+        if (!message) {
+          message = ExportedMessageRepository.fromBranchableArray([
+            { message: convertMessage(turn), parentId: null },
+          ]).messages[0].message;
+          // The runtime hands this turn back to setMessages on a switch.
+          bindExternalStoreMessage(message, turn);
+          cache.set(turn, message);
+        }
+        return { message, parentId: turn.parentId ?? null };
+      }),
+    };
+  }, [tree]);
   const awaitingApproval = isPaused(turns[turns.length - 1]);
   const staticSuggestions = options.suggestions;
   const suggestions = useMemo(
@@ -708,7 +972,8 @@ export function useAssistantThread(
   );
   const adapter = useMemo<ExternalStoreAdapter<AssistantTurn>>(
     () => ({
-      messages: turns,
+      messageRepository,
+      // Also what makes the runtime hand our own turns to setMessages.
       convertMessage,
       // A run waiting for approval counts as running, so Stop stays available
       // and the composer does not take a message meanwhile.
@@ -716,12 +981,18 @@ export function useAssistantThread(
       isLoading,
       suggestions,
       onNew,
+      onEdit,
+      onReload,
       setMessages,
+      unstable_onBranchChange: onBranchChange,
       onCancel,
       onRespondToToolApproval,
     }),
     [
-      turns,
+      messageRepository,
+      onEdit,
+      onReload,
+      onBranchChange,
       suggestions,
       isRunning,
       awaitingApproval,

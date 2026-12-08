@@ -56,6 +56,23 @@ answer when the client asks for the `suggestions` feature. The extra model call
 runs after the answer, is dropped after 5 seconds and its failure is only logged
 at `debug`. See [Suggestions](../../docs/genai/assistant-page.md#suggestions).
 
+## Branches
+
+`POST /v1/chat` takes `parentMessageId` (the stored answer a new message
+follows, `null` for the start of the conversation) to edit a message, and
+`regenerate: true` with the id of a user message to answer it again, each as a
+new branch, plus optional `messageIds: { user?, assistant? }` for the turns it
+stores. The run forks the agent's checkpoint recorded for that point. A
+`parentMessageId` outside the session, or of the wrong role, is `400`; a point
+the agent can no longer start from is `409`. `GET
+/v1/conversations/:agent/:sessionId?branches=all` lists every turn with `id`,
+`parentId`, `checkpointId` and `canBranch`, and the `headId`; without the
+query the route returns the branch shown, as before. `PUT
+/v1/conversations/:agent/:sessionId/head` with `{ "messageId" }` keeps the
+conversation on a branch. A migration adds message ids, parents and checkpoints
+to stored turns and turns existing conversations into one branch. See
+[Branches](../../docs/genai/langgraph-agent.md#branches).
+
 ## Assistant page routes
 
 Besides chat, the backend serves the routes behind the Assistant page, all
