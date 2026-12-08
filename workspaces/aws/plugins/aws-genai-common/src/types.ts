@@ -111,6 +111,25 @@ export interface ChatRequest {
    * the session that paused.
    */
   resume?: ChatResume;
+  /**
+   * The stored message the new message follows. Omitted means the end of the
+   * conversation's active branch, `null` means the start of the conversation.
+   * Sending an earlier message than the end starts a new branch; the run forks
+   * from the checkpoint recorded for it. Must belong to the session, else the
+   * request is refused with a 400.
+   */
+  parentMessageId?: string | null;
+  /**
+   * Answers the user message `parentMessageId` again, as a new sibling of the
+   * answer it already has. Sent with no `userMessage`.
+   */
+  regenerate?: boolean;
+  /**
+   * Identifiers the caller wants for the turns this run stores, so it can
+   * refer to them before the run ends. The server makes them up when omitted.
+   * They must be unique within the session.
+   */
+  messageIds?: { user?: string; assistant?: string };
 }
 
 /**
@@ -302,6 +321,31 @@ export interface ConversationTurn {
    * reader can tell a truncated answer from a complete one.
    */
   interrupted?: boolean;
+  /** Identifies the turn within its conversation. */
+  id?: string;
+  /** The turn this one follows; `null` for the first turn of a conversation. */
+  parentId?: string | null;
+  /**
+   * Whether a new branch can start at this turn, that is whether the agent can
+   * still resume from the checkpoint recorded for it. Only set when every
+   * branch is listed.
+   */
+  canBranch?: boolean;
+  /** The agent checkpoint a branch starts from. Only set when every branch is listed. */
+  checkpointId?: string;
+}
+
+/**
+ * Every stored turn of a conversation, across its branches.
+ *
+ * @public
+ */
+export interface ConversationBranches {
+  sessionId: string;
+  /** The last turn of the branch the conversation is on, if it has a turn. */
+  headId?: string | null;
+  /** Every turn, parents before children. */
+  turns: ConversationTurn[];
 }
 
 /**

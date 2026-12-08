@@ -128,7 +128,9 @@ Reasoning, text and tool calls stream in the order the agent produced them. Tool
 cards show the tool's title and Running, Failed or Done, reasoning (when the
 agent turns it on) folds once the answer starts, and **Cancel** keeps what had
 arrived, marked Stopped. A tool call that needs approval shows Approve and Deny
-and the run continues from the answer. The deprecated `AgentChatPage` export of
+and the run continues from the answer. **Edit** on a sent message and
+**Regenerate** on an answer start a new version of the conversation, with a
+picker to switch between versions. The deprecated `AgentChatPage` export of
 the old frontend system renders the same page. Add a sidebar entry for each page; the plugin
 contributes none because the routes need an agent name:
 
@@ -147,7 +149,8 @@ The search indexes offered in the tools popover come from the optional
 
 **Deploy the backend first.** An older frontend keeps working against a newer
 backend; a newer frontend against an older backend requests endpoints that do not
-exist. The page does not edit sent messages or regenerate replies. See the
+exist. Editing and regenerating need a persistent agent memory to work on older
+messages after a restart. See the
 [Assistant page documentation](../../docs/genai/assistant-page.md) for details.
 
 For the old frontend system, see [README-OFS.md](./README-OFS.md).

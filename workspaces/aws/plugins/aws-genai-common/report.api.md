@@ -95,6 +95,12 @@ export interface ChatRequest {
   enabledActions?: string[];
   enabledSearchIndexes?: string[];
   features?: ChatFeature[];
+  messageIds?: {
+    user?: string;
+    assistant?: string;
+  };
+  parentMessageId?: string | null;
+  regenerate?: boolean;
   resume?: ChatResume;
   // (undocumented)
   sessionId: string | undefined;
@@ -122,6 +128,14 @@ export interface ChatSession {
   principal: string;
   // (undocumented)
   sessionId: string;
+}
+
+// @public
+export interface ConversationBranches {
+  headId?: string | null;
+  // (undocumented)
+  sessionId: string;
+  turns: ConversationTurn[];
 }
 
 // @public
@@ -170,9 +184,13 @@ export interface ConversationSummary {
 
 // @public
 export interface ConversationTurn {
+  canBranch?: boolean;
+  checkpointId?: string;
   // (undocumented)
   content: string;
+  id?: string;
   interrupted?: boolean;
+  parentId?: string | null;
   parts?: ConversationPart[];
   // (undocumented)
   role: ConversationRole;

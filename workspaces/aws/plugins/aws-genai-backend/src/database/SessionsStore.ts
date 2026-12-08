@@ -16,6 +16,7 @@
 
 import {
   ChatSession,
+  ConversationBranches,
   ConversationPart,
   ConversationSummary,
   ConversationTurn,
@@ -25,8 +26,10 @@ import {
   DatabaseService,
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 import { Knex } from 'knex';
 import { isNil } from 'lodash';
+import { v4 as uuidv4 } from 'uuid';
 
 export type RawDbEntityResultRow = {
   session_id: string;
@@ -37,6 +40,7 @@ export type RawDbEntityResultRow = {
   last_activity: Date;
   title?: string | null;
   pinned?: boolean | number;
+  head_message_id?: string | null;
 };
 
 type RawTurnRow = {
@@ -48,6 +52,9 @@ type RawTurnRow = {
   parts?: string | null;
   interrupted: boolean | number;
   created: Date;
+  message_id?: string | null;
+  parent_id?: string | null;
+  checkpoint_id?: string | null;
 };
 
 /** Longest title stored for a conversation, in characters. */
@@ -77,7 +84,10 @@ export function deriveTitle(prompt: string): string | undefined {
  * Parts of a turn stored before parts existed: its tool invocations, then its
  * text, which is the order the page showed them in.
  */
-function toTurn(row: RawTurnRow): ConversationTurn {
+function toTurn(
+  row: RawTurnRow,
+  options: { withCheckpoint?: boolean } = {},
+): ConversationTurn {
   const turn: ConversationTurn = {
     role: row.role as ConversationTurn['role'],
     content: row.content,
@@ -93,7 +103,40 @@ function toTurn(row: RawTurnRow): ConversationTurn {
   if (row.interrupted) {
     turn.interrupted = true;
   }
+  turn.id = messageIdOf(row);
+  turn.parentId = row.parent_id ?? null;
+  if (options.withCheckpoint && row.checkpoint_id) {
+    turn.checkpointId = row.checkpoint_id;
+  }
   return turn;
+}
+/** Rows stored before turns had ids are named after their position. */
+function messageIdOf(row: RawTurnRow): string {
+  return row.message_id ?? `${row.session_id}:${row.sequence}`;
+}
+/**
+ * The branch that ends at `headId`, first turn first. Without a head, the
+ * conversation predates branches and is the rows in order.
+ */
+function branchOf(
+  rows: RawTurnRow[],
+  headId: string | null | undefined,
+): RawTurnRow[] {
+  if (!headId) {
+    return rows;
+  }
+  const byId = new Map(rows.map(row => [messageIdOf(row), row]));
+  const branch: RawTurnRow[] = [];
+  const seen = new Set<string>();
+  for (
+    let row = byId.get(headId);
+    row && !seen.has(messageIdOf(row));
+    row = row.parent_id ? byId.get(row.parent_id) : undefined
+  ) {
+    seen.add(messageIdOf(row));
+    branch.unshift(row);
+  }
+  return branch;
 }
 function legacyParts(turn: ConversationTurn): ConversationPart[] {
   return [
@@ -128,24 +171,51 @@ export interface SessionStore {
     principal: string,
   ): Promise<void>;
   /**
-   * Appends turns to a session the principal owns, in order, advances its
-   * activity timestamp and titles it from its first prompt if untitled.
+   * Appends turns to a session the principal owns, each following the one
+   * before, advances its activity timestamp and titles it from its first
+   * prompt if untitled. The first turn follows `parentId`, or the head of the
+   * conversation when it is omitted; `null` starts the conversation over. The
+   * last turn becomes the head. A turn without an id is given one. Throws
+   * InputError when `parentId` is not a turn of the session.
    */
   appendTurns(
     agent: string,
     sessionId: string,
     principal: string,
     turns: ConversationTurn[],
+    options?: { parentId?: string | null },
   ): Promise<void>;
-  /** Stored turns in order, or undefined if the principal owns no such session. */
+  /**
+   * The turns of the branch the conversation is on, first turn first, or
+   * undefined if the principal owns no such session.
+   */
   getTurns(
     agent: string,
     sessionId: string,
     principal: string,
   ): Promise<ConversationTurn[] | undefined>;
   /**
-   * The last stored turn with its position, or undefined if the principal owns
-   * no such session or it has no turn.
+   * Every stored turn with its checkpoint, parents before children, and the
+   * head, or undefined if the principal owns no such session.
+   */
+  getBranches(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<ConversationBranches | undefined>;
+  /**
+   * Moves the head of a conversation to one of its turns. Returns false when
+   * the principal owns no such session or it has no such turn.
+   */
+  setHead(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    messageId: string,
+  ): Promise<boolean>;
+  /**
+   * The head turn with its position and checkpoint, or undefined if the
+   * principal owns no such session or it has no turn.
    */
   getLastTurn(
     agent: string,
@@ -154,8 +224,9 @@ export interface SessionStore {
   ): Promise<{ sequence: number; turn: ConversationTurn } | undefined>;
   /**
    * Replaces the content, invocations, parts and interrupted flag of the turn
-   * at `sequence`, which continues after a pause for approval. Returns false
-   * when the principal owns no such turn.
+   * at `sequence`, which continues after a pause for approval, and its
+   * checkpoint when the patch has one. Returns false when the principal owns
+   * no such turn.
    */
   updateTurn(
     agent: string,
@@ -320,11 +391,11 @@ export class DatabaseSessionStore implements SessionStore {
     sessionId: string,
     principal: string,
     turns: ConversationTurn[],
+    options: { parentId?: string | null } = {},
   ): Promise<void> {
     if (turns.length === 0) {
       return;
     }
-
     await this.db.transaction(async trx => {
       const owned = await trx<RawDbEntityResultRow>('chat_sessions')
         .where({ session_id: sessionId, agent, principal })
@@ -332,13 +403,24 @@ export class DatabaseSessionStore implements SessionStore {
       if (isNil(owned)) {
         throw new Error(`Session ${sessionId} not found for agent ${agent}`);
       }
-
-      const last = await trx<RawTurnRow>('chat_session_messages')
-        .where({ session_id: sessionId })
-        .orderBy('sequence', 'desc')
-        .first();
+      const rows = await this.rows(sessionId, trx);
+      const last = rows[rows.length - 1];
       const start = isNil(last) ? 0 : Number(last.sequence) + 1;
-
+      let parentId: string | null;
+      if (options.parentId === undefined) {
+        parentId = owned.head_message_id ?? (last ? messageIdOf(last) : null);
+      } else {
+        parentId = options.parentId;
+        if (
+          parentId !== null &&
+          !rows.some(row => messageIdOf(row) === parentId)
+        ) {
+          throw new InputError(
+            `Message ${parentId} is not part of session ${sessionId}`,
+          );
+        }
+      }
+      const ids = turns.map(turn => turn.id ?? uuidv4());
       await trx('chat_session_messages').insert(
         turns.map((turn, index) => ({
           session_id: sessionId,
@@ -350,12 +432,17 @@ export class DatabaseSessionStore implements SessionStore {
             : null,
           parts: turn.parts?.length ? JSON.stringify(turn.parts) : null,
           interrupted: Boolean(turn.interrupted),
+          message_id: ids[index],
+          parent_id: index === 0 ? parentId : ids[index - 1],
+          checkpoint_id: turn.checkpointId ?? null,
         })),
       );
-
       await trx('chat_sessions')
         .where({ session_id: sessionId })
-        .update({ last_activity: new Date() });
+        .update({
+          last_activity: new Date(),
+          head_message_id: ids[ids.length - 1],
+        });
 
       const firstPrompt = turns.find(t => t.role === 'user');
       const title = firstPrompt && deriveTitle(firstPrompt.content);
@@ -378,11 +465,66 @@ export class DatabaseSessionStore implements SessionStore {
       return undefined;
     }
 
-    const rows = await this.db<RawTurnRow>('chat_session_messages')
+    return branchOf(
+      await this.rows(sessionId),
+      await this.headOf(sessionId),
+    ).map(row => toTurn(row));
+  }
+  async getBranches(
+    agent: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<ConversationBranches | undefined> {
+    const session = await this.getSession(agent, sessionId, principal);
+    if (!session) {
+      return undefined;
+    }
+    const rows = await this.rows(sessionId);
+    const head = await this.headOf(sessionId);
+    return {
+      sessionId,
+      headId: head ?? (rows.length ? messageIdOf(rows[rows.length - 1]) : null),
+      turns: rows.map(row => toTurn(row, { withCheckpoint: true })),
+    };
+  }
+  async setHead(
+    agent: string,
+    sessionId: string,
+    principal: string,
+    messageId: string,
+  ): Promise<boolean> {
+    return this.db.transaction(async trx => {
+      const owned = await trx<RawDbEntityResultRow>('chat_sessions')
+        .where({ session_id: sessionId, agent, principal })
+        .first();
+      if (
+        isNil(owned) ||
+        !(await this.rows(sessionId, trx)).some(
+          row => messageIdOf(row) === messageId,
+        )
+      ) {
+        return false;
+      }
+      await trx('chat_sessions')
+        .where({ session_id: sessionId })
+        .update({ head_message_id: messageId });
+      return true;
+    });
+  }
+  private async rows(
+    sessionId: string,
+    db: Knex = this.db,
+  ): Promise<RawTurnRow[]> {
+    return db<RawTurnRow>('chat_session_messages')
       .where({ session_id: sessionId })
       .orderBy('sequence', 'asc');
-
-    return rows.map(toTurn);
+  }
+  private async headOf(sessionId: string): Promise<string | null | undefined> {
+    const row = await this.db<RawDbEntityResultRow>('chat_sessions')
+      .where({ session_id: sessionId })
+      .select('head_message_id')
+      .first();
+    return row?.head_message_id;
   }
   async getLastTurn(
     agent: string,
@@ -393,12 +535,16 @@ export class DatabaseSessionStore implements SessionStore {
     if (!session) {
       return undefined;
     }
-    const row = await this.db<RawTurnRow>('chat_session_messages')
-      .where({ session_id: sessionId })
-      .orderBy('sequence', 'desc')
-      .first();
+    const branch = branchOf(
+      await this.rows(sessionId),
+      await this.headOf(sessionId),
+    );
+    const row = branch[branch.length - 1];
     return row
-      ? { sequence: Number(row.sequence), turn: toTurn(row) }
+      ? {
+          sequence: Number(row.sequence),
+          turn: toTurn(row, { withCheckpoint: true }),
+        }
       : undefined;
   }
   async updateTurn(
@@ -424,6 +570,9 @@ export class DatabaseSessionStore implements SessionStore {
             : null,
           parts: patch.parts?.length ? JSON.stringify(patch.parts) : null,
           interrupted: Boolean(patch.interrupted),
+          ...(patch.checkpointId !== undefined && {
+            checkpoint_id: patch.checkpointId,
+          }),
         });
       if (updated > 0) {
         await trx('chat_sessions')

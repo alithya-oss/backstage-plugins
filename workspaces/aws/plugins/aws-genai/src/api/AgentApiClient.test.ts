@@ -171,6 +171,8 @@ describe('AgentApiClient', () => {
         });
       if (url.endsWith('/conversations/general/s'))
         return json({ turns: [{ role: 'user', content: 'q' }] });
+      if (url.endsWith('/conversations/general/s?branches=all'))
+        return json({ sessionId: 's', headId: 'u', turns: [] });
       return json({}, 404);
     });
     const client = createClient(fetch);
@@ -186,6 +188,14 @@ describe('AgentApiClient', () => {
     expect(await client.getConversationTurns('general', 's')).toHaveLength(1);
     expect(
       await client.getConversationTurns('general', 'gone'),
+    ).toBeUndefined();
+    expect(await client.getConversationBranches('general', 's')).toEqual({
+      sessionId: 's',
+      headId: 'u',
+      turns: [],
+    });
+    expect(
+      await client.getConversationBranches('general', 'gone'),
     ).toBeUndefined();
   });
   it('reads the model status, checks it on request, and changes conversations', async () => {
@@ -225,6 +235,14 @@ describe('AgentApiClient', () => {
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ pinned: true });
     await client.deleteConversation('general', 's');
     expect(fetch.mock.calls[4][1].method).toBe('DELETE');
+    await client.setConversationHead('general', 's', 'm1');
+    expect(fetch.mock.calls[5][0]).toBe(
+      'http://backend/api/aws-genai/v1/conversations/general/s/head',
+    );
+    expect(fetch.mock.calls[5][1].method).toBe('PUT');
+    expect(JSON.parse(fetch.mock.calls[5][1].body)).toEqual({
+      messageId: 'm1',
+    });
     await expect(
       client.renameConversation('general', 'gone', 'x'),
     ).rejects.toThrow('Not Found');

@@ -53,6 +53,7 @@ import {
   ChatContext,
   ChatEvent,
   ChatSession,
+  ConversationBranches,
   ConversationPart,
   ConversationSummary,
   ConversationTurn,
@@ -121,6 +122,32 @@ function withApprovalStates(
   };
 }
 
+/**
+ * Whether a stored assistant turn holds a tool call that waits, or waited, for
+ * an approval without a result: the model service refuses a run that
+ * continues from such a turn.
+ */
+function hasUnansweredCall(turn: ConversationTurn): boolean {
+  return (turn.parts ?? []).some(
+    part =>
+      part.type === 'tool-call' &&
+      part.approval !== undefined &&
+      part.output === undefined,
+  );
+}
+/** Where a run starts in the conversation and what it stores. */
+interface RunPlan {
+  /** The stored turn the run's turns follow; undefined in a new session. */
+  parentId?: string | null;
+  /** A branch starts here: the run forks from this checkpoint. */
+  forkFrom?: string;
+  /** The fork is before any message, so the system prompt is sent again. */
+  restart: boolean;
+  /** The message the model is sent. */
+  prompt: string;
+  /** False when the run answers a stored user turn again. */
+  storesPrompt: boolean;
+}
 function pendingApprovalIds(turn: ConversationTurn): string[] {
   return (turn.parts ?? []).flatMap(part =>
     part.type === 'tool-call' && part.approval?.state === 'pending'
@@ -257,6 +284,9 @@ export class DefaultAgentService implements AgentService {
       resume?: ChatApprovalDecision[];
       canApprove?: boolean;
       suggestions?: boolean;
+      parentMessageId?: string | null;
+      regenerate?: boolean;
+      messageIds?: { user?: string; assistant?: string };
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const {
@@ -270,7 +300,11 @@ export class DefaultAgentService implements AgentService {
       resume,
       canApprove,
       suggestions,
+      parentMessageId,
+      regenerate,
+      messageIds,
     } = options;
+    const branching = parentMessageId !== undefined || regenerate === true;
     let newSession = false;
     let session: ChatSession;
     const { principal, userEntityRef } = await this.getUserEntityRef(
@@ -279,6 +313,15 @@ export class DefaultAgentService implements AgentService {
     const agent = this.getActualAgent(options.agentName);
     if (resume && !sessionId) {
       throw new InputError('Approvals can only be given on a conversation');
+    }
+    if (resume && (branching || messageIds)) {
+      throw new InputError('Approvals cannot start a branch');
+    }
+    if (!sessionId && (typeof parentMessageId === 'string' || regenerate)) {
+      throw new InputError('A branch can only start on a conversation');
+    }
+    if (branching && credentials.principal.type !== 'user') {
+      throw new InputError('Only a signed-in user can start a branch');
     }
     if (!sessionId) {
       session = await this.makeSession(agentName, principal, false);
@@ -326,6 +369,21 @@ export class DefaultAgentService implements AgentService {
       let continueFrom:
         | { sequence: number; turn: ConversationTurn }
         | undefined;
+      const plan =
+        storesTurns && !resume
+          ? await this.planRun({
+              agent,
+              agentName,
+              session,
+              principal,
+              newSession,
+              userMessage,
+              parentMessageId,
+              regenerate,
+              messageIds,
+            })
+          : undefined;
+      const prompt = plan?.prompt ?? userMessage;
       const approved = new Map<string, string>();
       let decisions: AgentApprovalDecision[] | undefined;
       if (resume) {
@@ -360,6 +418,20 @@ export class DefaultAgentService implements AgentService {
           auditContext,
         });
       }
+      if (plan && !newSession && plan.forkFrom === undefined) {
+        plan.forkFrom = await this.branchToContinue(
+          agent,
+          agentName,
+          session.sessionId,
+          principal,
+        );
+      }
+      // The checkpoint the user turn starts at, so a branch can start there.
+      const startCheckpoint =
+        plan?.forkFrom ??
+        (newSession
+          ? undefined
+          : await this.latestCheckpoint(agent, session.sessionId));
       // Shown to the model for this run only. Turns and titles keep the raw
       // user message.
       const runContext =
@@ -367,14 +439,15 @@ export class DefaultAgentService implements AgentService {
           ? await this.resolveContext(context, credentials)
           : undefined;
       const agentStream = await agent.stream(
-        resume ? '' : userMessage,
+        resume ? '' : prompt,
         session.sessionId,
-        newSession,
+        newSession || plan?.restart === true,
         this.getPeerAgentTools(),
         {
           userEntityRef,
           credentials,
           signal,
+          ...(plan?.forkFrom && { checkpointId: plan.forkFrom }),
           ...(interactive && { approval: { interactive } }),
           ...(decisions && { resume: decisions }),
           ...(runContext !== undefined && { runContext }),
@@ -419,7 +492,10 @@ export class DefaultAgentService implements AgentService {
         suggestions && !resume && agent.hasFollowUps()
           ? withFollowUps(recorded, {
               generate: (reply, followUp) =>
-                agent.suggestFollowUps({ userMessage, reply }, followUp),
+                agent.suggestFollowUps(
+                  { userMessage: prompt, reply },
+                  followUp,
+                ),
               logger: this.logger,
               signal,
             })
@@ -432,22 +508,55 @@ export class DefaultAgentService implements AgentService {
         withSuggestions(
           recordTurns(
             stream,
-            userMessage,
-            turns =>
-              continueFrom
-                ? this.updateStoredTurn(
+            prompt,
+            async turns => {
+              // Where the run ended, so the conversation can go on from here
+              // after another branch ran.
+              const checkpointId = await this.latestCheckpoint(
+                agent,
+                session.sessionId,
+              );
+              if (continueFrom) {
+                await this.updateStoredTurn(
+                  agentName,
+                  session.sessionId,
+                  principal,
+                  continueFrom.sequence,
+                  { ...turns[0], ...(checkpointId && { checkpointId }) },
+                );
+                return;
+              }
+              const [user, assistant] = turns;
+              const stored: ConversationTurn[] = [
+                {
+                  ...assistant,
+                  ...(messageIds?.assistant && { id: messageIds.assistant }),
+                  ...(checkpointId && { checkpointId }),
+                },
+              ];
+              if (plan?.storesPrompt !== false) {
+                stored.unshift({
+                  ...user,
+                  ...(messageIds?.user && { id: messageIds.user }),
+                  ...(startCheckpoint && { checkpointId: startCheckpoint }),
+                });
+              }
+              const parentId = plan?.parentId;
+              await (parentId === undefined
+                ? this.sessionStore.appendTurns(
                     agentName,
                     session.sessionId,
                     principal,
-                    continueFrom.sequence,
-                    turns[0],
+                    stored,
                   )
                 : this.sessionStore.appendTurns(
                     agentName,
                     session.sessionId,
                     principal,
-                    turns,
-                  ),
+                    stored,
+                    { parentId },
+                  ));
+            },
             error =>
               this.logger.error(
                 `Failed to store turns of session ${session.sessionId}: ${error}`,
@@ -463,6 +572,150 @@ export class DefaultAgentService implements AgentService {
     } catch (e) {
       release();
       throw e;
+    }
+  }
+
+  /**
+   * Checks where a run starts in the conversation. A message that follows
+   * another turn than the head, and a regenerated answer, start a branch from
+   * the checkpoint recorded for that point.
+   */
+  private async planRun(input: {
+    agent: Agent;
+    agentName: string;
+    session: ChatSession;
+    principal: string;
+    newSession: boolean;
+    userMessage: string;
+    parentMessageId?: string | null;
+    regenerate?: boolean;
+    messageIds?: { user?: string; assistant?: string };
+  }): Promise<RunPlan> {
+    const { agent, session, userMessage, parentMessageId, messageIds } = input;
+    const plan: RunPlan = {
+      restart: false,
+      prompt: userMessage,
+      storesPrompt: true,
+    };
+    // A message after the head needs no look at the other branches. A taken
+    // id then fails the store's unique index, which only the client's own
+    // turns can collide with.
+    if (
+      input.newSession ||
+      (parentMessageId === undefined && !input.regenerate)
+    ) {
+      return plan;
+    }
+    const branches = await this.sessionStore.getBranches(
+      input.agentName,
+      session.sessionId,
+      input.principal,
+    );
+    const turns = branches?.turns ?? [];
+    const byId = new Map(turns.map(turn => [turn.id!, turn]));
+    for (const id of [messageIds?.user, messageIds?.assistant]) {
+      if (id !== undefined && byId.has(id)) {
+        throw new InputError(`Message id ${id} is already taken`);
+      }
+    }
+    const head = branches?.headId ?? null;
+    const resumable = async (checkpointId: string | undefined) =>
+      checkpointId !== undefined &&
+      (await agent.hasCheckpoint(session.sessionId, checkpointId));
+    const first = () => agent.getCheckpointId(session.sessionId, 'first');
+    if (input.regenerate) {
+      const asked = parentMessageId ? byId.get(parentMessageId) : undefined;
+      if (asked?.role !== 'user') {
+        throw new InputError('regenerate needs the id of a stored user turn');
+      }
+      const restart = asked.parentId === null;
+      const from = asked.checkpointId ?? (restart ? await first() : undefined);
+      if (!(await resumable(from))) {
+        throw new ConflictError('This answer can no longer be regenerated');
+      }
+      return {
+        parentId: asked.id!,
+        forkFrom: from,
+        restart,
+        prompt: asked.content,
+        storesPrompt: false,
+      };
+    }
+    if (parentMessageId === undefined || parentMessageId === head) {
+      plan.parentId = head;
+      return plan;
+    }
+    if (parentMessageId === null) {
+      const from = await first();
+      if (!(await resumable(from))) {
+        throw new ConflictError('This message can no longer be edited');
+      }
+      return { ...plan, parentId: null, forkFrom: from, restart: true };
+    }
+    const parent = byId.get(parentMessageId);
+    if (parent?.role !== 'assistant') {
+      throw new InputError(
+        'parentMessageId must be the id of a stored assistant turn',
+      );
+    }
+    // The checkpoint a user turn after the parent started at is where the
+    // model had seen the parent, answers to its tool calls included.
+    const next = turns.find(
+      turn =>
+        turn.parentId === parent.id &&
+        turn.role === 'user' &&
+        turn.checkpointId !== undefined,
+    );
+    const from =
+      next?.checkpointId ??
+      (hasUnansweredCall(parent) ? undefined : parent.checkpointId);
+    if (!(await resumable(from))) {
+      throw new ConflictError('This message can no longer be edited');
+    }
+    return { ...plan, parentId: parent.id!, forkFrom: from };
+  }
+
+  /**
+   * The checkpoint to continue the head branch from when the agent's latest
+   * checkpoint belongs to another branch, after the user switched branches.
+   */
+  private async branchToContinue(
+    agent: Agent,
+    agentName: string,
+    sessionId: string,
+    principal: string,
+  ): Promise<string | undefined> {
+    const head = await this.sessionStore.getLastTurn(
+      agentName,
+      sessionId,
+      principal,
+    );
+    const checkpointId = head?.turn.checkpointId;
+    if (
+      head?.turn.role !== 'assistant' ||
+      !checkpointId ||
+      hasUnansweredCall(head.turn)
+    ) {
+      return undefined;
+    }
+    const latest = await this.latestCheckpoint(agent, sessionId);
+    return latest &&
+      latest !== checkpointId &&
+      (await agent.hasCheckpoint(sessionId, checkpointId))
+      ? checkpointId
+      : undefined;
+  }
+
+  /** The agent's latest checkpoint of a conversation, if it can tell. */
+  private async latestCheckpoint(
+    agent: Agent,
+    sessionId: string,
+  ): Promise<string | undefined> {
+    try {
+      return await agent.getCheckpointId(sessionId, 'latest');
+    } catch (error) {
+      this.logger.warn(`Could not read the latest checkpoint: ${error}`);
+      return undefined;
     }
   }
 
@@ -749,6 +1002,89 @@ export class DefaultAgentService implements AgentService {
 
     return (
       turns && this.markLostApprovals(agentName, sessionId, turns, credentials)
+    );
+  }
+
+  async getConversationBranches(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<ConversationBranches | undefined> {
+    const { agentName, sessionId, credentials } = options;
+    const { principal } = await this.getUserEntityRef(credentials);
+    const branches = await this.sessionStore.getBranches(
+      agentName,
+      sessionId,
+      principal,
+    );
+    if (!branches) {
+      return undefined;
+    }
+    const agent = this.getKnownAgent(agentName);
+    let turns = branches.turns;
+    const head = turns.find(turn => turn.id === branches.headId);
+    if (head) {
+      const [marked] = await this.markLostApprovals(
+        agentName,
+        sessionId,
+        [head],
+        credentials,
+      );
+      turns = turns.map(turn => (turn === head ? marked : turn));
+    }
+    // A branch starts where a user turn started: editing it forks from there,
+    // and so does regenerating its answer.
+    const first = agent.canBranch()
+      ? await agent.getCheckpointId(sessionId, 'first')
+      : undefined;
+    const checked = new Map<string, boolean>();
+    const canStartAt = async (turn: ConversationTurn) => {
+      const checkpointId =
+        turn.checkpointId ?? (turn.parentId === null ? first : undefined);
+      if (!checkpointId) {
+        return false;
+      }
+      if (!checked.has(checkpointId)) {
+        checked.set(
+          checkpointId,
+          await agent.hasCheckpoint(sessionId, checkpointId),
+        );
+      }
+      return checked.get(checkpointId)!;
+    };
+    const byId = new Map(turns.map(turn => [turn.id, turn]));
+    const result: ConversationTurn[] = [];
+    for (const turn of turns) {
+      const start =
+        turn.role === 'user' ? turn : byId.get(turn.parentId ?? undefined);
+      result.push({
+        ...turn,
+        canBranch: start?.role === 'user' ? await canStartAt(start) : false,
+      });
+    }
+    return { ...branches, turns: result };
+  }
+
+  async setConversationHead(options: {
+    agentName: string;
+    sessionId: string;
+    messageId: string;
+    credentials: BackstageCredentials<
+      BackstageUserPrincipal | BackstageServicePrincipal
+    >;
+  }): Promise<void> {
+    const { agentName, sessionId, messageId, credentials } = options;
+    const { principal } = await this.getUserEntityRef(credentials);
+    this.requireOwned(
+      await this.sessionStore.setHead(
+        agentName,
+        sessionId,
+        principal,
+        messageId,
+      ),
+      sessionId,
     );
   }
 

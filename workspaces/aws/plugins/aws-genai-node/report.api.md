@@ -94,6 +94,10 @@ export interface AgentType {
       credentials: BackstageCredentials;
     },
   ): Promise<GenerateResponse>;
+  getCheckpointId?(
+    sessionId: string,
+    position: 'latest' | 'first',
+  ): Promise<string | undefined>;
   getPendingApprovals?(
     sessionId: string,
     agentActions: ActionsServiceAction[],
@@ -102,6 +106,7 @@ export interface AgentType {
       credentials: BackstageCredentials;
     },
   ): Promise<AgentPendingApproval[]>;
+  hasCheckpoint?(sessionId: string, checkpointId: string): Promise<boolean>;
   // (undocumented)
   stream(
     userMessage: string,
@@ -119,6 +124,7 @@ export interface AgentType {
       approval?: {
         interactive: boolean;
       };
+      checkpointId?: string;
     },
   ): Promise<ReadableStream<ChatEvent>>;
   suggestFollowUps?(

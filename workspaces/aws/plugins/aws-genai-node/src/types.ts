@@ -87,6 +87,12 @@ export interface AgentType {
        * run.
        */
       approval?: { interactive: boolean };
+      /**
+       * Starts the run from this checkpoint of the conversation instead of
+       * from its latest one, which forks the conversation. Ignored by an agent
+       * type without `getCheckpointId`.
+       */
+      checkpointId?: string;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 
@@ -113,6 +119,18 @@ export interface AgentType {
     peerAgentTools: PeerAgentToolInstance[],
     options: { credentials: BackstageCredentials },
   ): Promise<AgentPendingApproval[]>;
+  /**
+   * The id of a checkpoint of the conversation: the `latest` one, which is
+   * where the last run ended, or the `first` one, which is before any message.
+   * Undefined when the conversation has none. Omit it, with `hasCheckpoint`,
+   * when the agent type cannot start a run from an earlier point.
+   */
+  getCheckpointId?(
+    sessionId: string,
+    position: 'latest' | 'first',
+  ): Promise<string | undefined>;
+  /** Whether a run can still start from the checkpoint. */
+  hasCheckpoint?(sessionId: string, checkpointId: string): Promise<boolean>;
   /**
    * Proposes up to `count` prompts the user could send after an answer. Called
    * with a short deadline after the answer ended. Omit it when the agent type

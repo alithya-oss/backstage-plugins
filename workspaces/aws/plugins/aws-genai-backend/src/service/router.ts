@@ -49,6 +49,14 @@ function validateResume(
 ): ChatApprovalDecision[] | undefined {
   const hasMessage =
     typeof payload.userMessage === 'string' && payload.userMessage !== '';
+  if (payload.regenerate) {
+    if (hasMessage || payload.resume !== undefined) {
+      throw new InputError(
+        'regenerate cannot be sent with userMessage or resume',
+      );
+    }
+    return undefined;
+  }
   if (payload.resume === undefined) {
     if (!hasMessage) {
       throw new InputError('userMessage or resume is required');
@@ -91,6 +99,54 @@ function validateResume(
     ...(reason !== undefined && { reason }),
   }));
 }
+const MESSAGE_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
+/**
+ * Checks where in the conversation a chat request starts: `parentMessageId`,
+ * `regenerate` and `messageIds` are all optional, and a regenerated answer
+ * names the user turn it answers.
+ */
+function validateBranch(payload: ChatRequest) {
+  const { parentMessageId, regenerate, messageIds } = payload;
+  if (
+    parentMessageId !== undefined &&
+    parentMessageId !== null &&
+    !(typeof parentMessageId === 'string' && MESSAGE_ID.test(parentMessageId))
+  ) {
+    throw new InputError('parentMessageId must be a message id or null');
+  }
+  if (regenerate !== undefined && typeof regenerate !== 'boolean') {
+    throw new InputError('regenerate must be a boolean');
+  }
+  if (regenerate && typeof parentMessageId !== 'string') {
+    throw new InputError('regenerate needs the parentMessageId it answers');
+  }
+  if (messageIds !== undefined) {
+    const { user, assistant, ...rest } = (messageIds ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (
+      messageIds === null ||
+      typeof messageIds !== 'object' ||
+      Object.keys(rest).length > 0 ||
+      [user, assistant].some(
+        id =>
+          id !== undefined && !(typeof id === 'string' && MESSAGE_ID.test(id)),
+      ) ||
+      (user !== undefined && user === assistant)
+    ) {
+      throw new InputError(
+        'messageIds holds distinct user and assistant ids of letters, digits, and _ . : -',
+      );
+    }
+  }
+  if (
+    payload.resume !== undefined &&
+    (parentMessageId !== undefined || regenerate)
+  ) {
+    throw new InputError('resume cannot start a branch');
+  }
+}
 /**
  * @public
  */
@@ -131,6 +187,7 @@ export async function createRouter(
       response.status(400).send('features must be a string array');
       return;
     }
+    validateBranch(payload);
     const resume = validateResume(payload);
     const features = readFeatures(payload);
     const context = validateChatContext(payload.context);
@@ -314,7 +371,19 @@ export async function createRouter(
     async (request, response) => {
       const { agent, sessionId } = request.params;
       const credentials = await httpAuth.credentials(request);
-
+      if (request.query.branches === 'all') {
+        const branches = await agentService.getConversationBranches({
+          agentName: agent,
+          sessionId,
+          credentials,
+        });
+        if (!branches) {
+          response.status(404).send();
+          return;
+        }
+        response.json(branches);
+        return;
+      }
       const turns = await agentService.getConversationTurns({
         agentName: agent,
         sessionId,
@@ -368,6 +437,24 @@ export async function createRouter(
           credentials,
         });
       }
+      response.status(204).send();
+    },
+  );
+  router.put(
+    '/v1/conversations/:agent/:sessionId/head',
+    async (request, response) => {
+      const { agent, sessionId } = request.params;
+      const credentials = await httpAuth.credentials(request);
+      const { messageId } = (request.body ?? {}) as { messageId?: unknown };
+      if (typeof messageId !== 'string' || !MESSAGE_ID.test(messageId)) {
+        throw new InputError('Expected the messageId of a stored turn');
+      }
+      await agentService.setConversationHead({
+        agentName: agent,
+        sessionId,
+        messageId,
+        credentials,
+      });
       response.status(204).send();
     },
   );

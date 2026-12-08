@@ -21,6 +21,7 @@ import {
   ChatContext,
   ChatEvent,
   ChatSession,
+  ConversationBranches,
   ConversationSummary,
   ConversationTurn,
   GenerateResponse,
@@ -62,6 +63,17 @@ export interface AgentService {
       canApprove?: boolean;
       /** Whether the caller shows follow-up suggestions after an answer. */
       suggestions?: boolean;
+      /**
+       * The stored turn the message follows; omitted means the head, `null`
+       * the start of the conversation. A turn other than the head starts a
+       * new branch. Throws InputError when it is not an assistant turn of the
+       * session, ConflictError when the branch can no longer start there.
+       */
+      parentMessageId?: string | null;
+      /** Answers the user turn `parentMessageId` again, as a new branch. */
+      regenerate?: boolean;
+      /** Ids for the turns the run stores. Throws InputError when taken. */
+      messageIds?: { user?: string; assistant?: string };
     },
   ): Promise<ReadableStream<ChatEvent>>;
 
@@ -118,6 +130,25 @@ export interface AgentService {
     sessionId: string;
     credentials: BackstageCredentials;
   }): Promise<ConversationTurn[] | undefined>;
+  /**
+   * Every stored turn of a conversation, each with whether a branch can start
+   * there, or undefined when the user owns no such conversation.
+   */
+  getConversationBranches(options: {
+    agentName: string;
+    sessionId: string;
+    credentials: BackstageCredentials;
+  }): Promise<ConversationBranches | undefined>;
+  /**
+   * Moves the conversation to the branch that ends at `messageId`. Throws
+   * NotFoundError when the user owns no such conversation or turn.
+   */
+  setConversationHead(options: {
+    agentName: string;
+    sessionId: string;
+    messageId: string;
+    credentials: BackstageCredentials;
+  }): Promise<void>;
   /** The model behind the agent, from configuration. Throws NotFoundError for an unknown agent. */
   getModelStatus(agentName: string): AgentModelStatus;
   /** Probes the model service, cached for a short time. Throws NotFoundError for an unknown agent. */

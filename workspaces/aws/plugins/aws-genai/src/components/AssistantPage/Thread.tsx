@@ -28,6 +28,7 @@ import type {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { RiArrowDownLine, RiLoader4Line } from '@remixicon/react';
 import { MessageActions } from './MessageActions';
+import { BranchAction, BranchPicker, EditComposer } from './BranchControls';
 import { MarkdownText } from './MarkdownText';
 import { ReasoningPart } from './ReasoningPart';
 import { ToolTitlesContext } from './ToolCallCard';
@@ -38,10 +39,23 @@ import styles from './Thread.module.css';
 
 const UserMessage = () => (
   <MessagePrimitive.Root className={styles.userTurn}>
-    <div className={styles.userBubble}>
-      <MessagePrimitive.Parts />
+    <div className={styles.userColumn}>
+      <div className={styles.userBubble}>
+        <MessagePrimitive.Parts />
+      </div>
+      <div className={styles.userActions}>
+        <BranchPicker />
+        <BranchAction kind="edit" />
+      </div>
     </div>
   </MessagePrimitive.Root>
+);
+const UserEditComposer = () => (
+  <div className={styles.userTurn}>
+    <div className={styles.editColumn}>
+      <EditComposer />
+    </div>
+  </div>
 );
 
 /** The sources of the message, in the order they were cited. */
@@ -205,7 +219,11 @@ export const Thread = ({
                 </div>
               </ThreadPrimitive.Empty>
               <ThreadPrimitive.Messages
-                components={{ UserMessage, AssistantMessage: Assistant }}
+                components={{
+                  UserMessage,
+                  EditComposer: UserEditComposer,
+                  AssistantMessage: Assistant,
+                }}
               />
               {!isRunning && !isWaiting && <Suggestions starters={starters} />}
               {isRunning && (
