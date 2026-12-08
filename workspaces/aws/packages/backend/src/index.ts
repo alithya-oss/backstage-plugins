@@ -103,4 +103,9 @@ backend.add(
     '@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search'
   ),
 );
+backend.add(
+  import(
+    '@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search'
+  ),
+);
 backend.start();

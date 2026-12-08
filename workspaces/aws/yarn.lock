@@ -218,6 +218,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search@workspace:^, @alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search@workspace:plugins/aws-genai-backend-module-brave-search":
+  version: 0.0.0-use.local
+  resolution: "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search@workspace:plugins/aws-genai-backend-module-brave-search"
+  dependencies:
+    "@backstage/backend-plugin-api": "backstage:^"
+    "@backstage/backend-test-utils": "backstage:^"
+    "@backstage/cli": "backstage:^"
+  languageName: unknown
+  linkType: soft
+
 "@alithya-oss/backstage-plugins-aws-genai-backend@workspace:^, @alithya-oss/backstage-plugins-aws-genai-backend@workspace:plugins/aws-genai-backend":
   version: 0.0.0-use.local
   resolution: "@alithya-oss/backstage-plugins-aws-genai-backend@workspace:plugins/aws-genai-backend"
@@ -17460,6 +17470,7 @@ __metadata:
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search": "workspace:^"
+    "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search": "workspace:^"
     "@backstage-community/plugin-catalog-backend-module-annotate-scm-slug": "npm:^0.9.0"
     "@backstage/backend-defaults": "backstage:^"
     "@backstage/backend-plugin-api": "backstage:^"
