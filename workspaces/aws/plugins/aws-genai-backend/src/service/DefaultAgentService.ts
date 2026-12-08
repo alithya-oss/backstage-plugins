@@ -81,6 +81,7 @@ import { builtInSourceExtractors, extractSources } from './sources';
 import { validateRunRequest } from './run/validateRunRequest';
 import { RunLock } from './run/RunLock';
 import { RunPlanner } from './run/RunPlanner';
+import { startAgentRun } from './run/startAgentRun';
 import { pendingApprovalIds, withApprovalStates } from './run/approvalStates';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
@@ -286,15 +287,7 @@ export class DefaultAgentService implements AgentService {
         agent: agentName,
         sessionId: session.sessionId,
       };
-      const {
-        interactive,
-        branch: plan,
-        prompt,
-        approved,
-        decisions,
-        continueFrom,
-        startCheckpoint,
-      } = await this.planner.plan({
+      const runPlan = await this.planner.plan({
         agent,
         agentName,
         session,
@@ -314,29 +307,28 @@ export class DefaultAgentService implements AgentService {
         searchScope,
         auditContext,
       });
-      // Shown to the model for this run only. Turns and titles keep the raw
-      // user message.
-      const runContext =
-        !resume && context && this.resolveContext
-          ? await this.resolveContext(context, credentials)
-          : undefined;
-      const agentStream = await agent.stream(
-        resume ? '' : prompt,
-        session.sessionId,
-        newSession || plan?.restart === true,
-        this.getPeerAgentTools(),
-        {
-          userEntityRef,
-          credentials,
-          signal,
-          ...(plan?.forkFrom && { checkpointId: plan.forkFrom }),
-          ...(interactive && { approval: { interactive } }),
-          ...(decisions && { resume: decisions }),
-          ...(runContext !== undefined && { runContext }),
-          ...(enabledActions !== undefined && { enabledActions }),
-          ...(searchScope && { searchScope }),
-        },
-      );
+      const {
+        branch: plan,
+        prompt,
+        approved,
+        continueFrom,
+        startCheckpoint,
+      } = runPlan;
+      const agentStream = await startAgentRun({
+        agent,
+        sessionId: session.sessionId,
+        newSession,
+        plan: runPlan,
+        resuming: Boolean(resume),
+        peerTools: this.getPeerAgentTools(),
+        userEntityRef,
+        credentials,
+        signal,
+        context,
+        resolveContext: this.resolveContext,
+        enabledActions,
+        searchScope,
+      });
       // Sources are read from the full outputs, before they are cut.
       let actionIds: Promise<Map<string, string>> | undefined;
       const withSources = extractSources(agentStream, {
