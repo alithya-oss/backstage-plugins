@@ -1,5 +1,11 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.10.1
+
+### Patch Changes
+
+- 41c780b: Internal restructuring of how a chat run is started and recorded. Chat behavior, the API and the stored conversations are unchanged.
+
 ## 0.10.0
 
 ### Minor Changes
