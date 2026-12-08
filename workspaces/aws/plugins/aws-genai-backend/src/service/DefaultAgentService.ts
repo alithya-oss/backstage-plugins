@@ -240,8 +240,6 @@ export class DefaultAgentService implements AgentService {
       regenerate,
       messageIds,
     } = options;
-    let newSession = false;
-    let session: ChatSession;
     const { principal, userEntityRef } = await this.getUserEntityRef(
       credentials,
     );
@@ -254,25 +252,11 @@ export class DefaultAgentService implements AgentService {
       messageIds,
       principalType: credentials.principal.type,
     });
-    if (!sessionId) {
-      session = await this.makeSession(agentName, principal, false);
-      newSession = true;
-    } else {
-      const sessionResult = await this.getSession(
-        agentName,
-        principal,
-        sessionId,
-      );
-      if (!sessionResult) {
-        throw new NotFoundError(
-          `Session ${sessionId} not found for agent ${agentName}`,
-        );
-      }
-      if (sessionResult.ended) {
-        throw new ConflictError(`Session ${sessionId} has ended`);
-      }
-      session = sessionResult;
-    }
+    const { session, newSession } = await this.openSession(
+      agentName,
+      principal,
+      sessionId,
+    );
     const release = this.runLock.acquire(session.sessionId);
     try {
       const storesTurns = credentials.principal.type === 'user';
@@ -757,6 +741,32 @@ export class DefaultAgentService implements AgentService {
     });
   }
 
+  /**
+   * The conversation a run goes into: a new one without a session id, or the
+   * caller's open conversation.
+   */
+  private async openSession(
+    agentName: string,
+    principal: string,
+    sessionId: string | undefined,
+  ): Promise<{ session: ChatSession; newSession: boolean }> {
+    if (!sessionId) {
+      return {
+        session: await this.makeSession(agentName, principal, false),
+        newSession: true,
+      };
+    }
+    const session = await this.getSession(agentName, principal, sessionId);
+    if (!session) {
+      throw new NotFoundError(
+        `Session ${sessionId} not found for agent ${agentName}`,
+      );
+    }
+    if (session.ended) {
+      throw new ConflictError(`Session ${sessionId} has ended`);
+    }
+    return { session, newSession: false };
+  }
   private getSession(agent: string, principal: string, sessionId: string) {
     this.logger.info(`Generated session ${sessionId}`);
 
