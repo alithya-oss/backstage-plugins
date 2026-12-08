@@ -28,6 +28,7 @@
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search": "workspace:^",
+    "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search": "workspace:^",
     "@backstage-community/plugin-catalog-backend-module-annotate-scm-slug": "^0.9.0",
     "@backstage/backend-defaults": "backstage:^",
     "@backstage/backend-plugin-api": "backstage:^",
