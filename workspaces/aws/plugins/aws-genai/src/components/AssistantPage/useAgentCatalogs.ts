@@ -86,6 +86,12 @@ export function useAgentTools(
   return useCatalog(() => api.getAgentTools(agent), agent);
 }
 
+/** The prompts the agent offers before a conversation has begun. */
+export function useAgentSuggestions(agent: string): CatalogState<string> {
+  const api = useApi(agentApiRef);
+  return useCatalog(async () => api.getAgentSuggestions(agent), agent);
+}
+
 /** The search indexes a run of the agent may reach. */
 export function useSearchIndexes(
   agent: string,

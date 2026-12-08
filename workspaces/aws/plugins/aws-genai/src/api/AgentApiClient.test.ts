@@ -161,6 +161,8 @@ describe('AgentApiClient', () => {
     const fetch = jest.fn().mockImplementation(async (url: string) => {
       if (url.endsWith('/agents/general/tools'))
         return json({ tools: [{ name: 'a', title: 'A' }] });
+      if (url.endsWith('/agents/general/suggestions'))
+        return json({ suggestions: ['Hi'] });
       if (url.endsWith('/search-indexes'))
         return json({ indexes: [{ type: 't', title: 'T', covered: true }] });
       if (url.endsWith('/conversations/general?limit=5'))
@@ -177,6 +179,7 @@ describe('AgentApiClient', () => {
       { name: 'a', title: 'A' },
     ]);
     expect(await client.getSearchIndexes('general')).toHaveLength(1);
+    expect(await client.getAgentSuggestions('general')).toEqual(['Hi']);
     expect(await client.getConversations('general', { limit: 5 })).toHaveLength(
       1,
     );

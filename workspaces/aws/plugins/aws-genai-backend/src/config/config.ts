@@ -158,6 +158,51 @@ export function readAgentConfig(
   };
 }
 
+/** Most static suggestions an agent can offer. */
+export const MAX_SUGGESTIONS = 6;
+/** Longest static suggestion, in characters. */
+export const MAX_SUGGESTION_LENGTH = 200;
+
+/** What an agent offers as prompts to continue with. */
+export interface AgentSuggestionsConfig {
+  /** Prompts shown before the conversation has begun. */
+  suggestions: string[];
+  /** Whether a short extra model call proposes follow-ups after an answer. */
+  followUps: { enabled: boolean; model?: string };
+}
+
+/**
+ * Reads `suggestions` and `followUps` of an agent. Throws on more than
+ * {@link MAX_SUGGESTIONS} suggestions, or one that is blank or longer than
+ * {@link MAX_SUGGESTION_LENGTH} characters.
+ */
+export function readAgentSuggestions(
+  config: Config | undefined,
+): AgentSuggestionsConfig {
+  const suggestions = config?.getOptionalStringArray('suggestions') ?? [];
+  if (suggestions.length > MAX_SUGGESTIONS) {
+    throw new Error(
+      `suggestions of an agent must hold at most ${MAX_SUGGESTIONS} entries`,
+    );
+  }
+  for (const suggestion of suggestions) {
+    if (!suggestion.trim() || suggestion.length > MAX_SUGGESTION_LENGTH) {
+      throw new Error(
+        `suggestions of an agent must be between 1 and ${MAX_SUGGESTION_LENGTH} characters`,
+      );
+    }
+  }
+  const followUps = config?.getOptionalConfig('followUps');
+  const model = followUps?.getOptionalString('model');
+  return {
+    suggestions,
+    followUps: {
+      enabled: followUps?.getOptionalBoolean('enabled') ?? false,
+      ...(model && { model }),
+    },
+  };
+}
+
 function readActionFilter(config: Config): AgentActionFilter {
   const attributes = config.getOptionalConfig('attributes');
   const readOnly = attributes?.getOptionalBoolean('readOnly');

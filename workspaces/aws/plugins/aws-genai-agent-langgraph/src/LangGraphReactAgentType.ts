@@ -77,6 +77,8 @@ import {
 } from '@backstage/backend-plugin-api/alpha';
 
 const MODEL_CHECK_TIMEOUT_MS = 5000;
+const FOLLOW_UP_MAX_TOKENS = 200;
+const FOLLOW_UP_MAX_REPLY_CHARS = 4000;
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 /**
  * Reduces a URL to its origin and path, dropping user information, query and
@@ -90,8 +92,36 @@ function sanitizeBaseUrl(raw: string): string | undefined {
     return undefined;
   }
 }
+/** Reads the follow-ups out of the model's answer: a JSON array, or one per line. */
+export function parseFollowUps(content: unknown, count: number): string[] {
+  const text = Array.isArray(content)
+    ? content
+        .map(block => (typeof block === 'string' ? block : block?.text ?? ''))
+        .join('')
+    : String(content ?? '');
+  let items: unknown[] | undefined;
+  const array = text.match(/\[[\s\S]*\]/)?.[0];
+  if (array) {
+    try {
+      const parsed = JSON.parse(array);
+      items = Array.isArray(parsed) ? parsed : undefined;
+    } catch {
+      items = undefined;
+    }
+  }
+  items ??= text
+    .split('\n')
+    .map(line => line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, ''));
+  return items
+    .filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim())
+    .filter(item => item.length > 0)
+    .slice(0, count);
+}
+
 export class LangGraphReactAgentType implements AgentType {
   private readonly prompt?: string;
+  private readonly followUpModel: (model?: string) => BaseChatModel;
 
   public constructor(
     private readonly llm: BaseChatModel,
@@ -102,9 +132,13 @@ export class LangGraphReactAgentType implements AgentType {
     private readonly sharedConfig: SharedLangGraphAgentConfig,
     options: {
       prompt?: string;
+      /** Builds the model of the follow-up call. Defaults to a light copy of the agent's model. */
+      followUpModel?: (model?: string) => BaseChatModel;
     },
   ) {
     this.prompt = options.prompt;
+    this.followUpModel =
+      options.followUpModel ?? (model => this.createFollowUpModel(model));
   }
 
   static async fromConfig(
@@ -275,6 +309,62 @@ export class LangGraphReactAgentType implements AgentType {
       temperature: config.temperature,
       topP: config.topP,
     });
+  }
+
+  /**
+   * A copy of the agent's model for the follow-up call: same provider, no
+   * reasoning, a short answer, optionally another model of that provider.
+   */
+  private createFollowUpModel(model?: string): BaseChatModel {
+    const {
+      bedrock,
+      openai,
+      ollama,
+      reasoning: _reasoning,
+      ...rest
+    } = this.langGraphAgentConfig;
+    const config: LangGraphAgentConfig = {
+      ...rest,
+      maxTokens: FOLLOW_UP_MAX_TOKENS,
+      ...(bedrock && {
+        bedrock: { ...bedrock, modelId: model ?? bedrock.modelId },
+      }),
+      ...(openai && {
+        openai: { ...openai, modelName: model ?? openai.modelName },
+      }),
+      ...(ollama && { ollama: { ...ollama, model: model ?? ollama.model } }),
+    };
+    const logger = { info: () => {} } as unknown as LoggerService;
+    if (config.bedrock) {
+      return LangGraphReactAgentType.createBedrockModel(config);
+    }
+    if (config.openai) {
+      return LangGraphReactAgentType.createOpenAIModel(config, logger);
+    }
+    return LangGraphReactAgentType.createOllamaModel(config, logger);
+  }
+
+  public async suggestFollowUps(
+    input: { userMessage: string; reply: string },
+    options: { model?: string; count: number; signal: AbortSignal },
+  ): Promise<string[]> {
+    const answer = await this.followUpModel(options.model).invoke(
+      [
+        new SystemMessage(
+          `Propose up to ${options.count} short follow-up questions the user could ask next. ` +
+            'Reply with a JSON array of strings and nothing else. ' +
+            'Write them in the language of the user.',
+        ),
+        new HumanMessage(
+          `User:\n${input.userMessage}\n\nAssistant:\n${input.reply.slice(
+            0,
+            FOLLOW_UP_MAX_REPLY_CHARS,
+          )}`,
+        ),
+      ],
+      { signal: options.signal },
+    );
+    return parseFollowUps(answer.content, options.count);
   }
 
   public describeModel(): AgentModelStatus {

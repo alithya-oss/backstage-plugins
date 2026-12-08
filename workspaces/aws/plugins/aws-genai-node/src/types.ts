@@ -114,6 +114,15 @@ export interface AgentType {
     options: { credentials: BackstageCredentials },
   ): Promise<AgentPendingApproval[]>;
   /**
+   * Proposes up to `count` prompts the user could send after an answer. Called
+   * with a short deadline after the answer ended. Omit it when the agent type
+   * cannot make the extra model call.
+   */
+  suggestFollowUps?(
+    input: { userMessage: string; reply: string },
+    options: { model?: string; count: number; signal: AbortSignal },
+  ): Promise<string[]>;
+  /**
    * Describes the model behind the agent, from configuration alone and without
    * credentials. Omit it when the agent type has no single model to describe.
    */

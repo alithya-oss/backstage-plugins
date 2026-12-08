@@ -58,6 +58,8 @@ export interface AgentApi {
   /** The tools the agent may use, as reported by the backend. */
   getAgentTools(agent: string): Promise<AgentToolDescriptor[]>;
 
+  /** The prompts the agent offers before a conversation has begun. */
+  getAgentSuggestions(agent: string): Promise<string[]>;
   /** The search indexes a run of the agent may reach. */
   getSearchIndexes(agent: string): Promise<SearchIndexDescriptor[]>;
 

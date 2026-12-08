@@ -462,3 +462,30 @@ describe('older clients', () => {
     expect(session.body).toEqual({ sessionId: 's1' });
   });
 });
+
+describe('GET /v1/agents/:agent/suggestions', () => {
+  const agentService = {
+    getAgent: (name: string) =>
+      name === 'known'
+        ? { getSuggestions: () => ['What can you do?'] }
+        : undefined,
+  } as unknown as AgentService;
+
+  it('lists the static suggestions of a known agent and rejects an unknown one', async () => {
+    const router = await createRouter({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      agentService,
+      mcpService: {} as any,
+      httpAuth: mockServices.httpAuth(),
+    });
+    const app = express().use(router);
+
+    const known = await request(app).get('/v1/agents/known/suggestions');
+    const unknown = await request(app).get('/v1/agents/unknown/suggestions');
+
+    expect(known.status).toBe(200);
+    expect(known.body).toEqual({ suggestions: ['What can you do?'] });
+    expect(unknown.status).toBe(404);
+  });
+});

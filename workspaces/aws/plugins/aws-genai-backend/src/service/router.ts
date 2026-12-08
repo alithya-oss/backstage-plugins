@@ -157,6 +157,7 @@ export async function createRouter(
       ...(context && { context }),
       ...(resume && { resume }),
       ...(features.has('approvals') && { canApprove: true }),
+      ...(features.has('suggestions') && { suggestions: true }),
       credentials,
       signal: abortController.signal,
     });
@@ -383,6 +384,20 @@ export async function createRouter(
       response.status(204).send();
     },
   );
+  router.get('/v1/agents/:agent/suggestions', async (request, response) => {
+    await httpAuth.credentials(request);
+
+    const agent = agentService.getAgent(request.params.agent);
+    if (!agent) {
+      response
+        .status(404)
+        .json({ error: `Agent ${request.params.agent} not found` });
+      return;
+    }
+
+    response.json({ suggestions: agent.getSuggestions() });
+  });
+
   router.get('/v1/agents/:agent/model', async (request, response) => {
     await httpAuth.credentials(request);
     response.json({ model: agentService.getModelStatus(request.params.agent) });

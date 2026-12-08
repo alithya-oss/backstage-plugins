@@ -60,6 +60,8 @@ export interface AgentService {
       resume?: ChatApprovalDecision[];
       /** Whether the caller can show approval requests to a user. */
       canApprove?: boolean;
+      /** Whether the caller shows follow-up suggestions after an answer. */
+      suggestions?: boolean;
     },
   ): Promise<ReadableStream<ChatEvent>>;
 
