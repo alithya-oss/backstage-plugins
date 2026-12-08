@@ -82,6 +82,7 @@ import {
   PeerAgentTool,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
 import { builtInSourceExtractors, extractSources } from './sources';
+import { validateRunRequest } from './run/validateRunRequest';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
 /** Times a superseded approval is rejected again because the model asked for another. */
@@ -304,25 +305,20 @@ export class DefaultAgentService implements AgentService {
       regenerate,
       messageIds,
     } = options;
-    const branching = parentMessageId !== undefined || regenerate === true;
     let newSession = false;
     let session: ChatSession;
     const { principal, userEntityRef } = await this.getUserEntityRef(
       credentials,
     );
     const agent = this.getActualAgent(options.agentName);
-    if (resume && !sessionId) {
-      throw new InputError('Approvals can only be given on a conversation');
-    }
-    if (resume && (branching || messageIds)) {
-      throw new InputError('Approvals cannot start a branch');
-    }
-    if (!sessionId && (typeof parentMessageId === 'string' || regenerate)) {
-      throw new InputError('A branch can only start on a conversation');
-    }
-    if (branching && credentials.principal.type !== 'user') {
-      throw new InputError('Only a signed-in user can start a branch');
-    }
+    validateRunRequest({
+      sessionId,
+      resume,
+      parentMessageId,
+      regenerate,
+      messageIds,
+      principalType: credentials.principal.type,
+    });
     if (!sessionId) {
       session = await this.makeSession(agentName, principal, false);
       newSession = true;
