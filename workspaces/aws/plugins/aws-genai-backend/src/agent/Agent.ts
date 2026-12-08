@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { SearchIndexConfig } from '../config/config';
+import {
+  AgentSuggestionsConfig,
+  readAgentSuggestions,
+  SearchIndexConfig,
+} from '../config/config';
 import { applySearchIndexScope } from '../search';
 import { Toolkit } from '../tools/Toolkit';
 import { selectActions } from '../tools/actionFilter';
@@ -54,6 +58,7 @@ export interface SearchScope {
 
 export class Agent {
   private readonly warned = new Set<string>();
+  private suggestionsConfig?: AgentSuggestionsConfig;
 
   constructor(
     private readonly agentConfig: AgentConfig,
@@ -91,7 +96,10 @@ export class Agent {
 
     const agentType = await agentTypeFactory.create(agentConfig, tools);
 
-    return new Agent(agentConfig, agentType, logger, actions);
+    const agent = new Agent(agentConfig, agentType, logger, actions);
+    // A misconfigured agent fails at startup, not at its first request.
+    agent.getSuggestions();
+    return agent;
   }
 
   public getName() {
@@ -106,6 +114,38 @@ export class Agent {
   ): Promise<string[]> {
     const granted = await this.getGrantedActions(credentials);
     return granted.flatMap(action => [action.id, action.name]);
+  }
+
+  /** The prompts offered before a conversation has begun. */
+  public getSuggestions(): string[] {
+    this.suggestionsConfig ??= readAgentSuggestions(this.agentConfig.config);
+    return [...this.suggestionsConfig.suggestions];
+  }
+
+  /**
+   * Whether follow-ups after an answer are enabled and the agent type can
+   * propose them.
+   */
+  public hasFollowUps(): boolean {
+    this.getSuggestions();
+    return (
+      this.suggestionsConfig!.followUps.enabled &&
+      this.agentType.suggestFollowUps !== undefined
+    );
+  }
+
+  /** Proposes follow-up prompts for an answer, or none when disabled. */
+  public async suggestFollowUps(
+    input: { userMessage: string; reply: string },
+    options: { count: number; signal: AbortSignal },
+  ): Promise<string[]> {
+    if (!this.hasFollowUps()) {
+      return [];
+    }
+    return this.agentType.suggestFollowUps!(input, {
+      ...options,
+      model: this.suggestionsConfig!.followUps.model,
+    });
   }
 
   public getDescription() {

@@ -40,6 +40,7 @@ const FEATURES: ChatFeature[] = [
   'reasoning',
   'approvals',
   'sources',
+  'suggestions',
   'done',
 ];
 
@@ -188,6 +189,8 @@ export interface UseAssistantThreadOptions {
   enabledActions?: string[];
   /** Search indexes currently enabled; omitted means "all configured". */
   enabledSearchIndexes?: string[];
+  /** Prompts offered while the conversation is empty. */
+  suggestions?: string[];
   /** Whether a stored conversation is being fetched. */
   isLoading?: boolean;
   /**
@@ -231,6 +234,8 @@ export function useAssistantThread(
   const [sessionId, setSessionIdState] = useState<string | undefined>();
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<AssistantThreadError | undefined>();
+  /** What the agent proposed after its last answer. */
+  const [followUps, setFollowUps] = useState<string[]>([]);
 
   const turnsRef = useRef<AssistantTurn[]>([]);
   const sessionIdRef = useRef<string | undefined>(undefined);
@@ -281,6 +286,7 @@ export function useAssistantThread(
       runRef.current = controller;
       setIsRunning(true);
       setError(undefined);
+      setFollowUps([]);
 
       const resuming = 'resume' in input;
       const pausedTurn = resuming
@@ -468,6 +474,8 @@ export function useAssistantThread(
                     ],
                   },
             );
+          } else if (event.type === 'SuggestionsEvent') {
+            setFollowUps(event.suggestions);
           } else if (event.type === 'DoneEvent') {
             finish = event.finishReason;
           } else if (event.type === 'ErrorEvent') {
@@ -671,6 +679,7 @@ export function useAssistantThread(
       decisionsRef.current.clear();
       setIsRunning(false);
       setError(undefined);
+      setFollowUps([]);
       sessionIdRef.current = nextSessionId;
       setSessionIdState(nextSessionId);
       commit(nextTurns);
@@ -689,6 +698,14 @@ export function useAssistantThread(
   // discarded. No onAddToolResult and no adapters.threadList, and
   // unstable_enableToolInvocations stays false.
   const awaitingApproval = isPaused(turns[turns.length - 1]);
+  const staticSuggestions = options.suggestions;
+  const suggestions = useMemo(
+    () =>
+      (turns.length === 0 ? staticSuggestions ?? [] : followUps).map(
+        prompt => ({ prompt }),
+      ),
+    [turns.length, staticSuggestions, followUps],
+  );
   const adapter = useMemo<ExternalStoreAdapter<AssistantTurn>>(
     () => ({
       messages: turns,
@@ -697,6 +714,7 @@ export function useAssistantThread(
       // and the composer does not take a message meanwhile.
       isRunning: isRunning || awaitingApproval,
       isLoading,
+      suggestions,
       onNew,
       setMessages,
       onCancel,
@@ -704,6 +722,7 @@ export function useAssistantThread(
     }),
     [
       turns,
+      suggestions,
       isRunning,
       awaitingApproval,
       isLoading,

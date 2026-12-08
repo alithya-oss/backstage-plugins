@@ -15,7 +15,7 @@ are shown. See the [Chat modal documentation](../../docs/genai/chat-modal.md).
 ## Streaming
 
 `POST /v1/chat` takes an optional `features` list (`toolResults`, `reasoning`,
-`approvals`, `sources`, `done`) naming the optional events the client understands; the stream carries
+`approvals`, `sources`, `suggestions`, `done`) naming the optional events the client understands; the stream carries
 nothing else, so older clients are unaffected. Unknown names are ignored. The
 stream sends a keep-alive comment every 15 seconds. A second run on a
 conversation that has one in flight is refused with 409. Tool results are cut
@@ -46,6 +46,15 @@ answer. Built-in extractors cover TechDocs and the catalog. Add more with
 `genaiSourceExtractorsExtensionPoint` from the node package. An extractor that
 throws is logged at `warn` and finds nothing. See
 [Sources](../../docs/genai/actions-and-tools.md#sources).
+
+## Suggestions
+
+An agent can set `suggestions` (at most 6, 200 characters each), served by
+`GET /v1/agents/:agent/suggestions`, and `followUps: { enabled, model? }`. With
+it, `POST /v1/chat` sends a `SuggestionsEvent` of up to three prompts after the
+answer when the client asks for the `suggestions` feature. The extra model call
+runs after the answer, is dropped after 5 seconds and its failure is only logged
+at `debug`. See [Suggestions](../../docs/genai/assistant-page.md#suggestions).
 
 ## Assistant page routes
 
