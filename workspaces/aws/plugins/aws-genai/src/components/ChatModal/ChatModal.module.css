@@ -17,12 +17,11 @@
   .spacer {
     flex: 1 1 auto;
   }
-  .model {
-    flex: 1 0 100%;
-  }
-  .modelSummary {
-    cursor: pointer;
-    color: var(--bui-fg-secondary);
+  .title {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--bui-space-2);
+    align-items: center;
   }
   .chips {
     display: flex;

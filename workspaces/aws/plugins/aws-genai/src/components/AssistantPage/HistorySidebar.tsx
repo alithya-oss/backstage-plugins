@@ -14,20 +14,15 @@
  * limitations under the License.
  */
 import { useMemo, useState } from 'react';
-import { SearchField, Select, Text, TextField } from '@backstage/ui';
+import { SearchField, Select, Text } from '@backstage/ui';
 import type { ConversationSummary } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { ConversationHistory } from './ConversationHistory';
 import { filterConversations } from './filterConversations';
-import { ModelSelector } from './ModelSelector';
 import { Loading, Unavailable } from './notices';
-import type { CatalogState, ModelStatusState } from './useAgentCatalogs';
+import type { CatalogState } from './useAgentCatalogs';
 import styles from './HistorySidebar.module.css';
 /** Props of {@link HistorySidebar}. */
 export interface HistorySidebarProps {
-  /** Name of the agent, shown in the read-only Agent field. */
-  agentName: string;
-  /** Status of the agent's model, shown in the Model field. */
-  model: ModelStatusState;
   conversations: CatalogState<ConversationSummary>;
   /** Id of the conversation the page currently continues. */
   activeSessionId: string | undefined;
@@ -46,8 +41,8 @@ const SHOW_OPTIONS = [
 ];
 
 /**
- * The filter column of the page, laid out like the Software Catalog's: the
- * read-only Agent and Model fields, a search field and a Show filter, then the
+ * The filter column of the page, laid out like the Software Catalog's: a
+ * search field and a Show filter, then the
  * conversations grouped by recency in grey boxes. Presentational on purpose;
  * the page owns the state.
  */
@@ -62,13 +57,6 @@ export const HistorySidebar = (props: HistorySidebarProps) => {
   const isFiltering = query.trim() !== '' || pinnedOnly;
   return (
     <nav className={styles.sidebar} aria-label="Conversations">
-      <TextField
-        label="Agent"
-        size="medium"
-        isReadOnly
-        value={props.agentName}
-      />
-      <ModelSelector model={props.model} />
       <SearchField
         label="Search"
         aria-label="Search conversations by title"

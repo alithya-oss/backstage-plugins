@@ -21,7 +21,7 @@ import { RiAddLine, RiExternalLinkLine } from '@remixicon/react';
 import { useNavigate } from 'react-router-dom';
 import type { ChatContext } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { Composer } from '../AssistantPage/Composer';
-import { ModelStatusCard } from '../AssistantPage/ModelStatusCard';
+import { ModelStatusChip } from '../AssistantPage/ModelStatusChip';
 import { RunErrorBanner } from '../AssistantPage/RunErrorBanner';
 import { Thread } from '../AssistantPage/Thread';
 import { useAssistantChat } from '../AssistantPage/useAssistantChat';
@@ -42,8 +42,8 @@ export interface ChatModalProps {
   onRunningChange?: (isRunning: boolean) => void;
 }
 /**
- * The assistant in a dialog: the conversation, the composer, the model status
- * and the context chip of the Assistant page, without the history column. The
+ * The assistant in a dialog: the conversation, the composer with its model
+ * selector and the context chip of the Assistant page, without the history column. The
  * conversation lives above the dialog, so it keeps running while the dialog is
  * closed and the same component stays mounted.
  */
@@ -82,7 +82,12 @@ export const ChatModal = ({
       width={isNarrow ? '100vw' : 760}
       height={isNarrow ? '100vh' : '80vh'}
     >
-      <DialogHeader>Ask the assistant</DialogHeader>
+      <DialogHeader>
+        <span className={styles.title}>
+          Ask the assistant
+          <ModelStatusChip model={chat.model} />
+        </span>
+      </DialogHeader>
       <DialogBody>
         <AssistantRuntimeProvider runtime={chat.runtime}>
           <div className={styles.content}>
@@ -108,10 +113,6 @@ export const ChatModal = ({
               >
                 New chat
               </Button>
-              <details className={styles.model}>
-                <summary className={styles.modelSummary}>Model status</summary>
-                <ModelStatusCard model={chat.model} />
-              </details>
             </div>
             {activeContext && (
               <div className={styles.chips}>

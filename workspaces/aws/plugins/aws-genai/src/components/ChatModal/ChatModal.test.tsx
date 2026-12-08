@@ -55,6 +55,9 @@ describe('AgentChatModal', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Conversations')).not.toBeInTheDocument();
     expect(screen.getByText('Agent: general')).toBeInTheDocument();
+    expect(await screen.findByText('Configured')).toBeInTheDocument();
+    expect(screen.queryByText('Model status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Model' })).toBeInTheDocument();
     await user.click(
       await screen.findByText('Give me an overview of these entities.'),
     );
