@@ -40,12 +40,17 @@
     min-height: 30rem;
   }
   .cardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bui-space-2);
     flex: 0 0 auto;
     padding: var(--bui-space-1) 0 var(--bui-space-3);
     border-bottom: 1px solid var(--bui-border-1);
   }
   .cardHeader > h3 {
     margin: 0;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

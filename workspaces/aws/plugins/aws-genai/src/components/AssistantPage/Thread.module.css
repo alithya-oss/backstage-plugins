@@ -101,6 +101,11 @@
     }
   }
 
+  .actions {
+    display: flex;
+    gap: var(--bui-space-1);
+    margin-top: var(--bui-space-1);
+  }
   .interrupted {
     display: block;
     margin-top: var(--bui-space-2);

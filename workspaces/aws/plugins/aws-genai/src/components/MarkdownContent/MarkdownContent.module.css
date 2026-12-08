@@ -94,9 +94,23 @@
     background-color: transparent;
   }
 
+  .markdown .codeBlock {
+    position: relative;
+  }
+  .markdown .codeBlock pre {
+    margin: var(--bui-space-3) 0;
+    padding-right: var(--bui-space-10, 2.5rem);
+  }
+  .markdown .copyCode {
+    position: absolute;
+    top: var(--bui-space-2);
+    right: var(--bui-space-2);
+  }
   .markdown table {
     margin: var(--bui-space-3) 0;
-    width: 100%;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
   }
 
@@ -120,5 +134,76 @@
 
   .markdown img {
     max-width: 100%;
+  }
+  .markdown {
+    --code-comment: #6a737d;
+    --code-keyword: #b3261e;
+    --code-string: #0b6e4f;
+    --code-number: #8250df;
+    --code-title: #0550ae;
+    --code-attr: #953800;
+    --code-addition: #1a7f37;
+    --code-deletion: #cf222e;
+  }
+  [data-theme-mode='dark'] .markdown {
+    --code-comment: #8b949e;
+    --code-keyword: #ff7b72;
+    --code-string: #a5d6ff;
+    --code-number: #d2a8ff;
+    --code-title: #79c0ff;
+    --code-attr: #ffa657;
+    --code-addition: #7ee787;
+    --code-deletion: #ffa198;
+  }
+  .markdown :global(.hljs-comment),
+  .markdown :global(.hljs-quote) {
+    color: var(--code-comment);
+    font-style: italic;
+  }
+  .markdown :global(.hljs-keyword),
+  .markdown :global(.hljs-selector-tag),
+  .markdown :global(.hljs-literal),
+  .markdown :global(.hljs-doctag),
+  .markdown :global(.hljs-meta-keyword) {
+    color: var(--code-keyword);
+  }
+  .markdown :global(.hljs-string),
+  .markdown :global(.hljs-regexp),
+  .markdown :global(.hljs-meta-string),
+  .markdown :global(.hljs-symbol),
+  .markdown :global(.hljs-bullet) {
+    color: var(--code-string);
+  }
+  .markdown :global(.hljs-number),
+  .markdown :global(.hljs-link) {
+    color: var(--code-number);
+  }
+  .markdown :global(.hljs-title),
+  .markdown :global(.hljs-section),
+  .markdown :global(.hljs-built_in),
+  .markdown :global(.hljs-type),
+  .markdown :global(.hljs-class) {
+    color: var(--code-title);
+  }
+  .markdown :global(.hljs-attr),
+  .markdown :global(.hljs-attribute),
+  .markdown :global(.hljs-variable),
+  .markdown :global(.hljs-template-variable),
+  .markdown :global(.hljs-params),
+  .markdown :global(.hljs-meta),
+  .markdown :global(.hljs-name) {
+    color: var(--code-attr);
+  }
+  .markdown :global(.hljs-addition) {
+    color: var(--code-addition);
+  }
+  .markdown :global(.hljs-deletion) {
+    color: var(--code-deletion);
+  }
+  .markdown :global(.hljs-emphasis) {
+    font-style: italic;
+  }
+  .markdown :global(.hljs-strong) {
+    font-weight: var(--bui-font-weight-bold);
   }
 }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   MessagePrimitive,
   ThreadPrimitive,
@@ -22,6 +22,7 @@ import {
 } from '@assistant-ui/react';
 import { Text } from '@backstage/ui';
 import { RiArrowDownLine, RiLoader4Line } from '@remixicon/react';
+import { MessageActions } from './MessageActions';
 import { MarkdownText } from './MarkdownText';
 import { ToolCallCard } from './ToolCallCard';
 import styles from './Thread.module.css';
@@ -34,7 +35,7 @@ const UserMessage = () => (
   </MessagePrimitive.Root>
 );
 
-const AssistantMessage = () => {
+const AssistantMessage = ({ title }: { title: string }) => {
   const isInterrupted = useAuiState(
     state =>
       state.message.status?.type === 'incomplete' &&
@@ -54,6 +55,7 @@ const AssistantMessage = () => {
           Interrupted: this reply is incomplete.
         </Text>
       )}
+      <MessageActions title={title} />
     </MessagePrimitive.Root>
   );
 };
@@ -64,7 +66,18 @@ const AssistantMessage = () => {
  * in a centered column, an indication while a run is in flight and a button
  * that scrolls back down.
  */
-export const Thread = ({ footer }: { footer?: ReactNode }) => {
+export const Thread = ({
+  footer,
+  title,
+}: {
+  footer?: ReactNode;
+  /** Conversation title, used to name downloaded answers. */
+  title: string;
+}) => {
+  const Assistant = useMemo(
+    () => () => <AssistantMessage title={title} />,
+    [title],
+  );
   const isRunning = useAuiState(state => state.thread.isRunning);
 
   return (
@@ -82,7 +95,7 @@ export const Thread = ({ footer }: { footer?: ReactNode }) => {
             </div>
           </ThreadPrimitive.Empty>
           <ThreadPrimitive.Messages
-            components={{ UserMessage, AssistantMessage }}
+            components={{ UserMessage, AssistantMessage: Assistant }}
           />
           {isRunning && (
             <div className={styles.running} role="status">
