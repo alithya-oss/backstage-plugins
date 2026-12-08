@@ -61,12 +61,9 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { SessionStore } from '../database';
 import { ConflictError, NotFoundError } from '@backstage/errors';
-import { withFollowUps } from './followUps';
-import { recordTurns } from './recordTurns';
 import {
   DEFAULT_MAX_REASONING_CHARS,
   DEFAULT_MAX_TOOL_OUTPUT_BYTES,
-  onSettled,
 } from './limits';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
@@ -82,6 +79,7 @@ import { RunLock } from './run/RunLock';
 import { RunPlanner } from './run/RunPlanner';
 import { startAgentRun } from './run/startAgentRun';
 import { decorateRunStream } from './run/decorateRunStream';
+import { finishRun } from './run/finishRun';
 import { pendingApprovalIds, withApprovalStates } from './run/approvalStates';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
@@ -307,7 +305,6 @@ export class DefaultAgentService implements AgentService {
         searchScope,
         auditContext,
       });
-      const { branch: plan, prompt, continueFrom, startCheckpoint } = runPlan;
       const agentStream = await startAgentRun({
         agent,
         sessionId: session.sessionId,
@@ -334,89 +331,24 @@ export class DefaultAgentService implements AgentService {
         audit: this.audit,
         auditContext,
       });
-      // Follow-ups come after the turns are stored, so waiting for them never
-      // delays the record and a client that leaves meanwhile loses only them.
-      const withSuggestions = (recorded: ReadableStream<ChatEvent>) =>
-        suggestions && !resume && agent.hasFollowUps()
-          ? withFollowUps(recorded, {
-              generate: (reply, followUp) =>
-                agent.suggestFollowUps(
-                  { userMessage: prompt, reply },
-                  followUp,
-                ),
-              logger: this.logger,
-              signal,
-            })
-          : recorded;
-      // Only an authenticated end user's conversations are kept.
-      if (!storesTurns || (resume && !continueFrom)) {
-        return onSettled(withSuggestions(stream), release);
-      }
-      return onSettled(
-        withSuggestions(
-          recordTurns(
-            stream,
-            prompt,
-            async turns => {
-              // Where the run ended, so the conversation can go on from here
-              // after another branch ran.
-              const checkpointId = await this.planner.latestCheckpoint(
-                agent,
-                session.sessionId,
-              );
-              if (continueFrom) {
-                await this.planner.updateStoredTurn(
-                  agentName,
-                  session.sessionId,
-                  principal,
-                  continueFrom.sequence,
-                  { ...turns[0], ...(checkpointId && { checkpointId }) },
-                );
-                return;
-              }
-              const [user, assistant] = turns;
-              const stored: ConversationTurn[] = [
-                {
-                  ...assistant,
-                  ...(messageIds?.assistant && { id: messageIds.assistant }),
-                  ...(checkpointId && { checkpointId }),
-                },
-              ];
-              if (plan?.storesPrompt !== false) {
-                stored.unshift({
-                  ...user,
-                  ...(messageIds?.user && { id: messageIds.user }),
-                  ...(startCheckpoint && { checkpointId: startCheckpoint }),
-                });
-              }
-              const parentId = plan?.parentId;
-              await (parentId === undefined
-                ? this.sessionStore.appendTurns(
-                    agentName,
-                    session.sessionId,
-                    principal,
-                    stored,
-                  )
-                : this.sessionStore.appendTurns(
-                    agentName,
-                    session.sessionId,
-                    principal,
-                    stored,
-                    { parentId },
-                  ));
-            },
-            error =>
-              this.logger.error(
-                `Failed to store turns of session ${session.sessionId}: ${error}`,
-              ),
-            {
-              maxReasoningChars: this.limits.maxReasoningChars,
-              continueFrom: continueFrom?.turn,
-            },
-          ),
-        ),
+      return finishRun({
+        stream,
+        plan: runPlan,
+        resuming: Boolean(resume),
+        storesTurns,
+        agent,
+        agentName,
+        sessionId: session.sessionId,
+        principal,
+        messageIds,
+        suggestions,
+        signal,
+        logger: this.logger,
+        sessionStore: this.sessionStore,
+        checkpoints: this.planner,
+        maxReasoningChars: this.limits.maxReasoningChars,
         release,
-      );
+      });
     } catch (e) {
       release();
       throw e;

@@ -14,7 +14,7 @@
 - [x] 2.3 `run/RunPlanner.ts` holding `planRun`, `branchToContinue`, `prepareResume`, `findPausedTurn` and `supersedePending`, returning one `RunPlan`; unit tests for fresh, resume, supersede, edit, regenerate and continue-head plans
 - [x] 2.4 `run/startAgentRun.ts`: page context and the `agent.stream()` call from a `RunPlan`
 - [x] 2.5 `run/decorateRunStream.ts`: sources, then output cut, then audit, with a unit test on the order
-- [ ] 2.6 `run/finishRun.ts`: turn recording (append or update the paused turn), follow-ups and release on settle
+- [x] 2.6 `run/finishRun.ts`: turn recording (append or update the paused turn), follow-ups and release on settle
 - [ ] 2.7 `stream()` reduced to the sequence of steps; remove the helpers it no longer uses from `DefaultAgentService`
 
 ## 3. Checks and release notes
