@@ -123,9 +123,20 @@ export function useAssistantChat(
       setIsOpeningConversation(true);
       setOpenError(undefined);
       try {
-        const turns = await agentApi.getConversationTurns(agentName, sessionId);
+        // Every branch, where the backend lists them, opened on the one the
+        // user left it on.
+        const branches = agentApi.getConversationBranches
+          ? await agentApi.getConversationBranches(agentName, sessionId)
+          : undefined;
+        const turns =
+          branches?.turns ??
+          (await agentApi.getConversationTurns(agentName, sessionId));
         if (mine === selection.current) {
-          setConversation(toAssistantTurns(turns ?? []), sessionId);
+          setConversation(
+            toAssistantTurns(turns ?? []),
+            sessionId,
+            branches?.headId,
+          );
         }
       } catch (caught) {
         if (mine === selection.current) {
