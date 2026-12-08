@@ -32,29 +32,56 @@ import {
  *
  * The assistant turn keeps the order in which the run produced reasoning, text
  * and tool calls. Reasoning is stored up to `maxReasoningChars` per turn.
+ *
+ * A run that paused for approval is stored with its pending calls marked, even
+ * when it produced no text. With `continueFrom`, the run resumes that stored
+ * assistant turn: its events extend the turn, and `persist` gets only that
+ * turn, whole, instead of a new prompt and reply.
  */
 export function recordTurns(
   source: ReadableStream<ChatEvent>,
   prompt: string,
   persist: (turns: ConversationTurn[]) => Promise<void>,
   onPersistError: (error: unknown) => void,
-  options: { maxReasoningChars?: number } = {},
+  options: {
+    maxReasoningChars?: number;
+    continueFrom?: ConversationTurn;
+    now?: () => Date;
+  } = {},
 ): ReadableStream<ChatEvent> {
-  const { maxReasoningChars = DEFAULT_MAX_REASONING_CHARS } = options;
+  const {
+    maxReasoningChars = DEFAULT_MAX_REASONING_CHARS,
+    continueFrom,
+    now = () => new Date(),
+  } = options;
   const reader = source.getReader();
-  let reply = '';
+  let reply = continueFrom?.content ?? '';
   let failed = false;
   let settled = false;
-  const parts: ConversationPart[] = [];
-  const invocations: ToolInvocation[] = [];
-  let reasoningChars = 0;
+  let paused = false;
+  // Text of a resumed run follows what the paused run already answered.
+  let needBreak = reply !== '';
+  const parts: ConversationPart[] = (continueFrom?.parts ?? []).map(part => ({
+    ...part,
+  }));
+  const invocations: ToolInvocation[] = parts.flatMap(part => {
+    if (part.type !== 'tool-call') {
+      return [];
+    }
+    const { type: _type, ...invocation } = part;
+    return [invocation];
+  });
+  let reasoningChars = parts.reduce(
+    (total, part) => total + (part.type === 'reasoning' ? part.text.length : 0),
+    0,
+  );
 
   const settle = async (aborted: boolean) => {
     if (settled) {
       return;
     }
     settled = true;
-    if (!reply) {
+    if (!reply && !paused && !continueFrom) {
       return;
     }
     const assistant: ConversationTurn = { role: 'assistant', content: reply };
@@ -66,7 +93,11 @@ export function recordTurns(
       assistant.interrupted = true;
     }
     try {
-      await persist([{ role: 'user', content: prompt }, assistant]);
+      await persist(
+        continueFrom
+          ? [assistant]
+          : [{ role: 'user', content: prompt }, assistant],
+      );
     } catch (e) {
       onPersistError(e);
     }
@@ -75,7 +106,11 @@ export function recordTurns(
   const observe = (event: ChatEvent) => {
     switch (event.type) {
       case 'ChunkEvent': {
-        reply += event.token;
+        reply +=
+          needBreak && !/^\n/.test(event.token)
+            ? `\n\n${event.token}`
+            : event.token;
+        needBreak = false;
         const last = parts[parts.length - 1];
         if (last?.type === 'text') {
           last.text += event.token;
@@ -129,6 +164,28 @@ export function recordTurns(
         }
         break;
       }
+      case 'ApprovalRequestEvent': {
+        paused = true;
+        const invocation = invocations.find(i => i.id === event.toolCallId);
+        if (invocation) {
+          invocation.approval = {
+            id: event.approvalId,
+            state: 'pending',
+            requestedAt: now().toISOString(),
+            expiresAt: event.expiresAt,
+          };
+          const part = parts.find(
+            p => p.type === 'tool-call' && p.id === event.toolCallId,
+          );
+          if (part?.type === 'tool-call') {
+            part.approval = { ...invocation.approval };
+          }
+        }
+        break;
+      }
+      case 'DoneEvent':
+        paused = paused || event.finishReason === 'approval';
+        break;
       case 'ErrorEvent':
         failed = true;
         break;

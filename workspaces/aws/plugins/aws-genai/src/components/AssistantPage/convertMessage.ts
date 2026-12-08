@@ -15,6 +15,7 @@
  */
 
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import type { ToolApproval } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import type {
   AssistantToolInvocation,
   AssistantTurn,
@@ -31,11 +32,44 @@ function toMessageStatus(status: AssistantTurnStatus): MessageStatus {
       return { type: 'running' };
     case 'complete':
       return { type: 'complete', reason: 'stop' };
+    case 'paused':
+      return { type: 'requires-action', reason: 'tool-calls' };
     case 'cancelled':
       return { type: 'incomplete', reason: 'cancelled' };
     case 'error':
     default:
       return { type: 'incomplete', reason: 'error', error: status.message };
+  }
+}
+
+type ApprovalPart = NonNullable<ToolCallPart['approval']>;
+
+/**
+ * What the runtime shows of a tool call's approval. An unanswered request
+ * past its expiry reads as expired, because the server turns it into a
+ * rejection when it is answered late.
+ */
+function toApprovalPart(
+  approval: ToolApproval,
+  now: number,
+): ApprovalPart | undefined {
+  const { id, reason } = approval;
+  switch (approval.state) {
+    case 'pending':
+      return approval.expiresAt && Date.parse(approval.expiresAt) < now
+        ? { id, resolution: 'expired' }
+        : { id };
+    case 'approved':
+      return { id, approved: true };
+    case 'rejected':
+    case 'superseded':
+      return { id, approved: false, ...(reason && { reason }) };
+    case 'expired':
+      return { id, resolution: 'expired' };
+    case 'lost':
+      return { id, resolution: 'cancelled' };
+    default:
+      return undefined;
   }
 }
 
@@ -83,6 +117,9 @@ export function convertMessage(turn: AssistantTurn): ThreadMessageLike {
     ...(invocation.isError === undefined
       ? {}
       : { isError: invocation.isError }),
+    ...(invocation.approval && {
+      approval: toApprovalPart(invocation.approval, Date.now()),
+    }),
   });
 
   let content: MessageContent[number][];

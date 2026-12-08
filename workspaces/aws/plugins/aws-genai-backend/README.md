@@ -24,6 +24,20 @@ conversation, and stored reasoning at `genai.chat.maxReasoningChars` (default 16
 the stored messages and runs on start-up; answers stored before it read as their
 tool calls followed by their text.
 
+## Tool approval
+
+A tool call that an agent's `tools.approval` setting gates stops the run and
+sends an `ApprovalRequestEvent` (the `approvals` feature) followed by a
+`DoneEvent` of `approval`. `POST /v1/chat` then takes
+`resume: { approvals: [{ approvalId, decision: 'approve' | 'reject', reason? }] }`
+in place of `userMessage`, with an answer for every pending approval. A body
+with both or neither is `400`, as are more than 20 answers, an unknown
+`decision` and a `reason` over 500 characters. Answers that match nothing
+pending, or name an action the run no longer offers, are `409`. An expired
+request is run as a rejection, and a new message first rejects what is pending.
+Decisions are logged and sent to the `auditor` service as `tool-approval`.
+See [Approving tool calls](../../docs/genai/actions-and-tools.md#approving-tool-calls).
+
 ## Assistant page routes
 
 Besides chat, the backend serves the routes behind the Assistant page, all

@@ -116,6 +116,51 @@ genai:
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
 
+## Approving tool calls
+
+An agent can ask the user before it runs a tool. A call that needs approval
+stops the run before anything happens. The Assistant page and the chat modal
+show the call with its arguments and **Approve** and **Deny**, and the run
+continues once every pending call is answered. Only the LangGraph agent type
+supports it.
+
+```yaml
+genai:
+  agents:
+    default:
+      tools:
+        include: ['scaffolder:*']
+        approval:
+          required: ['scaffolder:*'] # Globs on action IDs that always ask
+          destructive: require # require (default) asks for destructive actions, skip does not
+          timeoutMinutes: 30 # How long a request stays valid
+```
+
+- Without an `approval` block, a destructive action that `tools.include` opts in
+  asks for approval, and read-only actions never do. Set `destructive: skip` to
+  run destructive actions without asking.
+- Tools of peer agents never ask. Their calls run through `generate`, which has no
+  user.
+- A request that nobody answers within `timeoutMinutes` counts as denied: the
+  card shows **Expired** and the model is told the action was not run. A message
+  sent through the API while a request is pending denies it the same way. The
+  page does not allow that: it waits for an answer or **Cancel**.
+- Approving never replaces a permission check. The run that continues uses the
+  credentials of the user who answered, and the actions registry still refuses an
+  action that user may not run.
+- The arguments shown are the ones the model chose. They cannot be edited.
+- A run needs a signed-in user and a client that asks for approvals. For a service
+  principal, or a client that predates approvals, a call that needs approval is
+  refused and the model receives the refusal as an error.
+- The conversation waits in the agent's checkpoint. With the in-memory
+  checkpointer, or the SQLite one, a restart drops it, and the card shows **Can no
+  longer be approved**.
+
+Requests, decisions and the execution of approved calls are logged with the user,
+agent, conversation, action, approval id and decision. Tool arguments appear at
+`debug` level only. The backend also records each decision with the `auditor`
+service as `tool-approval`.
+
 ## Tools in the Assistant page
 
 The Assistant page lists the actions discovered from the registry, grouped by the

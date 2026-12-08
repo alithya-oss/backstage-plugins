@@ -143,4 +143,22 @@ describe('EventSchema', () => {
     expect(() => HistoricalEventSchema.parse(reasoning)).toThrow();
     expect(() => HistoricalEventSchema.parse(done)).toThrow();
   });
+  it('parses an approval request, and a client that predates it throws on it', () => {
+    const request = {
+      type: 'ApprovalRequestEvent',
+      approvalId: 'a1',
+      toolCallId: 'c1',
+      name: 'run',
+      input: '{"x":1}',
+      expiresAt: '2026-01-01T00:30:00.000Z',
+    };
+    expect(EventSchema.parse(request)).toEqual(request);
+    expect(
+      EventSchema.parse({ ...request, message: 'Run the template?' }),
+    ).toMatchObject({ message: 'Run the template?' });
+    expect(() =>
+      EventSchema.parse({ ...request, expiresAt: undefined }),
+    ).toThrow(z.ZodError);
+    expect(() => HistoricalEventSchema.parse(request)).toThrow();
+  });
 });

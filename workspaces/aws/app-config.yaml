@@ -231,6 +231,13 @@ genai:
           - 'aws-genai:read-techdocs'
         exclude:
           - 'catalog:unregister-*'
+        # Ask the user before a call runs. Destructive actions that `include`
+        # opts in ask by default; add globs for any other action. See
+        # docs/genai/actions-and-tools.md#approving-tool-calls.
+        # approval:
+        #   required: ['scaffolder:*']
+        #   destructive: require
+        #   timeoutMinutes: 30
       langgraph:
         # Prune message history based on the context window of the chosen model
         messagesMaxTokens: 150000

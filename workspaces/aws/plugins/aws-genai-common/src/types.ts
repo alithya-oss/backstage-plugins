@@ -30,12 +30,36 @@ export type ChatContext =
  *
  * @public
  */
-export type ChatFeature = 'toolResults' | 'reasoning' | 'done';
+export type ChatFeature = 'toolResults' | 'reasoning' | 'approvals' | 'done';
 
+/**
+ * A user's decision on one approval request.
+ *
+ * @public
+ */
+export interface ChatApprovalDecision {
+  /** The `approvalId` of an `ApprovalRequestEvent`. */
+  approvalId: string;
+  decision: 'approve' | 'reject';
+  /** Why the user decided so. At most 500 characters. */
+  reason?: string;
+}
+/**
+ * Answers the approvals a paused run waits for.
+ *
+ * @public
+ */
+export interface ChatResume {
+  approvals: ChatApprovalDecision[];
+}
 /**
  * @public
  */
 export interface ChatRequest {
+  /**
+   * The user's message. Empty on a resuming request, which sends `resume`
+   * instead.
+   */
   userMessage: string;
   sessionId: string | undefined;
   agentName: string;
@@ -76,6 +100,11 @@ export interface ChatRequest {
    * newer client keeps working against an older server.
    */
   features?: ChatFeature[];
+  /**
+   * Continues a run that paused for approval. Sent without a user message, on
+   * the session that paused.
+   */
+  resume?: ChatResume;
 }
 
 /**
@@ -185,6 +214,32 @@ export interface ToolInvocation {
   /** Absent while the outcome is unknown, or for a run that was interrupted. */
   output?: string;
   isError?: boolean;
+  /** Set on a call that needs, or got, a user's decision before it ran. */
+  approval?: ToolApproval;
+}
+
+/**
+ * The approval state of a tool invocation.
+ *
+ * `lost` means the paused run can no longer be resumed, for example because its
+ * checkpoint was dropped by a restart.
+ *
+ * @public
+ */
+export interface ToolApproval {
+  id: string;
+  state:
+    | 'pending'
+    | 'approved'
+    | 'rejected'
+    | 'expired'
+    | 'superseded'
+    | 'lost';
+  /** ISO 8601 timestamp of the request. */
+  requestedAt: string;
+  /** ISO 8601 timestamp after which a pending request counts as rejected. */
+  expiresAt?: string;
+  reason?: string;
 }
 
 /**

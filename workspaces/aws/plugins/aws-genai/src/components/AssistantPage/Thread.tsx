@@ -104,7 +104,12 @@ export const Thread = ({
     () => () => <AssistantMessage title={title} />,
     [title],
   );
-  const isRunning = useAuiState(state => state.thread.isRunning);
+  const isWaiting = useAuiState(
+    state =>
+      state.thread.messages[state.thread.messages.length - 1]?.status?.type ===
+      'requires-action',
+  );
+  const isRunning = useAuiState(state => state.thread.isRunning) && !isWaiting;
 
   return (
     <ToolTitlesContext.Provider value={toolTitles}>

@@ -25,7 +25,9 @@ import {
 import { ToolInterface } from '@langchain/core/tools';
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import {
+  AgentApprovalDecision,
   AgentConfig,
+  AgentPendingApproval,
   AgentType,
   AgentTypeFactory,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
@@ -127,26 +129,20 @@ export class Agent {
       enabledActions?: string[];
       /** Shown to the model for this run only, never stored. */
       runContext?: string;
+      /** Decisions that continue a run paused for approval. */
+      resume?: AgentApprovalDecision[];
+      /** Whether a user can answer an approval request in this run. */
+      approval?: { interactive: boolean };
     },
   ): Promise<ReadableStream<ChatEvent>> {
     // The selections are applied here, so the agent type never sees the fields.
     const { enabledActions, searchScope, ...agentOptions } = options;
     const { credentials, signal } = agentOptions;
 
-    const granted = await this.getGrantedActions(credentials);
-    const selected = enabledActions
-      ? granted.filter(
-          action =>
-            enabledActions.includes(action.id) ||
-            enabledActions.includes(action.name),
-        )
-      : granted;
-    const actions = applySearchIndexScope(
-      selected,
-      searchScope?.indexes ?? [],
-      searchScope?.enabledIndexes,
-    );
-
+    const actions = await this.getRunActions(credentials, {
+      enabledActions,
+      searchScope,
+    });
     return this.agentType.stream(
       userMessage,
       sessionId,
@@ -158,6 +154,58 @@ export class Agent {
     );
   }
 
+  /**
+   * The approvals a conversation is paused on, each with whether its action is
+   * still available to a run with these selections. Empty when the agent type
+   * never pauses.
+   */
+  public async getPendingApprovals(
+    sessionId: string,
+    peerAgentTools: PeerAgentTool[],
+    options: {
+      credentials: BackstageCredentials;
+      enabledActions?: string[];
+      searchScope?: SearchScope;
+    },
+  ): Promise<(AgentPendingApproval & { available: boolean })[]> {
+    if (!this.agentType.getPendingApprovals) {
+      return [];
+    }
+    const { credentials } = options;
+    // The conversation's own tool set is rebuilt from the whole grant, so a
+    // call can be rejected even when this run no longer offers its action.
+    const granted = await this.getGrantedActions(credentials);
+    const offered = await this.getRunActions(credentials, options);
+    const pending = await this.agentType.getPendingApprovals(
+      sessionId,
+      granted,
+      this.getPeerAgentTools(peerAgentTools, credentials),
+      { credentials },
+    );
+    return pending.map(approval => ({
+      ...approval,
+      available: offered.some(action => action.id === approval.action),
+    }));
+  }
+  private async getRunActions(
+    credentials: BackstageCredentials,
+    selection: { enabledActions?: string[]; searchScope?: SearchScope },
+  ) {
+    const { enabledActions, searchScope } = selection;
+    const granted = await this.getGrantedActions(credentials);
+    const selected = enabledActions
+      ? granted.filter(
+          action =>
+            enabledActions.includes(action.id) ||
+            enabledActions.includes(action.name),
+        )
+      : granted;
+    return applySearchIndexScope(
+      selected,
+      searchScope?.indexes ?? [],
+      searchScope?.enabledIndexes,
+    );
+  }
   public async generate(
     prompt: string,
     sessionId: string,

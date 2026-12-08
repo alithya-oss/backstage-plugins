@@ -30,6 +30,33 @@ import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
 import { PeerAgentToolInstance } from './peerAgent';
 
 /**
+ * A decision on one approval request, handed to a resuming run.
+ *
+ * @public
+ */
+export interface AgentApprovalDecision {
+  approvalId: string;
+  decision: 'approve' | 'reject';
+  reason?: string;
+}
+/**
+ * A tool call a paused run waits to have approved.
+ *
+ * @public
+ */
+export interface AgentPendingApproval {
+  approvalId: string;
+  /** Identifier of the tool call the run is paused on. */
+  toolCallId: string;
+  name: string;
+  /** ID of the registry action behind the tool. */
+  action?: string;
+  /** The arguments the tool runs with if approved, as JSON text. */
+  input: string;
+  /** ISO 8601 timestamp after which the request counts as rejected. */
+  expiresAt?: string;
+}
+/**
  * @public
  */
 export interface AgentType {
@@ -49,6 +76,17 @@ export interface AgentType {
        * conversation or the checkpoint.
        */
       runContext?: string;
+      /**
+       * Continues a run that paused for approval, with a decision for each of
+       * its pending approvals. `userMessage` is ignored.
+       */
+      resume?: AgentApprovalDecision[];
+      /**
+       * Whether a user can answer an approval request in this run. When not
+       * `true`, a tool that needs approval is refused instead of pausing the
+       * run.
+       */
+      approval?: { interactive: boolean };
     },
   ): Promise<ReadableStream<ChatEvent>>;
 
@@ -65,6 +103,16 @@ export interface AgentType {
     },
   ): Promise<GenerateResponse>;
 
+  /**
+   * The approvals a paused conversation waits for, read from its checkpoint.
+   * Omit it when the agent type never pauses for approval.
+   */
+  getPendingApprovals?(
+    sessionId: string,
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
+    options: { credentials: BackstageCredentials },
+  ): Promise<AgentPendingApproval[]>;
   /**
    * Describes the model behind the agent, from configuration alone and without
    * credentials. Omit it when the agent type has no single model to describe.
