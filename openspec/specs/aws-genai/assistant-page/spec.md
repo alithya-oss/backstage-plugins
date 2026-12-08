@@ -74,8 +74,14 @@ blank or whitespace-only prompt SHALL NOT start a run.
 ### Requirement: Run lifecycle and streamed completion
 
 While a run is in flight the page SHALL indicate that the assistant is working
-and SHALL offer a way to cancel, and SHALL keep that indication visible until the
-run completes, fails or is cancelled.
+and SHALL offer a way to stop it, and SHALL keep that indication visible until the
+run completes, fails or is stopped.
+
+The composer of the Assistant page and of the chat modal SHALL offer a round,
+icon-only send control showing an up arrow, with the accessible name "Send",
+disabled while the prompt is empty. While a run is in flight the send control
+SHALL be replaced by a round, icon-only stop control showing a stop icon in the
+theme's danger color, with the accessible name "Stop".
 
 The assistant reply SHALL be rendered incrementally as fragments arrive, in
 arrival order, so the rendered text at any moment equals the fragments received so
@@ -86,7 +92,13 @@ markdown SHALL be rendered as formatted text.
 #### Scenario: A run is in progress
 
 - **WHEN** a prompt has been submitted and no reply fragment has arrived yet
-- **THEN** the page shows a running indication and offers a way to cancel
+- **THEN** the page shows a running indication and the composer shows the Stop
+  control in place of Send
+
+#### Scenario: Send is unavailable for an empty prompt
+
+- **WHEN** the composer holds no text and no run is in flight
+- **THEN** the round Send control is shown and disabled
 
 #### Scenario: A reply renders incrementally
 
@@ -98,14 +110,13 @@ markdown SHALL be rendered as formatted text.
 
 - **WHEN** the run ends without reporting a failure
 - **THEN** the running indication clears, the assistant turn is marked complete,
-  and its markdown is rendered as formatted text
+  its markdown is rendered as formatted text, and the composer shows Send again
 
-#### Scenario: A run is cancelled
+#### Scenario: A run is stopped
 
-- **WHEN** the user cancels a run in flight
+- **WHEN** the user activates the Stop control during a run
 - **THEN** the request is abandoned, the running indication clears, the partial
-  assistant turn is removed rather than left marked as running, and the user can
-  submit again
+  assistant turn stays on screen marked as stopped, and the user can submit again
 
 ### Requirement: Tool invocation rendering
 
@@ -396,3 +407,38 @@ The legacy `AgentChatPage` SHALL render a single header.
 
 - **WHEN** the viewport is under 900 px
 - **THEN** the filter column is hidden until the "Conversations" button opens it as a drawer
+
+### Requirement: Floating composer over the conversation
+
+The composer of the Assistant page and of the chat modal SHALL float over the
+bottom of the conversation, centered on the conversation column. It SHALL be
+narrower than the column by about four characters on each side, so the ends of
+the lines that scroll under it stay visible beside it. Its background SHALL be
+translucent and SHALL blur the conversation behind it. The notice under the
+composer SHALL stay readable over the conversation behind it. The conversation SHALL
+keep enough room below its last message that the message can be scrolled fully
+above the composer.
+
+#### Scenario: Text scrolls under the composer
+
+- **WHEN** a conversation is longer than the view and the user scrolls it
+- **THEN** the lines passing under the composer show through its background
+  blurred, and about four characters of each line stay visible on both sides of
+  it
+
+#### Scenario: Notice under the composer
+
+- **WHEN** conversation text scrolls behind the notice under the composer
+- **THEN** the notice keeps a blurred background of its own and stays readable
+
+#### Scenario: Last message stays reachable
+
+- **WHEN** the user scrolls to the end of the conversation
+- **THEN** the last message is shown entirely above the composer
+
+#### Scenario: Narrow view
+
+- **WHEN** the conversation column is narrower than its maximum width, such as in
+  the chat modal on a small screen
+- **THEN** the composer still leaves about four characters free on each side and
+  stays centered on the column
