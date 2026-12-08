@@ -206,6 +206,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search@workspace:^, @alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search@workspace:plugins/aws-genai-backend-module-agentcore-web-search":
+  version: 0.0.0-use.local
+  resolution: "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search@workspace:plugins/aws-genai-backend-module-agentcore-web-search"
+  dependencies:
+    "@aws-sdk/client-bedrock-agentcore": "npm:^3.1186.0"
+    "@backstage/backend-plugin-api": "backstage:^"
+    "@backstage/backend-test-utils": "backstage:^"
+    "@backstage/cli": "backstage:^"
+    "@backstage/integration-aws-node": "backstage:^"
+  languageName: unknown
+  linkType: soft
+
 "@alithya-oss/backstage-plugins-aws-genai-backend@workspace:^, @alithya-oss/backstage-plugins-aws-genai-backend@workspace:plugins/aws-genai-backend":
   version: 0.0.0-use.local
   resolution: "@alithya-oss/backstage-plugins-aws-genai-backend@workspace:plugins/aws-genai-backend"
@@ -700,6 +712,22 @@ __metadata:
     "@smithy/types": "npm:^4.21.0"
     tslib: "npm:^2.6.2"
   checksum: 10/b02313f08489c11a77c9febf61975ef3345727cc39b7401853113588a224912c973e4586761b5182925d48236baece97df70210919967a82536a3d591ec95584
+  languageName: node
+  linkType: hard
+
+"@aws-sdk/client-bedrock-agentcore@npm:^3.1186.0":
+  version: 3.1186.0
+  resolution: "@aws-sdk/client-bedrock-agentcore@npm:3.1186.0"
+  dependencies:
+    "@aws-sdk/core": "npm:^3.981.3"
+    "@aws-sdk/credential-provider-node": "npm:^3.972.101"
+    "@aws-sdk/types": "npm:^3.975.2"
+    "@smithy/core": "npm:^3.42.0"
+    "@smithy/fetch-http-handler": "npm:^5.8.1"
+    "@smithy/node-http-handler": "npm:^4.14.2"
+    "@smithy/types": "npm:^4.21.0"
+    tslib: "npm:^2.6.2"
+  checksum: 10/a8d71688a2707050f452dd40797d4544804a18614debffd75adf2a331cc7275cedf3ae59cb75b77615a430ccf9ba6c342733ba3e1b5d55b66de7b5f5efb4e85c
   languageName: node
   linkType: hard
 
@@ -17431,6 +17459,7 @@ __metadata:
     "@alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^"
+    "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search": "workspace:^"
     "@backstage-community/plugin-catalog-backend-module-annotate-scm-slug": "npm:^0.9.0"
     "@backstage/backend-defaults": "backstage:^"
     "@backstage/backend-plugin-api": "backstage:^"
