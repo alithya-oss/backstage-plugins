@@ -19,6 +19,6 @@
 
 ## 3. Checks and release notes
 
-- [ ] 3.1 In `workspaces/aws`: `yarn tsc`, `yarn lint`, and `yarn test plugins/aws-genai-backend` pass (the Postgres session-store suite needs Docker)
-- [ ] 3.2 `yarn build:api-reports:only` shows no change to any `report.api.md`
-- [ ] 3.3 Add a `patch` changeset for `@alithya-oss/backstage-plugins-aws-genai-backend`
+- [x] 3.1 In `workspaces/aws`: `yarn tsc`, `yarn lint`, and `yarn test plugins/aws-genai-backend` pass (the Postgres session-store suite needs Docker)
+- [x] 3.2 `yarn build:api-reports:only` shows no change to any `report.api.md`
+- [x] 3.3 Add a `patch` changeset for `@alithya-oss/backstage-plugins-aws-genai-backend`
