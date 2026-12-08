@@ -38,7 +38,7 @@
     "@backstage/plugin-techdocs": "backstage:^",
     "@backstage/plugin-user-settings": "backstage:^",
     "@backstage/ui": "backstage:^",
-    "@material-ui/core": "^4.12.2",
+    "@mui/material": "^5.0.0",
     "@material-ui/icons": "^4.9.1",
     "@remixicon/react": "^4.9.0",
     "react": "^18.0.2",
