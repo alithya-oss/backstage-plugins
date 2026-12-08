@@ -1,5 +1,21 @@
 # @alithya-oss/backstage-plugins-aws-genai-backend
 
+## 0.8.0
+
+### Minor Changes
+
+- 45beb4b: Answers cite the TechDocs pages and catalog entities that the assistant's tools found, and the sources are stored with the conversation. Deploy the backend before the frontend.
+- 45beb4b: The chat endpoint can pause a run for approval of a tool call and continue it from the user's answer. Requests, decisions and approved runs are logged and sent to the audit service as `tool-approval`. An approval that is not answered in time counts as denied, and a new message denies what is pending. Destructive actions an agent opts in now ask for approval by default.
+
+### Patch Changes
+
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.7.0
+  - @alithya-oss/backstage-plugins-aws-genai-node@0.6.0
+
 ## 0.7.0
 
 ### Minor Changes

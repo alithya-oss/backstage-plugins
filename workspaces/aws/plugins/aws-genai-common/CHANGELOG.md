@@ -1,5 +1,12 @@
 # @alithya-oss/backstage-plugins-aws-genai-common
 
+## 0.7.0
+
+### Minor Changes
+
+- 45beb4b: Answers can cite sources. A chat request can ask for them, and stored conversations keep them with the answer.
+- 45beb4b: Chat requests can answer a run that paused for approval of a tool call, and the stream can carry the approval request. Stored tool calls keep the state of their approval.
+
 ## 0.6.0
 
 ### Minor Changes

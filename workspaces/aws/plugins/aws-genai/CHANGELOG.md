@@ -1,5 +1,18 @@
 # @alithya-oss/backstage-plugins-aws-genai
 
+## 0.7.0
+
+### Minor Changes
+
+- 45beb4b: The Assistant page and chat modal list the sources an answer cites and show catalog and TechDocs tool results as lists of links. Plugins can add their own tool displays with the new assistant tool UI extension blueprint. Deploy the backend first.
+- 45beb4b: The Assistant page and chat modal show a tool call that needs approval with its arguments, Approve and Deny, and continue the run from the answer. Cancel while waiting denies the call. Expired requests and requests that can no longer be resumed say so. Deploy the backend first.
+
+### Patch Changes
+
+- Updated dependencies [45beb4b]
+- Updated dependencies [45beb4b]
+  - @alithya-oss/backstage-plugins-aws-genai-common@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
