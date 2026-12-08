@@ -21,7 +21,7 @@ import { z } from 'zod';
  *
  * This is a strict discriminated union: a client throws on a `type` it does not
  * know. `ToolResultEvent`, the `id` on `ToolEvent`, `ReasoningEvent`,
- * `ApprovalRequestEvent` and `DoneEvent` are therefore emitted only to a request that opted into them
+ * `ApprovalRequestEvent`, `SourceEvent` and `DoneEvent` are therefore emitted only to a request that opted into them
  * through `features` (or `toolResults`) on its `ChatRequest`. Every other
  * request sees the four shapes that predate them, unchanged.
  *
@@ -72,6 +72,20 @@ export const EventSchema = z.discriminatedUnion('type', [
     message: z.string().optional(),
     /** ISO 8601 timestamp after which the request counts as rejected. */
     expiresAt: z.string(),
+  }),
+  z.object({
+    type: z.literal('SourceEvent'),
+    /** Identifies the source within the answer. Equal ids are one source. */
+    id: z.string(),
+    /** What the source is, such as `techdocs` or `catalog`. */
+    kind: z.string(),
+    title: z.string(),
+    /** An `http(s)` URL, or a path relative to the Backstage app. */
+    url: z.string().optional(),
+    entityRef: z.string().optional(),
+    snippet: z.string().optional(),
+    /** Identifier of the `ToolEvent` the source was found by. */
+    toolCallId: z.string().optional(),
   }),
   z.object({
     type: z.literal('DoneEvent'),

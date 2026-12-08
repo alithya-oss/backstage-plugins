@@ -75,7 +75,11 @@ import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { createChatContextResolver } from './chatContext';
 import { ApprovalAudit } from './approvalAudit';
-import { PeerAgentTool } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import {
+  GenaiSourceExtractor,
+  PeerAgentTool,
+} from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { builtInSourceExtractors, extractSources } from './sources';
 
 const MODEL_CHECK_CACHE_MS = 30_000;
 /** Times a superseded approval is rejected again because the model asked for another. */
@@ -147,6 +151,7 @@ export class DefaultAgentService implements AgentService {
       maxReasoningChars: DEFAULT_MAX_REASONING_CHARS,
     },
     auditor?: AuditorService,
+    private readonly sourceExtractors: GenaiSourceExtractor[] = builtInSourceExtractors,
   ) {
     this.audit = new ApprovalAudit(logger, auditor);
   }
@@ -166,6 +171,7 @@ export class DefaultAgentService implements AgentService {
       actions: ActionsService;
       catalog?: CatalogService;
       auditor?: AuditorService;
+      sourceExtractors?: GenaiSourceExtractor[];
     },
   ) {
     const agentTypeFactoryMap = new Map(
@@ -224,6 +230,8 @@ export class DefaultAgentService implements AgentService {
           })
         : undefined,
       readChatLimits(config),
+      options.auditor,
+      [...builtInSourceExtractors, ...(options.sourceExtractors ?? [])],
     );
 
     return service;
@@ -371,8 +379,34 @@ export class DefaultAgentService implements AgentService {
           ...(searchScope && { searchScope }),
         },
       );
+      // Sources are read from the full outputs, before they are cut.
+      let actionIds: Promise<Map<string, string>> | undefined;
+      const withSources = extractSources(agentStream, {
+        extractors: this.sourceExtractors,
+        logger: this.logger,
+        resolveActionId: async name => {
+          actionIds ??= agent.listTools(credentials).then(tools => {
+            const ids = new Map<string, string>();
+            const ambiguous = new Set<string>();
+            for (const tool of tools) {
+              if (tool.kind === 'action' && tool.id) {
+                if (ids.has(tool.name)) {
+                  ambiguous.add(tool.name);
+                }
+                ids.set(tool.name, tool.id);
+              }
+            }
+            ambiguous.forEach(duplicate => ids.delete(duplicate));
+            return ids;
+          });
+          return (await actionIds).get(name);
+        },
+        known: continueFrom?.turn.toolInvocations?.map(
+          ({ id, name, input }) => ({ id, name, input }),
+        ),
+      });
       const stream = this.audit.watch(
-        limitToolOutputs(agentStream, this.limits.maxToolOutputBytes),
+        limitToolOutputs(withSources, this.limits.maxToolOutputBytes),
         auditContext,
         approved,
       );

@@ -24,6 +24,7 @@ import {
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { SessionStore } from '../database';
 import { ConflictError } from '@backstage/errors';
+import { ConfigReader } from '@backstage/config';
 
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -449,6 +450,141 @@ describe('DefaultAgentService', () => {
       ).resolves.toEqual(replyEvents);
     });
 
+    it('cites sources found in the full tool output, stores them as parts and survives a broken extractor', async () => {
+      const appendTurns = jest.fn().mockResolvedValue(undefined);
+      const svc = new DefaultAgentService(
+        loggerMock,
+        userInfoMock,
+        new Map<string, Agent>([['testAgent', agentMock]]),
+        {
+          getLastTurn: jest.fn().mockResolvedValue(undefined),
+          getSession: jest.fn().mockResolvedValue({
+            sessionId: 's1',
+            principal: owner,
+          } as ChatSession),
+          appendTurns,
+        } as unknown as SessionStore,
+        [],
+        undefined,
+        { maxToolOutputBytes: 4, maxReasoningChars: 10 },
+        undefined,
+        [
+          {
+            tools: ['my-plugin:*'],
+            extract: () => {
+              throw new Error('broken');
+            },
+          },
+          {
+            tools: ['my-plugin:lookup'],
+            extract: ({ output }) => [
+              {
+                kind: 'web',
+                title: 'Page',
+                url: 'https://example.com/p',
+                snippet: JSON.stringify(output),
+              },
+            ],
+          },
+        ],
+      );
+      agentMock.listTools.mockResolvedValue([
+        {
+          name: 'lookup',
+          id: 'my-plugin:lookup',
+          title: 'Lookup',
+          kind: 'action',
+        },
+      ] as any);
+      agentMock.stream.mockResolvedValue(
+        eventStream([
+          { type: 'ToolEvent', id: 't1', name: 'lookup', input: '{}' },
+          {
+            type: 'ToolResultEvent',
+            id: 't1',
+            output: '{"long":"abcdefgh"}',
+            isError: false,
+          },
+          { type: 'ChunkEvent', token: 'ok' },
+        ]),
+      );
+      const events = await drain(
+        await svc.stream('a', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      );
+      expect(events.map(e => e.type)).toEqual([
+        'ToolEvent',
+        'ToolResultEvent',
+        'SourceEvent',
+        'ChunkEvent',
+      ]);
+      // The extractor read the output before it was cut for the stream.
+      expect(events[2]).toMatchObject({
+        id: 'web:https://example.com/p',
+        snippet: '{"long":"abcdefgh"}',
+        toolCallId: 't1',
+      });
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        expect.stringContaining('broken'),
+      );
+      const [, , , turns] = appendTurns.mock.calls[0];
+      expect(turns[1].parts.map((part: { type: string }) => part.type)).toEqual(
+        ['tool-call', 'source', 'text'],
+      );
+    });
+    it('forwards adopter source extractors given to fromConfig next to the built-in ones', async () => {
+      jest.spyOn(Agent, 'fromConfig').mockResolvedValue(agentMock);
+      const svc = await DefaultAgentService.fromConfig(
+        new ConfigReader({
+          genai: {
+            agents: { testAgent: { description: 'd', prompt: 'p' } },
+          },
+        }),
+        {
+          agentTypeFactories: [{ getTypeName: () => 'test' } as any],
+          toolkit: {} as any,
+          userInfo: userInfoMock,
+          logger: loggerMock,
+          sessionStore: {
+            getLastTurn: jest.fn().mockResolvedValue(undefined),
+            getSession: jest.fn().mockResolvedValue({
+              sessionId: 's1',
+              principal: owner,
+            } as ChatSession),
+            appendTurns: jest.fn().mockResolvedValue(undefined),
+          } as unknown as SessionStore,
+          actions: {} as any,
+          sourceExtractors: [
+            {
+              tools: ['my-plugin:lookup'],
+              extract: () => [
+                { kind: 'web', title: 'Page', url: 'https://example.com/p' },
+              ],
+            },
+          ],
+        },
+      );
+      agentMock.listTools.mockResolvedValue([
+        { name: 'lookup', id: 'my-plugin:lookup', title: 'L', kind: 'action' },
+      ] as any);
+      agentMock.stream.mockResolvedValue(
+        eventStream([
+          { type: 'ToolEvent', id: 't1', name: 'lookup', input: '{}' },
+          { type: 'ToolResultEvent', id: 't1', output: '{}', isError: false },
+        ]),
+      );
+      const events = await drain(
+        await svc.stream('a', {
+          agentName: 'testAgent',
+          sessionId: 's1',
+          credentials,
+        }),
+      );
+      expect(events.map(e => e.type)).toContain('SourceEvent');
+    });
     it('passes the resolved context to the agent only, never to the stored turns', async () => {
       const appendTurns = jest.fn().mockResolvedValue(undefined);
       const resolveContext = jest.fn().mockResolvedValue('CONTEXT TEXT');

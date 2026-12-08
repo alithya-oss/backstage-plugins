@@ -61,6 +61,16 @@ describe('chat limits', () => {
     expect(forFeatures({ type: 'ReasoningEvent', token: 't' }, none)).toBe(
       undefined,
     );
+    const source = {
+      type: 'SourceEvent',
+      id: 's1',
+      kind: 'web',
+      title: 'T',
+    } as const;
+    expect(forFeatures(source, none)).toBeUndefined();
+    expect(forFeatures(source, readFeatures({ features: ['sources'] }))).toBe(
+      source,
+    );
     const legacy = readFeatures({ toolResults: true });
     expect(
       forFeatures(

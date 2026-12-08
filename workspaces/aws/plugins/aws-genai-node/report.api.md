@@ -146,6 +146,40 @@ export interface GenAIConfig {
   registerCoreActions: boolean;
 }
 
+// @public
+export interface GenaiSource {
+  entityRef?: string;
+  kind: string;
+  // (undocumented)
+  snippet?: string;
+  // (undocumented)
+  title: string;
+  url?: string;
+}
+
+// @public
+export interface GenaiSourceExtractor {
+  extract(call: GenaiSourceToolCall): GenaiSource[] | Promise<GenaiSource[]>;
+  tools: string[];
+}
+
+// @public (undocumented)
+export interface GenaiSourceExtractorsExtensionPoint {
+  // (undocumented)
+  addSourceExtractors(...extractors: GenaiSourceExtractor[]): void;
+}
+
+// @public (undocumented)
+export const genaiSourceExtractorsExtensionPoint: ExtensionPoint<GenaiSourceExtractorsExtensionPoint>;
+
+// @public
+export interface GenaiSourceToolCall {
+  actionId?: string;
+  input: unknown;
+  output: unknown;
+  toolName: string;
+}
+
 // @public (undocumented)
 export interface PeerAgentResponse {
   // (undocumented)

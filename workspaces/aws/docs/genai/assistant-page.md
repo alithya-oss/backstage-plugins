@@ -110,6 +110,11 @@ The composer takes no new message while a run waits. See
 [Approving tool calls](actions-and-tools.md#approving-tool-calls) for the
 configuration.
 
+Under the answer, a **Sources** list names the pages and entities the tools
+found: numbered, deduplicated and linked. See
+[Sources](actions-and-tools.md#sources). The results of catalog and TechDocs
+tools show as lists of links instead of raw JSON, and plugins can add displays
+for their own tools. See [Tool displays](actions-and-tools.md#tool-displays).
 **Cancel** stops the run and keeps what had arrived, marked **Stopped**. The
 conversation reads the same after a reload. An answer whose connection closed
 before the agent said it was finished, for example behind a proxy that cut the

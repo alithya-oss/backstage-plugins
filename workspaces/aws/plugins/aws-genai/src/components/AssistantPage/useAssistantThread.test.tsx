@@ -137,7 +137,7 @@ describe('useAssistantThread', () => {
         enabledActions: ['search-catalog'],
         enabledSearchIndexes: ['software-catalog'],
         toolResults: true,
-        features: ['toolResults', 'reasoning', 'approvals', 'done'],
+        features: ['toolResults', 'reasoning', 'approvals', 'sources', 'done'],
       },
       expect.any(AbortSignal),
     );
@@ -428,6 +428,49 @@ describe('useAssistantThread', () => {
     expect(chatStream.mock.calls[0][0].sessionId).toBe('stored-session');
   });
 
+  it('keeps a cited source in its place among the parts, once, and restores it from history', async () => {
+    const stream = createStream();
+    const chatStream = jest.fn().mockReturnValue(stream.iterable);
+    const { result } = setup(chatStream);
+    let run: Promise<void>;
+    await act(async () => {
+      run = result.current.adapter.onNew(append('docs?'));
+    });
+    const cited = {
+      type: 'SourceEvent',
+      id: 'techdocs:/docs/a',
+      kind: 'techdocs',
+      title: 'A',
+      url: '/docs/a',
+    } as const;
+    await act(async () => {
+      stream.push({ type: 'ToolEvent', id: 't1', name: 'x', input: '{}' });
+      stream.push(cited);
+      stream.push(cited);
+      stream.push({ type: 'ChunkEvent', token: 'see A' });
+      stream.push({ type: 'DoneEvent', finishReason: 'stop', messageId: 'm' });
+      stream.close();
+      await run;
+    });
+    await frame();
+    const { type: _type, ...source } = cited;
+    expect(result.current.turns[1].parts).toEqual([
+      { type: 'tool-call', id: 't1' },
+      { type: 'source', ...source },
+      { type: 'text', text: 'see A' },
+    ]);
+    const [restored] = toAssistantTurns([
+      {
+        role: 'assistant',
+        content: 'see A',
+        parts: [
+          { type: 'source', ...source },
+          { type: 'text', text: 'see A' },
+        ],
+      },
+    ]);
+    expect(restored.parts?.[0]).toEqual({ type: 'source', ...source });
+  });
   it('offers no edit or regenerate control and exactly the fixed handler set', () => {
     const chatStream = jest.fn();
     const { result } = setup(chatStream);

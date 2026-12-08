@@ -178,6 +178,7 @@ export class ChatSessionManager {
           .with(
             { type: 'ReasoningEvent' },
             { type: 'ApprovalRequestEvent' },
+            { type: 'SourceEvent' },
             { type: 'DoneEvent' },
             () => {
               // Opt-in events this page never asks for, so never sent to it.

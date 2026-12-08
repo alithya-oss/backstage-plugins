@@ -295,4 +295,37 @@ describe('recordTurns', () => {
       expect.objectContaining({ id: 't1', output: 'ran', isError: false }),
     );
   });
+  it('stores the sources of a run in order among its parts, once each', async () => {
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const cited = {
+      type: 'SourceEvent',
+      id: 'web:a',
+      kind: 'web',
+      title: 'A',
+      url: 'https://example.com/a',
+      toolCallId: 't1',
+    } as const;
+    const events: ChatEvent[] = [
+      { type: 'ToolEvent', name: 'search', input: '{}', id: 't1' },
+      { type: 'ToolResultEvent', id: 't1', output: 'found', isError: false },
+      cited,
+      cited,
+      chunk('Hello'),
+    ];
+    await drain(recordTurns(source(events), 'hi', persist, jest.fn()));
+    const [turns] = persist.mock.calls[0];
+    expect(turns[1].parts.map((part: { type: string }) => part.type)).toEqual([
+      'tool-call',
+      'source',
+      'text',
+    ]);
+    expect(turns[1].parts[1]).toEqual({
+      type: 'source',
+      id: 'web:a',
+      kind: 'web',
+      title: 'A',
+      url: 'https://example.com/a',
+      toolCallId: 't1',
+    });
+  });
 });
