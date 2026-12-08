@@ -1,5 +1,13 @@
 # Assistant page
 
+> **Deprecated: the historical chat page.** The page at `/aws-genai/:agentName`
+> (`page:aws-genai`, titled "Chat Assistant" in the examples) is deprecated and
+> will be removed in a future release. It has no conversation history, tool
+> switches, model status or approvals, and it keeps its messages in the browser's
+> local storage. Migrate to the Assistant page (this page) at
+> `/aws-genai-assistant/:agentName` and to the [chat modal](chat-modal.md). See
+> [Migrating from the historical page](#migrating-from-the-historical-page).
+
 The plugin ships a second chat page next to the historical one. It is built with
 [Assistant UI](https://www.assistant-ui.com/) and adds a conversation history and a composer to switch the
 agent's tools and search indexes on or off for the next run, to see which model
@@ -36,7 +44,19 @@ entries should use distinct icons:
 ```
 
 An application that upgrades the plugin and mounts only the historical page
-behaves as before.
+behaves as before, but the historical page is deprecated.
+
+### Migrating from the historical page
+
+1. Link a sidebar entry to `aws-genai-assistant/<agent>` and remove the entry
+   that points to `aws-genai/<agent>`.
+2. Rename any `page:aws-genai` path override to `page:aws-genai/assistant`, and
+   update bookmarks and links to the new route.
+3. For quick questions from the catalog, search or an entity page, use the
+   [chat modal](chat-modal.md) instead of a full page.
+4. Conversations the historical page kept in the browser's local storage are not
+   imported. The Assistant page stores its history in the backend database.
+5. The `genai.chat.showInformation` option only applies to the historical page.
 
 ## Layout
 

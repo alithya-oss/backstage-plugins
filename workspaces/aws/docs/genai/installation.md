@@ -54,7 +54,8 @@ export default createApp({
 
 The plugin mounts two pages per agent: the Assistant page at
 `/aws-genai-assistant/:agentName` (see [Assistant page](assistant-page.md)) and the
-historical chat page at `/aws-genai/:agentName`. Override a path from
+historical chat page at `/aws-genai/:agentName`, which is deprecated (see the
+notice below). Override a path from
 `app-config.yaml` if you prefer another one (`page:aws-genai/assistant` for the
 Assistant page, `page:aws-genai` for the historical page):
 
@@ -71,6 +72,7 @@ The plugin does not contribute a sidebar entry: the route carries an
 link to a concrete agent path from your app's nav content, for example:
 
 ```tsx
+{/* Deprecated: the historical chat page. Use the Assistant page entry below. */}
 <SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
 <SidebarItem
   icon={AssistantIcon}
@@ -118,13 +120,19 @@ genai:
 
 See the [LangGraph agent](langgraph-agent.md) documentation for the full configuration reference.
 
+> **Deprecated: the historical chat page.** The page at `/aws-genai/:agentName`
+> will be removed in a future release. Use the
+> [Assistant page](assistant-page.md) at `/aws-genai-assistant/:agentName` and the
+> [chat modal](chat-modal.md) instead. See
+> [Migrating from the historical page](assistant-page.md#migrating-from-the-historical-page).
+
 Start the Backstage application:
 
 ```shell
 yarn start
 ```
 
-Access the application in your browser and select the "Chat Assistant" option in the menu. Ask a general question like "What is Terraform?".
+Access the application in your browser and select the "Assistant UI" option in the menu (the "Chat Assistant" entry opens the deprecated historical page). Ask a general question like "What is Terraform?".
 
 ## Next steps
 

@@ -66,7 +66,7 @@ for how to configure it.
 
 ### Deprecated exports
 
-`AgentChatPage` renders the Assistant page, not the page at `/aws-genai/:agentName`.
+`AgentChatPage` renders the Assistant page, not the deprecated historical page at `/aws-genai/:agentName`, which only exists in the new frontend system plugin and is also deprecated. Migrate to `aws-genai-assistant/:agentName` and the chat modal.
 
 These named exports of `@alithya-oss/backstage-plugins-aws-genai` exist only for
 the old frontend system and are all deprecated:

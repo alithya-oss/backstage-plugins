@@ -4,9 +4,11 @@ This experimental Backstage plugin helps build generative AI assistants in a man
 
 ![Screenshot](images/hero.png)
 
+> The screenshot shows the deprecated historical chat page. It is replaced by the [Assistant page](assistant-page.md) and the [chat modal](chat-modal.md).
+
 Features:
 
-- Simple conversational chat interface
+- Conversational chat in the [Assistant page](assistant-page.md) and the [chat modal](chat-modal.md) (the historical chat page is deprecated)
 - Configure multiple AI "agents" for specific purposes
 - Modular approach to providing agent implementations
 - Provide "tools" to agents through Backstage extensions

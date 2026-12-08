@@ -5,6 +5,12 @@ the Search page, the Software Catalog and any catalog entity page, so users can
 ask a question without leaving the page. It knows where it was opened and can
 hand the conversation over to the [Assistant page](assistant-page.md).
 
+> **Replacing the historical chat page.** The page at `/aws-genai/:agentName` is
+> deprecated. The chat modal covers short questions from any surface, and
+> **Open in Assistant** continues a conversation in the
+> [Assistant page](assistant-page.md). See
+> [Migrating from the historical page](assistant-page.md#migrating-from-the-historical-page).
+
 ## Surfaces and trigger
 
 The new frontend system mounts the modal for you. No code change is needed

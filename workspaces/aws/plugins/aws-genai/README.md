@@ -4,6 +4,8 @@ This experimental Backstage plugin helps build generative AI assistants in a man
 
 ![Screenshot](../../docs/genai/images/hero.png)
 
+_The screenshot shows the deprecated historical chat page._
+
 Features:
 
 - Simple conversational chat interface
@@ -90,7 +92,15 @@ export default createApp({
 });
 ```
 
-The chat page is mounted at `/aws-genai/:agentName`. Override the path from
+> **Deprecated: the historical chat page.** The page at `/aws-genai/:agentName`
+> (`page:aws-genai`) is deprecated and will be removed in a future release. Use the
+> [Assistant page](#assistant-page) at `/aws-genai-assistant/:agentName` and the
+> chat modal instead. To migrate, link your sidebar to `aws-genai-assistant/<agent>`,
+> rename a `page:aws-genai` path override to `page:aws-genai/assistant`, and note
+> that the Assistant page keeps its history in the backend, not in local storage.
+> See [Migrating from the historical page](../../docs/genai/assistant-page.md#migrating-from-the-historical-page).
+
+The historical chat page is mounted at `/aws-genai/:agentName`. Override the path from
 `app-config.yaml` if you prefer another one:
 
 ```yaml
@@ -112,7 +122,7 @@ link to a concrete agent path from your app's nav content, for example:
 ### Assistant page
 
 A second chat page, built with Assistant UI, is mounted per agent at
-`/aws-genai-assistant/:agentName` next to the historical page. It is laid out
+`/aws-genai-assistant/:agentName` next to the deprecated historical page. It is laid out
 like the Software Catalog page: a header with the agent name and a **New chat**
 button, a filter column on the left (search, an
 All/Pinned filter and the conversations grouped by recency with rename, pin and
@@ -206,7 +216,7 @@ Start the Backstage application:
 yarn start
 ```
 
-Access the application in your browser and select the "Chat Assistant" option in the menu. Ask a general question like "What is Terraform?".
+Access the application in your browser and select the "Assistant UI" option in the menu (the "Chat Assistant" entry opens the deprecated historical page). Ask a general question like "What is Terraform?".
 
 ### Registering actions
 
