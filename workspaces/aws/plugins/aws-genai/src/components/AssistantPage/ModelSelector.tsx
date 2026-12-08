@@ -17,32 +17,45 @@ import { Button, DialogTrigger, Popover, Text } from '@backstage/ui';
 import { RiArrowDownSLine } from '@remixicon/react';
 import { ModelStatusCard } from './ModelStatusCard';
 import type { ModelStatusState } from './useAgentCatalogs';
-import styles from './HistorySidebar.module.css';
+import styles from './Composer.module.css';
+
+/** Props of {@link ModelSelector}. */
+export interface ModelSelectorProps {
+  model: ModelStatusState;
+  agentName: string;
+}
+
 /**
- * The read-only Model field of the filter column. It shows the model the
- * agent runs on: the agent comes from the route, so there is nothing to
- * switch. The popover holds the status and the opt-in connection check.
+ * The read-only model selector of the composer. It shows the model the agent
+ * runs on: the agent comes from the route, so there is nothing to switch. The
+ * popover holds the agent, the status and the opt-in connection check.
  */
-export const ModelSelector = ({ model }: { model: ModelStatusState }) => (
-  <div className={styles.field}>
-    <Text variant="body-medium" weight="bold">
-      Model
-    </Text>
+export const ModelSelector = ({ model, agentName }: ModelSelectorProps) => {
+  const modelId = model.status?.modelId;
+  return (
     <DialogTrigger>
       <Button
-        size="medium"
+        size="small"
         variant="secondary"
         className={styles.modelButton}
         iconEnd={<RiArrowDownSLine />}
-        aria-label={`Model: ${model.status?.modelId ?? 'unknown'}`}
+        aria-label={
+          modelId ? `Model: ${modelId}. Agent: ${agentName}` : 'Model'
+        }
       >
-        {model.status?.modelId ?? 'Model'}
+        <span className={styles.modelLabel}>{modelId ?? 'Model'}</span>
       </Button>
-      <Popover placement="bottom start" aria-label="Model status" hideArrow>
+      <Popover placement="top end" aria-label="Model status" hideArrow>
         <div className={styles.modelPanel}>
+          <div className={styles.agentRow}>
+            <Text variant="body-small" color="secondary">
+              Agent
+            </Text>
+            <Text variant="body-small">{agentName}</Text>
+          </div>
           <ModelStatusCard model={model} />
         </div>
       </Popover>
     </DialogTrigger>
-  </div>
-);
+  );
+};

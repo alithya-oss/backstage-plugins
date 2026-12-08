@@ -45,7 +45,7 @@ describe('HistorySidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Conversations',
     });
-    expect(await within(nav).findByLabelText('Agent')).toHaveValue('general');
+    expect(within(nav).queryByLabelText('Agent')).not.toBeInTheDocument();
     const rows = await within(nav).findAllByRole('listitem');
     expect(
       rows.map(item => within(item).getAllByRole('button')[0].title),
@@ -190,8 +190,7 @@ describe('HistorySidebar', () => {
     expect(screen.queryByText('Catalog questions')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pinned' })).toBeInTheDocument();
   });
-  it('has no collapse rail, labels groups in uppercase with their counts and opens the model status', async () => {
-    const user = userEvent.setup();
+  it('has no collapse rail, labels groups in uppercase with their counts and has no Agent or Model field', async () => {
     const now = new Date().toISOString();
     const { api } = renderPage({
       getConversations: jest.fn().mockResolvedValue([
@@ -205,17 +204,16 @@ describe('HistorySidebar', () => {
     expect(
       screen.queryByRole('button', { name: 'Toggle sidebar' }),
     ).not.toBeInTheDocument();
-    const model = await screen.findByRole('button', { name: 'Model: llama3' });
-    expect(model).toHaveTextContent('llama3');
+    const nav = screen.getByRole('navigation', { name: 'Conversations' });
+    expect(within(nav).queryByText('Agent')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Model')).not.toBeInTheDocument();
+    expect(
+      within(nav).queryByRole('button', { name: /^Model/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /^Model/ }),
+    ).toBeInTheDocument();
     expect(api.checkModel).not.toHaveBeenCalled();
-    await user.click(model);
-    expect(await screen.findByText('ollama')).toBeInTheDocument();
-    expect(screen.getByText('http://localhost:11434')).toBeInTheDocument();
-    expect(screen.getByText('Configured')).toBeInTheDocument();
-    expect(api.checkModel).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Check connection' }));
-    expect(await screen.findByText('Connected')).toBeInTheDocument();
-    expect(api.checkModel).toHaveBeenCalledWith('general');
   });
   it('reports an empty list, an unavailable list with a retry and a failed action as an alert', async () => {
     const user = userEvent.setup();

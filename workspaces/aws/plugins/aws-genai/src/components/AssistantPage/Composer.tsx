@@ -18,18 +18,24 @@ import { Button, ButtonIcon, Text } from '@backstage/ui';
 import { RiAddLine, RiSendPlane2Line, RiToolsLine } from '@remixicon/react';
 import { ToolsPopover, type ComposerToolsProps } from './ComposerToolsPopover';
 import styles from './Composer.module.css';
+import { ModelSelector } from './ModelSelector';
+import type { ModelStatusState } from './useAgentCatalogs';
 import { toolKey } from './ToolGroups';
 /** What the composer controls besides the text. */
-export type ComposerProps = ComposerToolsProps;
+export type ComposerProps = ComposerToolsProps & {
+  /** Status of the agent's model, shown in the model selector. */
+  model: ModelStatusState;
+  agentName: string;
+};
 /**
  * The prompt composer, docked at the bottom of the conversation card: the
- * input over a bar with the tools ("+" and a chip with the enabled count) and
- * Send. Enter submits
+ * input over a bar with the tools ("+" and a chip with the enabled count), the
+ * model selector and Send. Enter submits
  * and Shift-Enter inserts a newline, which is the primitive's default submit
  * mode. While a run is in flight the send control is replaced by a cancel
  * control.
  */
-export const Composer = (toolProps: ComposerProps) => {
+export const Composer = ({ model, agentName, ...toolProps }: ComposerProps) => {
   const isRunning = useAuiState(state => state.thread.isRunning);
   const isEmpty = useAuiState(state => state.composer.isEmpty);
   const { tools, disabledTools } = toolProps;
@@ -80,6 +86,7 @@ export const Composer = (toolProps: ComposerProps) => {
             />
           </div>
           <div className={styles.group}>
+            <ModelSelector model={model} agentName={agentName} />
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
                 <Button variant="secondary" destructive>

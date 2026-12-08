@@ -17,7 +17,8 @@ import { Badge, Button, Text } from '@backstage/ui';
 import type { ModelStatusState } from './useAgentCatalogs';
 import styles from './panels.module.css';
 
-const BADGE: Record<string, string> = {
+/** Display label of each model status. */
+export const MODEL_STATUS_LABEL: Record<string, string> = {
   configured: 'Configured',
   connected: 'Connected',
   unreachable: 'Unreachable',
@@ -56,7 +57,7 @@ export const ModelStatusCard = ({ model }: { model: ModelStatusState }) => {
   ];
   return (
     <div className={styles.card}>
-      <Badge>{BADGE[status.status] ?? status.status}</Badge>
+      <Badge>{MODEL_STATUS_LABEL[status.status] ?? status.status}</Badge>
       <dl className={styles.facts}>
         {rows
           .filter(([, value]) => value)

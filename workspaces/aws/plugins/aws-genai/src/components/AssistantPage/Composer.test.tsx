@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderPage, submit } from './__testUtils__/renderPage';
 import { tools } from './__testUtils__/renderPage';
@@ -126,5 +126,45 @@ describe('Composer', () => {
     expect(
       screen.queryByText('The tool list is unavailable.'),
     ).not.toBeInTheDocument();
+  });
+  it('shows the model selector in the bar, opens its popover with the agent and the status, checks the connection and closes on Escape', async () => {
+    const user = userEvent.setup();
+    const { api } = renderPage();
+    const selector = await screen.findByRole('button', {
+      name: 'Model: llama3. Agent: general',
+    });
+    expect(selector).toHaveTextContent('llama3');
+    expect(api.checkModel).not.toHaveBeenCalled();
+    await user.click(selector);
+    expect(await screen.findByText('ollama')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('dialog')).getByText('general'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Configured')).toBeInTheDocument();
+    expect(api.checkModel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(api.checkModel).toHaveBeenCalledTimes(1);
+    expect(api.checkModel).toHaveBeenCalledWith('general');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Connected')).not.toBeInTheDocument();
+    await waitFor(() => expect(selector).toHaveFocus());
+  });
+  it('offers a retry in the model popover when the status is unavailable', async () => {
+    const user = userEvent.setup();
+    const getModelStatus = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ provider: 'ollama', status: 'configured' });
+    renderPage({ getModelStatus });
+    const selector = await screen.findByRole('button', { name: 'Model' });
+    await user.click(selector);
+    expect(
+      await screen.findByText('The model status is unavailable.'),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry model status' }),
+    );
+    expect(await screen.findByText('Configured')).toBeInTheDocument();
   });
 });

@@ -47,8 +47,7 @@ conversation on the right.
 
 ### Filter column
 
-The column has no card. It holds the read-only **Agent** field and the read-only
-**Model** field, a **Search** field with a clear button, a **Show** select
+The column has no card. It holds a **Search** field with a clear button, a **Show** select
 (**All** or **Pinned**) and the conversations. The search matches conversation
 titles. Conversations are grouped as **PINNED**, **TODAY**, **YESTERDAY**,
 **PREVIOUS 7 DAYS** and **EARLIER**, and the group names follow your local
@@ -73,7 +72,7 @@ scrolls back down when you have scrolled up.
 ### Composer
 
 The composer is docked at the bottom of the card with the input, a **+** button
-and a chip (for example `3 of 4 tools`) that both open the tools popover, and Send (Cancel while a run is in flight). A line under the card reminds you that
+and a chip (for example `3 of 4 tools`) that both open the tools popover, the model selector, and Send (Cancel while a run is in flight). A line under the card reminds you that
 the assistant can make mistakes and acts only through the tools you enable.
 
 - **Tools.** The popover lists the actions discovered from the actions registry,
@@ -85,9 +84,11 @@ the assistant can make mistakes and acts only through the tools you enable.
   adopter opted in, start switched off. A switch limits the next run only; it never
   grants an action the agent's `tools` filter does not already grant. The same popover
   lists the **search indexes** with their switches.
-- **Model.** The **Model** field in the filter column shows the model ID. It is
-  read-only: the agent comes from the page's route, so the model cannot be
-  switched. Its popover shows the
+- **Model.** The model selector, to the left of Send, shows the model ID with a
+  chevron (only the icon under 480 px; the full name stays in its accessible
+  label). It is read-only: the agent comes from the page's route, so the model
+  cannot be switched. Its popover opens upward, closes on Escape and shows the
+  agent name, the
   provider, the model ID, the region (Bedrock) or base URL (OpenAI, Ollama) and a
   badge. On load the badge reads _Configured_: it reflects the configuration and
   no call is made. **Check connection** asks the backend to probe the model

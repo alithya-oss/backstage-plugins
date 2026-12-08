@@ -150,6 +150,8 @@ export function useAssistantChat(
     thread.error ??
     (openError ? { kind: 'agent' as const, message: openError } : undefined);
   const composerProps: ComposerProps = {
+    model,
+    agentName,
     tools,
     indexes,
     disabledTools,

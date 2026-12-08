@@ -25,6 +25,12 @@ Closing it while an answer streams does not stop the run.
 The modal shows a removable chip above the composer with what the question is
 about, and offers starter prompts that match it.
 
+The composer has the same model selector as the
+[Assistant page](assistant-page.md): it shows the model name next to Send, and
+its popover shows the agent, the model status and an opt-in **Check connection**.
+The dialog header shows a read-only chip with the model status (for example
+_Configured_).
+
 | Surface | Context sent to the backend            |
 | ------- | -------------------------------------- |
 | entity  | the entity reference                   |

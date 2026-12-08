@@ -39,7 +39,7 @@ export interface AssistantPageContentProps {
 
 /**
  * Body of the Assistant UI page, laid out like the Software Catalog page: a
- * header with a New chat button, a filter column with the agent, the model and
+ * header with a New chat button, a filter column with the search, the filter and
  * the conversation history, and beside it a card with the conversation thread
  * in a centered column, the run failure when there is one and the docked
  * composer, over the runtime that {@link useAssistantThread} feeds. Under the
@@ -56,7 +56,6 @@ export const AssistantPageContent = ({
   const agentApi = useApi(agentApiRef);
   const conversations = useConversations(agentName);
   const {
-    model,
     thread,
     runtime,
     composerProps,
@@ -156,8 +155,6 @@ export const AssistantPageContent = ({
     : 'New chat';
   const sidebar = (
     <HistorySidebar
-      agentName={agentName}
-      model={model}
       conversations={conversations}
       activeSessionId={thread.sessionId}
       isOpeningConversation={isOpeningConversation}
