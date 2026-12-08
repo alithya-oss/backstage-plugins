@@ -17,6 +17,7 @@
 import { useMemo, type ReactNode } from 'react';
 import {
   MessagePrimitive,
+  SuggestionPrimitive,
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
@@ -70,6 +71,34 @@ const MessageSources = () => {
   );
   return <SourcesList sources={sources} />;
 };
+/**
+ * The prompts the thread offers: the agent's own while the conversation is
+ * empty, what it proposed after an answer once it has begun. Each sends on a
+ * click.
+ */
+const Suggestions = ({ starters }: { starters: boolean }) => {
+  const isEmpty = useAuiState(state => state.thread.isEmpty);
+  const count = useAuiState(state => state.thread.suggestions.length);
+  if (count === 0 || (isEmpty && !starters)) {
+    return null;
+  }
+  return (
+    <div
+      className={isEmpty ? styles.starters : styles.followUps}
+      aria-label={isEmpty ? 'Suggestions' : 'Suggested follow-ups'}
+      role="group"
+    >
+      <ThreadPrimitive.Suggestions>
+        {({ suggestion }) => (
+          <SuggestionPrimitive.Trigger send className={styles.suggestion}>
+            {suggestion.title ?? suggestion.prompt}
+          </SuggestionPrimitive.Trigger>
+        )}
+      </ThreadPrimitive.Suggestions>
+    </div>
+  );
+};
+
 const AssistantMessage = ({ title }: { title: string }) => {
   const isInterrupted = useAuiState(
     state =>
@@ -117,12 +146,18 @@ export const Thread = ({
   footer,
   title,
   tools = [],
+  starters = true,
 }: {
   footer?: ReactNode;
   /** Conversation title, used to name downloaded answers. */
   title: string;
   /** The agent's tools, so a tool call shows its display title. */
   tools?: readonly AgentToolDescriptor[];
+  /**
+   * Whether the empty conversation shows the agent's suggestions. A surface
+   * with its own starters turns this off and keeps only the follow-ups.
+   */
+  starters?: boolean;
 }) => {
   const toolTitles = useMemo(
     () =>
@@ -172,6 +207,7 @@ export const Thread = ({
               <ThreadPrimitive.Messages
                 components={{ UserMessage, AssistantMessage: Assistant }}
               />
+              {!isRunning && !isWaiting && <Suggestions starters={starters} />}
               {isRunning && (
                 <div className={styles.running} role="status">
                   <RiLoader4Line aria-hidden size={16} />

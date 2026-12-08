@@ -321,6 +321,13 @@ genai:
 
 The tool for invoking agents simply accepts a parameter called `query` which is expected to be a natural language query, and it will respond with the raw text output of the agent.
 
+### Suggestions
+
+An empty conversation offers the agent's `suggestions` (at most 6, 200
+characters each), and `followUps: { enabled: true }` proposes up to three
+follow-ups after each answer at the cost of one short extra model call. See
+[Suggestions](../../docs/genai/assistant-page.md#suggestions).
+
 ### Sources and tool displays
 
 Answers list the sources they cite, and catalog and TechDocs results show as

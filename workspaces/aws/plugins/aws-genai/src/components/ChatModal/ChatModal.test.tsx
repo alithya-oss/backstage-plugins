@@ -73,4 +73,43 @@ describe('AgentChatModal', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
   }, 30000);
+
+  it('offers the configured suggestions without a context and keeps the contextual starters with one', async () => {
+    const agentApi = {
+      chatStream: jest.fn(),
+      getAgentTools: async () => [],
+      getSearchIndexes: async () => [],
+      getAgentSuggestions: async () => ['Ask about my service'],
+      getModelStatus: async () => ({
+        provider: 'ollama',
+        status: 'configured',
+      }),
+    };
+    const routes = {
+      mountedRoutes: { '/aws-genai-assistant/:agentName': assistantRouteRef },
+    };
+    const open = (context?: { kind: 'catalog' }) =>
+      renderInTestApp(
+        <TestApiProvider apis={[[agentApiRef, agentApi as any]]}>
+          <AgentChatModal
+            isOpen
+            onClose={jest.fn()}
+            surface="catalog"
+            context={context}
+          />
+        </TestApiProvider>,
+        routes,
+      );
+
+    const first = await open();
+    expect(await screen.findByText('Ask about my service')).toBeInTheDocument();
+    expect(screen.queryByText('What can you help me with?')).toBeNull();
+    first.unmount();
+
+    await open({ kind: 'catalog' });
+    expect(
+      await screen.findByText('Give me an overview of these entities.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Ask about my service')).toBeNull();
+  }, 30000);
 });

@@ -68,6 +68,14 @@ genai:
           baseUrl: ${OLLAMA_BASE_URL} # (Required) Base URL for Ollama
 ```
 
+#### Follow-up suggestions
+
+With `followUps: { enabled: true, model? }` on the agent, this agent type makes
+the short extra model call that proposes follow-ups after an answer. It uses
+the agent's provider and model, without reasoning, unless `model` names another
+model of that provider. See
+[Suggestions](../../docs/genai/assistant-page.md#suggestions).
+
 #### Reasoning
 
 Off by default. `reasoning: { enabled: true, budgetTokens?, effort? }` under

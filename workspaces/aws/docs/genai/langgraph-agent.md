@@ -101,6 +101,13 @@ request. Reasoning signatures stay in the agent's memory and never reach the
 browser or the stored conversation. With `messagesMaxTokens`, reasoning text
 counts towards the limit and a tool call is never separated from its result.
 
+#### Follow-up suggestions
+
+`followUps: { enabled: true, model? }` on the agent turns on one short extra call
+after each answer, to the same provider as the agent and without reasoning. Set
+`model` to use a smaller model of that provider. See
+[Suggestions](assistant-page.md#suggestions).
+
 #### Bedrock credentials
 
 By default the Bedrock client uses the default AWS SDK credential chain (environment variables, shared config, instance or container roles). Set `bedrock.profile` to use a specific AWS CLI profile instead. The profile can use SSO, `credential_process` (for example IAM Roles Anywhere), or static keys. When `profile` is not set, the default credential chain applies.
