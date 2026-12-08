@@ -209,12 +209,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       },
       {
-        token: string;
         type: 'ChunkEvent';
+        token: string;
       }
     >,
     z.ZodObject<
@@ -244,14 +244,14 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       },
       {
         input: string;
-        type: 'ToolEvent';
         name: string;
+        type: 'ToolEvent';
         id?: string | undefined;
       }
     >,
@@ -265,15 +265,15 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       },
       {
-        output: string;
         type: 'ToolResultEvent';
         id: string;
+        output: string;
         isError: boolean;
       }
     >,
@@ -286,13 +286,13 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       'strip',
       z.ZodTypeAny,
       {
-        token: string;
         type: 'ReasoningEvent';
+        token: string;
         id?: string | undefined;
       },
       {
-        token: string;
         type: 'ReasoningEvent';
+        token: string;
         id?: string | undefined;
       }
     >,
@@ -310,8 +310,8 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         input: string;
-        type: 'ApprovalRequestEvent';
         name: string;
+        type: 'ApprovalRequestEvent';
         approvalId: string;
         toolCallId: string;
         expiresAt: string;
@@ -319,8 +319,8 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       },
       {
         input: string;
-        type: 'ApprovalRequestEvent';
         name: string;
+        type: 'ApprovalRequestEvent';
         approvalId: string;
         toolCallId: string;
         expiresAt: string;
@@ -371,12 +371,12 @@ export const EventSchema: z.ZodDiscriminatedUnion<
       z.ZodTypeAny,
       {
         type: 'DoneEvent';
-        finishReason: 'stop' | 'approval' | 'cancelled';
+        finishReason: 'stop' | 'cancelled' | 'approval';
         messageId: string;
       },
       {
         type: 'DoneEvent';
-        finishReason: 'stop' | 'approval' | 'cancelled';
+        finishReason: 'stop' | 'cancelled' | 'approval';
         messageId: string;
       }
     >,
