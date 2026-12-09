@@ -1,0 +1,90 @@
+// Diagrams of the AWS GenAI plugins.
+views {
+  view index {
+    title "System context"
+    description "Who uses the GenAI plugins and which outside services they call"
+
+    include user, mcpClient, backstage
+    include bedrock, openai, ollama, langfuse, braveApi, agentcoreApi
+    style element.tag = #optional {
+      border dashed
+    }
+  }
+
+  view containers of backstage {
+    title "Packages"
+    description "The GenAI packages inside the Backstage app and backend"
+
+    include *
+    include backstage.app.genai, backstage.server.*
+    exclude backstage.server.common
+    include user, mcpClient
+    include bedrock, openai, ollama, langfuse, braveApi, agentcoreApi
+    style element.tag = #optional {
+      border dashed
+    }
+  }
+
+  view frontend of backstage.app.genai {
+    title "Frontend plugin"
+    description "Pages, modal and API client of @alithya-oss/backstage-plugins-aws-genai"
+
+    include *
+    include user
+    include backstage.server.genaiBackend.router
+    style element.tag = #deprecated {
+      color muted
+      border dashed
+    }
+  }
+
+  view backend of backstage.server.genaiBackend {
+    title "Backend plugin"
+    description "Router, agent service, run pipeline and stores of @alithya-oss/backstage-plugins-aws-genai-backend"
+
+    include *
+    include backstage.server.genaiBackend.run.*
+    include backstage.server.langgraph.reactAgent
+    include backstage.server.actionsRegistry, backstage.server.search, backstage.server.techdocs
+    include backstage.db
+    include backstage.app.genai.agentApiClient, mcpClient
+  }
+
+  view agent of backstage.server.langgraph {
+    title "LangGraph agent"
+    description "The langgraph-react agent type and what it calls"
+
+    include *
+    include backstage.server.actionsRegistry, backstage.server.node, backstage.db
+    include backstage.server.genaiBackend.run.agentStart
+    include bedrock, openai, ollama, langfuse
+    style element.tag = #optional {
+      border dashed
+    }
+  }
+
+  dynamic view chatRun {
+    title "A chat run"
+    description "From a message on the Assistant page to the stored answer"
+
+    user -> backstage.app.genai.assistantPage "sends a message"
+    backstage.app.genai.assistantPage -> backstage.app.genai.agentApiClient "chatStream"
+    backstage.app.genai.agentApiClient -> backstage.server.genaiBackend.router "POST /v1/chat"
+    backstage.server.genaiBackend.router -> backstage.server.genaiBackend.agentService "stream"
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.requestChecks "checks the request"
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.runLock "reserves the conversation"
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.planner "plans the run"
+    backstage.server.genaiBackend.run.planner -> backstage.server.genaiBackend.sessionStore "reads branches, supersedes approvals"
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.agentStart "starts the agent"
+    backstage.server.genaiBackend.run.agentStart -> backstage.server.langgraph.reactAgent "streams the run"
+    loop "until the model answers" {
+      backstage.server.langgraph.reactAgent -> bedrock "calls the model"
+      backstage.server.langgraph.reactAgent -> backstage.server.actionsRegistry "invokes a tool"
+    }
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.decoration "adds sources, cuts outputs, audits"
+    backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run.finish "records and finishes"
+    backstage.server.genaiBackend.run.finish -> backstage.server.genaiBackend.sessionStore "stores the turns"
+    backstage.app.genai.agentApiClient <- backstage.server.genaiBackend.router "streamed events"
+    backstage.app.genai.assistantPage <- backstage.app.genai.agentApiClient "answer, tools, sources, follow-ups"
+  }
+}

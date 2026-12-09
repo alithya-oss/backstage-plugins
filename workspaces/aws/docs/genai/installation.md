@@ -52,13 +52,14 @@ export default createApp({
 });
 ```
 
-The chat page is mounted at `/aws-genai/:agentName`. Override the path from
-`app-config.yaml` if you prefer another one:
+The [Assistant page](assistant-page.md) is mounted at
+`/aws-genai-assistant/:agentName`. Override the path from `app-config.yaml` if you
+prefer another one:
 
 ```yaml
 app:
   extensions:
-    - page:aws-genai:
+    - page:aws-genai/assistant:
         config:
           path: /assistant/:agentName
 ```
@@ -68,10 +69,19 @@ The plugin does not contribute a sidebar entry: the route carries an
 link to a concrete agent path from your app's nav content, for example:
 
 ```tsx
-<SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
+<SidebarItem
+  icon={AssistantIcon}
+  to="aws-genai-assistant/general"
+  text="Assistant"
+/>
 ```
 
 The path segment `general` is the name of the agent we configure below.
+
+The plugin also mounts the deprecated historical chat page at
+`/aws-genai/:agentName`. A new installation does not need it: switch it off with
+`page:aws-genai: false` under `app.extensions`. See
+[Moving from the deprecated chat page](assistant-page.md#moving-from-the-deprecated-chat-page).
 
 ### Old frontend system
 

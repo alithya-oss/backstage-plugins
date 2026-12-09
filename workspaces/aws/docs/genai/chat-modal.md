@@ -5,6 +5,8 @@ the Search page, the Software Catalog and any catalog entity page, so users can
 ask a question without leaving the page. It knows where it was opened and can
 hand the conversation over to the [Assistant page](assistant-page.md).
 
+![The chat modal on an entity page, with the entity as context](images/chat-modal.png)
+
 ## Surfaces and trigger
 
 The new frontend system mounts the modal for you. No code change is needed

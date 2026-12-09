@@ -1,0 +1,234 @@
+// Elements and relationships of the AWS GenAI plugins, as packaged in
+// workspaces/aws/plugins.
+model {
+  user = actor "Backstage user" {
+    description "Asks the assistant from the Assistant page or the chat modal"
+  }
+  mcpClient = actor "MCP client" {
+    description "Kiro, Claude, Cursor or another MCP client, using a static token"
+  }
+
+  backstage = system "Backstage" {
+    description "The developer portal that hosts the GenAI plugins"
+
+    app = webapp "Backstage app" {
+      technology "React, new frontend system"
+
+      genai = plugin "aws-genai" {
+        description "Frontend plugin, @alithya-oss/backstage-plugins-aws-genai"
+        technology "React, Assistant UI, Backstage UI"
+
+        assistantPage = component "Assistant page" {
+          description '''
+            Chat page at `/aws-genai-assistant/:agentName`: conversation
+            history, streamed answers, tool calls and approvals, sources,
+            editing and branches, follow-ups
+          '''
+        }
+        chatModal = component "Chat modal" {
+          description "Dialog on the Search, Catalog and entity pages, sending the page as context"
+        }
+        chatPage = component "Chat page (deprecated)" {
+          #deprecated
+          description "Historical page at `/aws-genai/:agentName`, with a deprecation notice"
+        }
+        toolUi = component "Tool UI blueprint" {
+          description "Extension point for custom displays of tool calls, by action ID"
+        }
+        agentApiClient = component "Agent API client" {
+          description "agentApiRef: calls the backend and parses the event stream"
+        }
+      }
+    }
+
+    server = backend "Backstage backend" {
+      technology "Node.js, new backend system"
+
+      genaiBackend = plugin "aws-genai-backend" {
+        description "Backend plugin, @alithya-oss/backstage-plugins-aws-genai-backend"
+
+        router = component "HTTP router" {
+          technology "Express"
+          description '''
+            `/api/aws-genai/v1`: chat, conversations and branches, agent
+            tools, search indexes, model status, suggestions, MCP
+          '''
+        }
+        agentService = component "Agent service" {
+          description "DefaultAgentService: agents, conversations, runs"
+        }
+        run = component "Run pipeline" {
+          description "service/run: the steps of one chat run"
+
+          requestChecks = component "Request checks" {
+            description "Refuses requests that cannot apply to their conversation"
+          }
+          runLock = component "Run lock" {
+            description "One run at a time per conversation"
+          }
+          planner = component "Run planner" {
+            description "Fresh, resume after approvals, branch; supersedes pending approvals"
+          }
+          agentStart = component "Agent start" {
+            description "Adds page context and starts the agent"
+          }
+          decoration = component "Stream decoration" {
+            description "Sources, then output cut, then approval audit"
+          }
+          finish = component "Recording and follow-ups" {
+            description "Stores the turns, then adds follow-ups, then frees the lock"
+          }
+        }
+        sessionStore = component "Session store" {
+          description "DatabaseSessionStore: conversations, turns and branches"
+        }
+        coreActions = component "Core actions" {
+          description "search-catalog, search-techdocs, read-techdocs, query-agent-<name>"
+        }
+        sourceExtractors = component "Source extractors" {
+          description "Find sources in tool outputs; built-in and contributed"
+        }
+        mcpService = component "MCP service" {
+          description "Serves each agent as an MCP tool at `/v1/mcp/:agent`"
+        }
+      }
+
+      langgraph = module "aws-genai-agent-langgraph" {
+        description "LangGraph agent type `langgraph-react`"
+        technology "LangChain.js, LangGraph.js"
+
+        reactAgent = component "ReAct agent" {
+          description "Runs the model with the run's tools, approvals and reasoning"
+        }
+        checkpointer = component "Checkpointer" {
+          description "Agent memory: in memory, or the Backstage database with `memory: backstage`"
+        }
+      }
+
+      braveModule = module "brave-search module" {
+        #optional
+        description "Registers `aws-genai:brave-web-search` when `genai.braveSearch.apiKey` is set"
+      }
+      agentcoreModule = module "agentcore-web-search module" {
+        #optional
+        description "Registers `aws-genai:agentcore-web-search` when `genai.agentcoreWebSearch.region` is set"
+      }
+
+      node = library "aws-genai-node" {
+        description "Extension points: agent types, source extractors, tools (deprecated)"
+      }
+      common = library "aws-genai-common" {
+        description "Types and the chat event schema shared by frontend and backend"
+      }
+
+      actionsRegistry = component "Actions registry" {
+        technology "Backstage core service"
+        description "Actions of all plugins; agents call them as tools"
+      }
+      mcpActions = plugin "mcp-actions-backend" {
+        description "Exposes the actions registry over MCP at `/api/mcp-actions/v1`"
+      }
+      catalog = plugin "catalog-backend" {
+        description "Software catalog, with its catalog actions"
+      }
+      search = plugin "search-backend" {
+        description "Search indexes: software-catalog, techdocs"
+      }
+      techdocs = plugin "techdocs-backend" {
+        description "Documentation pages"
+      }
+    }
+
+    db = database "Backstage database" {
+      technology "PostgreSQL or SQLite"
+      description "Conversations and turns; LangGraph checkpoints with `memory: backstage`"
+    }
+  }
+
+  bedrock = external "Amazon Bedrock" {
+    technology "Converse API"
+  }
+  openai = external "OpenAI-compatible API" {
+    #optional
+  }
+  ollama = external "Ollama" {
+    #optional
+  }
+  langfuse = external "Langfuse" {
+    #optional
+    description "Traces of agent runs"
+  }
+  braveApi = external "Brave Search API" {
+    #optional
+  }
+  agentcoreApi = external "AgentCore Web Search" {
+    #optional
+    technology "InvokeWebSearch, IAM"
+  }
+
+  // People
+  user -> backstage.app.genai.assistantPage "chats with an agent"
+  user -> backstage.app.genai.chatModal "asks from Search, Catalog or an entity"
+  user -> backstage.app.genai.chatPage "chats (deprecated)"
+  mcpClient -> backstage.server.mcpActions "calls actions, including agents" {
+    technology "MCP"
+  }
+  mcpClient -> backstage.server.genaiBackend.router "queries an agent" {
+    technology "MCP"
+  }
+
+  // Frontend
+  backstage.app.genai.chatModal -> backstage.app.genai.assistantPage "Open in Assistant"
+  backstage.app.genai.chatPage -> backstage.app.genai.assistantPage "links to"
+  backstage.app.genai.toolUi -> backstage.app.genai.assistantPage "renders tool calls in"
+  backstage.app.genai.assistantPage -> backstage.app.genai.agentApiClient "runs and reads conversations"
+  backstage.app.genai.chatModal -> backstage.app.genai.agentApiClient "runs with page context"
+  backstage.app.genai.chatPage -> backstage.app.genai.agentApiClient "runs"
+  backstage.app.genai.agentApiClient -[streams]-> backstage.server.genaiBackend.router "chat runs and conversations"
+
+  // Backend plugin
+  backstage.server.genaiBackend.router -> backstage.server.genaiBackend.agentService "delegates to"
+  backstage.server.genaiBackend.router -> backstage.server.genaiBackend.mcpService "serves MCP requests with"
+  backstage.server.genaiBackend.mcpService -> backstage.server.genaiBackend.agentService "queries agents"
+  backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.run "starts runs with"
+  backstage.server.genaiBackend.agentService -> backstage.server.genaiBackend.sessionStore "lists and edits conversations"
+  backstage.server.genaiBackend.run.planner -> backstage.server.genaiBackend.sessionStore "reads branches and paused turns"
+  backstage.server.genaiBackend.run.agentStart -[streams]-> backstage.server.langgraph.reactAgent "streams a run" {
+    technology "agent type extension point"
+  }
+  backstage.server.genaiBackend.run.decoration -> backstage.server.genaiBackend.sourceExtractors "finds sources with"
+  backstage.server.genaiBackend.run.finish -> backstage.server.genaiBackend.sessionStore "stores turns"
+  backstage.server.genaiBackend.sessionStore -> backstage.db "reads and writes" {
+    technology "Knex"
+  }
+  backstage.server.genaiBackend.coreActions -[registers]-> backstage.server.actionsRegistry "registers"
+  backstage.server.genaiBackend.coreActions -> backstage.server.search "queries"
+  backstage.server.genaiBackend.coreActions -> backstage.server.techdocs "reads pages"
+  backstage.server.genaiBackend.coreActions -> backstage.server.genaiBackend.agentService "query-agent actions run"
+
+  // Agent
+  backstage.server.langgraph -[registers]-> backstage.server.node "contributes the agent type through"
+  backstage.server.langgraph.reactAgent -> backstage.server.actionsRegistry "invokes tools" {
+    technology "actions service"
+  }
+  backstage.server.langgraph.reactAgent -> backstage.server.langgraph.checkpointer "keeps memory in"
+  backstage.server.langgraph.checkpointer -> backstage.db "checkpoints" {
+    technology "PostgreSQL saver"
+  }
+  backstage.server.langgraph.reactAgent -> bedrock "calls the model"
+  backstage.server.langgraph.reactAgent -> openai "calls the model"
+  backstage.server.langgraph.reactAgent -> ollama "calls the model"
+  backstage.server.langgraph.reactAgent -> langfuse "sends traces"
+
+  // Web search and other actions
+  backstage.server.braveModule -[registers]-> backstage.server.actionsRegistry "registers brave-web-search"
+  backstage.server.braveModule -> braveApi "searches" {
+    technology "HTTPS, subscription token"
+  }
+  backstage.server.agentcoreModule -[registers]-> backstage.server.actionsRegistry "registers agentcore-web-search"
+  backstage.server.agentcoreModule -> agentcoreApi "searches" {
+    technology "AWS SDK, SigV4"
+  }
+  backstage.server.catalog -[registers]-> backstage.server.actionsRegistry "registers catalog actions"
+  backstage.server.mcpActions -> backstage.server.actionsRegistry "lists and invokes"
+}

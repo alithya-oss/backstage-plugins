@@ -1,18 +1,21 @@
 # Assistant page
 
-The plugin ships a second chat page next to the historical one. It is built with
-[Assistant UI](https://www.assistant-ui.com/) and adds a conversation history and a composer to switch the
-agent's tools and search indexes on or off for the next run, to see which model
-the agent uses, and to manage past conversations. The historical chat page at
-`/aws-genai/:agentName` keeps its own UI. The deprecated `AgentChatPage` export of
-the old frontend system renders this page, so it needs the `:agentName` route
-parameter.
+The Assistant page is the plugin's chat page. It is built with
+[Assistant UI](https://www.assistant-ui.com/) and adds a conversation history and a
+composer to switch the agent's tools and search indexes on or off for the next
+run, to see which model the agent uses, and to manage past conversations.
+
+![The Assistant page answering a catalog question, with its sources](images/assistant-page.png)
+
+The historical chat page at `/aws-genai/:agentName` is deprecated. See
+[Moving from the deprecated chat page](#moving-from-the-deprecated-chat-page). The
+deprecated `AgentChatPage` export of the old frontend system already renders the
+Assistant page, so it needs the `:agentName` route parameter.
 
 ## Route and navigation
 
-The page is mounted per agent at `/aws-genai-assistant/:agentName`, next to the
-historical page at `/aws-genai/:agentName`. Override the path in
-`app-config.yaml` if you prefer another one:
+The page is mounted per agent at `/aws-genai-assistant/:agentName`. Override the
+path in `app-config.yaml` if you prefer another one:
 
 ```yaml
 app:
@@ -22,21 +25,41 @@ app:
           path: /assistant/:agentName
 ```
 
-As with the historical page, the plugin contributes no sidebar entry, because the
-route needs an agent name. Add one entry per page in your app's sidebar. The two
-entries should use distinct icons:
+The plugin contributes no sidebar entry, because the route needs an agent name.
+Add one in your app's sidebar:
 
 ```tsx
-<SidebarItem icon={ChatIcon} to="aws-genai/general" text="Chat Assistant" />
 <SidebarItem
   icon={AssistantIcon}
   to="aws-genai-assistant/general"
-  text="Assistant UI"
+  text="Assistant"
 />
 ```
 
-An application that upgrades the plugin and mounts only the historical page
-behaves as before.
+## Moving from the deprecated chat page
+
+The historical chat page at `/aws-genai/:agentName` still works, and shows a
+notice that it is deprecated, with a link to the Assistant page of the same agent.
+It will be removed in a future release.
+
+![The deprecated chat page with its notice](images/deprecated-chat-page.png)
+
+To move to the Assistant page:
+
+1. Point your sidebar entry at `aws-genai-assistant/<agent>` instead of
+   `aws-genai/<agent>`, as shown above.
+2. Update links and bookmarks that open `/aws-genai/<agent>`.
+3. Switch the historical page off, so it is no longer reachable:
+
+   ```yaml
+   app:
+     extensions:
+       - page:aws-genai: false
+   ```
+
+The agent configuration, the backend and the stored conversations are shared, so
+no backend or configuration change is needed. The `genai.chat.showInformation`
+setting only affects the historical page.
 
 ## Layout
 
@@ -98,6 +121,9 @@ older messages after a backend restart with in-memory agent memory (see
 [Branches](langgraph-agent.md#branches)), and on a message whose answer failed
 before it was stored. The conversation title stays the one taken from the
 first message; deleting a conversation deletes every version.
+
+Pressing the Up arrow in an empty composer opens your last message for editing,
+with the cursor in it, when Edit is offered for it and no answer is streaming.
 
 ### Streaming, reasoning and tools
 
@@ -178,9 +204,14 @@ backend first.
 
 ### Composer
 
-The composer is docked at the bottom of the card with the input, a **+** button
-and a chip (for example `3 of 4 tools`) that both open the tools popover, the model selector, and Send (Cancel while a run is in flight). A line under the card reminds you that
-the assistant can make mistakes and acts only through the tools you enable.
+The composer floats at the bottom of the conversation with the input, a **+**
+button and a chip (for example `3 of 4 tools`) that both open the tools popover,
+the model selector, and a round **Send** button with an up arrow. While an answer
+streams, Send is replaced by a round red **Stop** button. The composer is about
+four characters narrower than the conversation on each side and translucent, so
+the conversation scrolling under it stays visible, blurred. A line under it
+reminds you that the assistant can make mistakes and acts only through the tools
+you enable.
 
 - **Tools.** The popover lists the actions discovered from the actions registry,
   grouped by the plugin that registered them (for example `catalog`), with peer

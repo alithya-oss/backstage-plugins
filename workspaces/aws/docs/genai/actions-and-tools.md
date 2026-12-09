@@ -60,6 +60,41 @@ These are the core actions provided:
 
 You can find other actions from various plugins, such as the [CodePipeline plugin](https://github.com/awslabs/backstage-plugins-for-aws/blob/main/plugins/codepipeline/README.md#model-context-protocol-integration) from the upstream AWS plugins.
 
+## Web search
+
+Two backend modules register a web search action that agents can opt into. Both
+return titles, URLs and text extracts, tell the model to treat the results as
+untrusted, and register nothing until they are configured.
+
+| Module                                                                         | Action                           | Configuration                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search`         | `aws-genai:brave-web-search`     | `genai.braveSearch.apiKey`, a [Brave Search API](https://brave.com/search/api/) key                                                                                |
+| `@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search` | `aws-genai:agentcore-web-search` | `genai.agentcoreWebSearch.region`. Credentials come from the `aws` section through `@backstage/integration-aws-node`, and need `bedrock-agentcore:InvokeWebSearch` |
+
+```ts
+backend.add(
+  import(
+    '@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search'
+  ),
+);
+```
+
+```yaml
+genai:
+  braveSearch:
+    apiKey: ${BRAVE_API_KEY}
+  agents:
+    general:
+      tools:
+        include:
+          - 'aws-genai:brave-web-search'
+```
+
+Actions of the `aws-genai` plugin are withheld from agents unless `tools.include`
+names them, so each agent opts in. The AgentCore Web Search API is only offered in
+some AWS Regions, which is why it has its own `region` setting. See each module's
+README for the full configuration.
+
 ## Adding tools
 
 WARNING: This mechanism is deprecated and will be removed soon. Please migrate any custom tools to the actions registry (see above).
@@ -262,7 +297,7 @@ frontend system gets the built-in displays only.
 The Assistant page lists the actions discovered from the registry, grouped by the
 plugin that registered them with their ID, title, description and attributes, and
 the peer agents the agent can query in an **Agents** group. Each can be switched off for the next run from the panel.
-See [Assistant page](./assistant-page.md#side-panel).
+See [Assistant page](./assistant-page.md#composer).
 
 While a run is in flight, each call shows as a card with the tool's display
 title, its arguments and its result, and Running, Failed or Done. Results longer
