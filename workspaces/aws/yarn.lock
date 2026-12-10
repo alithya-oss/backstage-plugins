@@ -110,9 +110,9 @@ __metadata:
     "@backstage/theme": "backstage:^"
     "@backstage/types": "backstage:^"
     "@immobiliarelabs/backstage-plugin-gitlab": "npm:^7.0.1"
-    "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:^4.0.0-alpha.61"
+    "@mui/material": "npm:^5.0.0"
     "@testing-library/jest-dom": "npm:^6.4.8"
     "@types/file-saver": "npm:^2.0.5"
     "@types/node": "npm:*"
@@ -8703,7 +8703,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/material@npm:^5.12.2":
+"@mui/material@npm:^5.0.0, @mui/material@npm:^5.12.2":
   version: 5.18.0
   resolution: "@mui/material@npm:5.18.0"
   dependencies:
@@ -16829,8 +16829,8 @@ __metadata:
     "@backstage/plugin-user-settings": "backstage:^"
     "@backstage/test-utils": "backstage:^"
     "@backstage/ui": "backstage:^"
-    "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
+    "@mui/material": "npm:^5.0.0"
     "@playwright/test": "npm:^1.32.3"
     "@remixicon/react": "npm:^4.9.0"
     "@testing-library/dom": "npm:^9.0.0"
