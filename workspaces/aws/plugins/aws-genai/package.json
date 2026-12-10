@@ -61,7 +61,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "ts-pattern": "^5.5.0",
-    "zod": "^3.23.8"
+    "zod": "^4.0.0"
   },
   "peerDependencies": {
     "react": "^18",

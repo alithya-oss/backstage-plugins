@@ -202,7 +202,7 @@ __metadata:
     "@types/pg": "npm:^8.11.6"
     langfuse-langchain: "npm:^3.39.2"
     openai: "npm:^7.47.0"
-    zod: "npm:^3.25.76"
+    zod: "npm:^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -263,7 +263,7 @@ __metadata:
     supertest: "npm:^6.2.4"
     turndown: "npm:^7.2.0"
     uuid: "npm:^11.0.0"
-    zod: "npm:^3.23.8"
+    zod: "npm:^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -274,7 +274,7 @@ __metadata:
     "@backstage/cli": "backstage:^"
     cross-fetch: "npm:^4.0.0"
     uri-template: "npm:^2.0.0"
-    zod: "npm:^3.23.8"
+    zod: "npm:^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -323,7 +323,7 @@ __metadata:
     react-router-dom: "npm:^6.3.0"
     remark-gfm: "npm:^4.0.1"
     ts-pattern: "npm:^5.5.0"
-    zod: "npm:^3.23.8"
+    zod: "npm:^4.0.0"
   peerDependencies:
     react: ^18
     react-dom: ^18
@@ -38143,7 +38143,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^3.19.1, zod@npm:^3.23.8, zod@npm:^3.25.76":
+"zod@npm:^3.19.1, zod@npm:^3.25.76":
   version: 3.25.76
   resolution: "zod@npm:3.25.76"
   checksum: 10/f0c963ec40cd96858451d1690404d603d36507c1fc9682f2dae59ab38b578687d542708a7fdbf645f77926f78c9ed558f57c3d3aa226c285f798df0c4da16995
