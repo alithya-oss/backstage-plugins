@@ -44,8 +44,10 @@ TechDocs.
     each package exports the NFS plugin (`createFrontendPlugin`). The old
     frontend system is **legacy**: it is exported from a `legacy.ts` entry
     point (`./legacy`) as a classic TechDocs addon, and is the only part that
-    may be removed in a later major. No `./alpha` split. Whether TechDocs offers
-    an addon blueprint at the pinned version is checked in Design.
+    may be removed in a later major. No `./alpha` split (upstream ships its addon
+    modules from `./alpha`; here NFS is the default, so they live at the root).
+    The exact addon blueprint available at the pinned TechDocs version is
+    checked in Design.
   - The two packages share no runtime dependency on each other. Code that would
     be common (for example sizing helpers) is duplicated or deferred, not put in
     a shared package, unless Design shows a real need.
@@ -114,14 +116,27 @@ script loading, security, and test strategy.
 
 ### Open questions for the reviewer
 
-1. **Plugin names.** Proposed `@alithya-oss/backstage-plugin-techdocs-addon-d2`
-   and `@alithya-oss/backstage-plugin-techdocs-addon-likec4` in workspace
-   `architecture-as-code`. Confirm the names.
-2. **D2 in the reader.** Whether the sanitizer keeps the inline SVG intact is to
+1. **D2 in the reader.** Whether the sanitizer keeps the inline SVG intact is to
    be verified in Design. If it does not, a small addon pass is needed, which
    changes the D2 requirements.
 
 ### Settled by review
+
+- **Naming** follows the TechDocs Addons documentation and ADR011 (plugin
+  package structure): an addon is an optional module of the TechDocs frontend
+  plugin, so packages are named `x-module-<name>` with `x` = `techdocs`, under
+  the repository prefix `@alithya-oss/backstage-plugin-`:
+  - `@alithya-oss/backstage-plugin-techdocs-module-d2`, in
+    `plugins/techdocs-module-d2/`
+  - `@alithya-oss/backstage-plugin-techdocs-module-likec4`, in
+    `plugins/techdocs-module-likec4/`
+  - NFS addon module exports follow the upstream pattern
+    `techDocs<Name>AddonModule` (`techDocsD2AddonModule`,
+    `techDocsLikeC4AddonModule`), created with `createFrontendModule` for
+    plugin `techdocs`. Legacy addons are exported from `legacy.ts` as
+    `D2Addon` and `LikeC4Addon`, created with `createTechDocsAddonExtension`
+    and registered at the `Content` location.
+  - Named exports only (ADR003).
 
 - NFS by default, old system as legacy (`legacy.ts`).
 - Both plugins and the workspace are licensed **Apache-2.0**. `mkdocs-d2-plugin`
