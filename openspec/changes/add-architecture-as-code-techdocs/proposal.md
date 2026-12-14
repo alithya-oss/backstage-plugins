@@ -40,9 +40,12 @@ TechDocs.
     component script for the current entity from the TechDocs site
     (authenticated), once per page, and size the elements; the full-viewer
     variant is mounted in a sandboxed frame as in the reference.
-  - Each is exposed as a TechDocs addon for the classic system and, from
-    `./alpha`, as an extension for the new frontend system when TechDocs offers
-    an addon blueprint at the pinned version (see Open questions).
+  - **The new frontend system (NFS) is the default.** The root entry point of
+    each package exports the NFS plugin (`createFrontendPlugin`). The old
+    frontend system is **legacy**: it is exported from a `legacy.ts` entry
+    point (`./legacy`) as a classic TechDocs addon, and is the only part that
+    may be removed in a later major. No `./alpha` split. Whether TechDocs offers
+    an addon blueprint at the pinned version is checked in Design.
   - The two packages share no runtime dependency on each other. Code that would
     be common (for example sizing helpers) is duplicated or deferred, not put in
     a shared package, unless Design shows a real need.
@@ -57,8 +60,8 @@ TechDocs.
   site, so they exercise the plugins.
 - **Ship an example**: a small docs site with a D2 diagram and a LikeC4 model
   with views, used as a fixture and as documentation (sibling sub-issues).
-- **Release** with a changeset, README, and generated `report.api.md` /
-  `report-alpha.api.md` / knip reports.
+- **Release** with a changeset, README, and generated `report.api.md` and
+  per-entry-point API reports, and knip reports.
 
 ### Decisions assumed in this proposal
 
@@ -105,7 +108,7 @@ None. `openspec/specs/` has no architecture or TechDocs capability.
 ## Design
 
 **A `design.md` is required** (sub-issue Design). Decisions to settle there:
-addon versus app module, the NFS entry point, sanitizer behaviour for D2 SVG,
+addon versus app module, the NFS addon extension and the `./legacy` entry, sanitizer behaviour for D2 SVG,
 LikeC4 render mode (web component versus sandboxed viewer frame), authenticated
 script loading, security, and test strategy.
 
@@ -114,14 +117,15 @@ script loading, security, and test strategy.
 1. **Plugin names.** Proposed `@alithya-oss/backstage-plugin-techdocs-addon-d2`
    and `@alithya-oss/backstage-plugin-techdocs-addon-likec4` in workspace
    `architecture-as-code`. Confirm the names.
-2. **NFS support.** Confirm that a classic addon plus an `./alpha` NFS extension
-   is wanted, or that the plugin may be NFS-only if `plugin-techdocs` at the
-   pinned version supports it.
-3. **D2 in the reader.** Whether the sanitizer keeps the inline SVG intact is to
+2. **D2 in the reader.** Whether the sanitizer keeps the inline SVG intact is to
    be verified in Design. If it does not, a small addon pass is needed, which
    changes the D2 requirements.
-4. **Licence.** `mkdocs-d2-plugin` is MIT and `mkdocs-likec4` is Apache-2.0.
-   Neither is bundled, so no change is expected. Confirm.
+
+### Settled by review
+
+- NFS by default, old system as legacy (`legacy.ts`).
+- Both plugins and the workspace are licensed **Apache-2.0**. `mkdocs-d2-plugin`
+  (MIT) and `mkdocs-likec4` (Apache-2.0) are not bundled.
 
 ## Impact
 
