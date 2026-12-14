@@ -1,0 +1,42 @@
+app:
+  title: Architecture as code
+  baseUrl: http://localhost:3000
+  packages: all
+
+organization:
+  name: My Company
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+  csp:
+    connect-src: ["'self'", 'http:', 'https:']
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+
+# Generator side (build). `d2` and `likec4` are not in the default MkDocs plugin
+# allow-list of TechDocs. The setting applies to the whole instance: enable it
+# only when every TechDocs source is trusted.
+techdocs:
+  builder: 'local'
+  generator:
+    runIn: 'local'
+    mkdocs:
+      dangerouslyAllowAdditionalPlugins: ['d2', 'likec4']
+  publisher:
+    type: 'local'
+  # Reader side. Without these two keys the reader removes the `likec4-view`
+  # elements before any addon runs. D2 needs no reader setting.
+  sanitizer:
+    allowedCustomElementTagNameRegExp: '^likec4-view$'
+    allowedCustomElementAttributeNameRegExp: '^(view-id|browser|dynamic-variant|color-scheme|data-likec4-auto-scheme)$'
+
+catalog:
+  rules:
+    - allow: [Component, System, API, Resource, Location]

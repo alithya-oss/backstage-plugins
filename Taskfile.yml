@@ -4,6 +4,7 @@ version: '3'
 
 vars:
   WORKSPACES:
+    - architecture-as-code
     - aws
     - changelog
     - confluence
