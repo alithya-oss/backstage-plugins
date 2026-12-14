@@ -24,6 +24,7 @@
     "@backstage/cli": "backstage:^",
     "@backstage/frontend-defaults": "backstage:^",
     "@backstage/plugin-catalog": "backstage:^",
+    "@backstage/plugin-search": "backstage:^",
     "@backstage/plugin-techdocs": "backstage:^",
     "@backstage/ui": "backstage:^",
     "react": "^18.0.2",
