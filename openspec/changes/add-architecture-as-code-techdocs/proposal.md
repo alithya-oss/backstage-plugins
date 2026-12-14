@@ -126,9 +126,9 @@ script loading, security, and test strategy.
   package structure): an addon is an optional module of the TechDocs frontend
   plugin, so packages are named `x-module-<name>` with `x` = `techdocs`, under
   the repository prefix `@alithya-oss/backstage-plugin-`:
-  - `@alithya-oss/backstage-plugin-techdocs-module-d2`, in
+  - `@alithya-oss/backstage-plugin-techdocs-module-addon-d2`, in
     `plugins/techdocs-module-d2/`
-  - `@alithya-oss/backstage-plugin-techdocs-module-likec4`, in
+  - `@alithya-oss/backstage-plugin-techdocs-module-addon-likec4`, in
     `plugins/techdocs-module-likec4/`
   - NFS addon module exports follow the upstream pattern
     `techDocs<Name>AddonModule` (`techDocsD2AddonModule`,
