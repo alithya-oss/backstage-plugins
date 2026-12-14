@@ -130,6 +130,8 @@ script loading, security, and test strategy.
     `plugins/techdocs-module-d2/`
   - `@alithya-oss/backstage-plugin-techdocs-module-addon-likec4`, in
     `plugins/techdocs-module-likec4/`
+  - The directory names intentionally do not carry `addon`: directories are
+    not aligned with the package names (review decision).
   - NFS addon module exports follow the upstream pattern
     `techDocs<Name>AddonModule` (`techDocsD2AddonModule`,
     `techDocsLikeC4AddonModule`), created with `createFrontendModule` for
