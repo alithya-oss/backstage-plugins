@@ -49,6 +49,12 @@ TechDocs.
 - **Document the generator prerequisites** (Python, `mkdocs-d2-plugin`,
   `mkdocs-likec4`, the `d2` binary, Node and the `likec4` CLI, `graphviz`) and a
   `mkdocs.yml` snippet. The plugin does not install or run them.
+- **Document each plugin's architecture** under
+  `workspaces/architecture-as-code/docs/` (one page per plugin, plus an index),
+  and store the LikeC4 diagrams (model and views) in
+  `workspaces/architecture-as-code/docs/architecture/c4/`. This follows
+  `workspaces/aws/docs/architecture/c4`. The docs are themselves a TechDocs
+  site, so they exercise the plugins.
 - **Ship an example**: a small docs site with a D2 diagram and a LikeC4 model
   with views, used as a fixture and as documentation (sibling sub-issues).
 - **Release** with a changeset, README, and generated `report.api.md` /
@@ -120,7 +126,7 @@ script loading, security, and test strategy.
 ## Impact
 
 - New `workspaces/architecture-as-code/` (workspace root files, `plugins/<d2 addon>`, `plugins/<likec4 addon>`,
-  `packages/app`, `.changeset/`, example docs).
+  `packages/app`, `.changeset/`, `docs/` with `docs/architecture/c4/`).
 - Root-level: workspace registration where the repository lists workspaces (CI
   matrix, `CODEOWNERS`, README), to be found in the Apply 1/4 sub-issue.
 - `openspec/changes/add-architecture-as-code-techdocs/` and, after archive,
