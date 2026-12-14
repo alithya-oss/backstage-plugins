@@ -127,11 +127,10 @@ script loading, security, and test strategy.
   plugin, so packages are named `x-module-<name>` with `x` = `techdocs`, under
   the repository prefix `@alithya-oss/backstage-plugin-`:
   - `@alithya-oss/backstage-plugin-techdocs-module-addon-d2`, in
-    `plugins/techdocs-module-d2/`
+    `plugins/techdocs-module-addon-d2/`
   - `@alithya-oss/backstage-plugin-techdocs-module-addon-likec4`, in
-    `plugins/techdocs-module-likec4/`
-  - The directory names intentionally do not carry `addon`: directories are
-    not aligned with the package names (review decision).
+    `plugins/techdocs-module-addon-likec4/`
+  - Directory names match the package names (after the scope prefix).
   - NFS addon module exports follow the upstream pattern
     `techDocs<Name>AddonModule` (`techDocsD2AddonModule`,
     `techDocsLikeC4AddonModule`), created with `createFrontendModule` for
