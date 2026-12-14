@@ -57,11 +57,40 @@ working `mkdocs.yml` snippet. The addons SHALL NOT install or run these tools.
 - **WHEN** an addon README is read
 - **THEN** it names the MkDocs plugin, its prerequisites and a `mkdocs.yml` snippet
 
-### Requirement: No new configuration required
+### Requirement: Generator allow-list
 
-The addons SHALL work with no new `app-config` keys and no backend changes.
+Each addon README SHALL state that its MkDocs plugin (`d2`, `likec4`) must be
+added to `techdocs.generator.mkdocs.dangerouslyAllowAdditionalPlugins` (or the
+equivalent CLI option), and that this applies to the whole instance.
 
-#### Scenario: Default configuration
+#### Scenario: README allow-list
 
-- **WHEN** an addon is installed with an unchanged `app-config`
+- **WHEN** an addon README is read
+- **THEN** it names the plugin entry for the allow-list and states the instance-wide effect
+
+### Requirement: LikeC4 sanitizer settings
+
+The LikeC4 addon SHALL require `techdocs.sanitizer.allowedCustomElementTagNameRegExp`
+and `techdocs.sanitizer.allowedCustomElementAttributeNameRegExp` to match the
+`likec4-view` elements and their attributes, because the reader removes other custom
+elements before any addon runs. Its README SHALL list both keys with example values.
+
+#### Scenario: LikeC4 configured
+
+- **WHEN** the LikeC4 addon is installed with both keys matching the view elements
+- **THEN** it renders its views
+
+#### Scenario: Keys documented
+
+- **WHEN** the LikeC4 README is read
+- **THEN** it states that views are removed by the reader without these keys and gives example values
+
+### Requirement: D2 needs no reader settings
+
+The D2 addon SHALL work with no `techdocs.sanitizer` settings, and neither addon
+SHALL require backend changes.
+
+#### Scenario: D2 default reader configuration
+
+- **WHEN** the D2 addon is installed and `d2` is in the generator allow-list
 - **THEN** it renders its diagrams

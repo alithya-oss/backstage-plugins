@@ -38,17 +38,6 @@ height.
 - **WHEN** a view is displayed without explicit size
 - **THEN** it fills the column width and has a visible height
 
-### Requirement: Full viewer in a sandboxed frame
-
-When the user opens a view in full viewer mode, the addon SHALL mount the viewer in
-a frame whose `sandbox` attribute grants only the permissions the viewer needs and
-never `allow-same-origin` together with `allow-scripts` for content of another origin.
-
-#### Scenario: Open full viewer
-
-- **WHEN** the user requests the full viewer of a view
-- **THEN** it opens in a sandboxed frame and the reader page keeps its own state
-
 ### Requirement: Pages without LikeC4
 
 The addon SHALL NOT request the script on pages with no `likec4-view` element.

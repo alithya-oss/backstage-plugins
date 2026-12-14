@@ -35,11 +35,12 @@ TechDocs.
   MkDocs plugin, so an adopter installs only what its docs use:
   - **D2 addon** (integrates `mkdocs-d2-plugin`): keep the generated SVG
     visible and usable (sizing, theme, no overflow) inside the reader's
-    sanitized shadow DOM.
+    sanitized shadow DOM. The reader removes the SVG's `<style>`, so the addon
+    restores the D2 theme colours (see `design.md`).
   - **LikeC4 addon** (integrates `mkdocs-likec4`): load the generated web
     component script for the current entity from the TechDocs site
-    (authenticated), once per page, and size the elements; the full-viewer
-    variant is mounted in a sandboxed frame as in the reference.
+    (authenticated), once per page, and size the elements. The full LikeC4 viewer in a
+    sandboxed frame is not part of this change (see `design.md`).
   - **The new frontend system (NFS) is the default.** The root entry point of
     each package exports the NFS plugin (`createFrontendPlugin`). The old
     frontend system is **legacy**: it is exported from a `legacy.ts` entry
@@ -116,9 +117,11 @@ script loading, security, and test strategy.
 
 ### Open questions for the reviewer
 
-1. **D2 in the reader.** Whether the sanitizer keeps the inline SVG intact is to
-   be verified in Design. If it does not, a small addon pass is needed, which
-   changes the D2 requirements.
+Settled in `design.md`: the reader keeps the D2 inline SVG but removes its
+`<style>`, so the addon restores the theme colours. The LikeC4 elements are
+removed unless `techdocs.sanitizer.allowedCustomElement*RegExp` is configured, so
+the LikeC4 addon is not configuration-free. Open questions are listed in
+`design.md`.
 
 ### Settled by review
 

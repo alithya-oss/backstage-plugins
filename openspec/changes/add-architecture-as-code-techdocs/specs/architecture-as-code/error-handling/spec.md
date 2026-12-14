@@ -40,13 +40,3 @@ built content as is and SHALL NOT show a blank frame.
 
 - **WHEN** a diagram element contains no SVG content
 - **THEN** no empty frame is added and the page is unchanged
-
-### Requirement: Unsupported viewer
-
-If the full viewer cannot start, the LikeC4 addon SHALL keep the inline view and
-show a message that the full viewer is unavailable.
-
-#### Scenario: Viewer fails
-
-- **WHEN** opening the full viewer fails
-- **THEN** the inline view remains and a message is displayed
