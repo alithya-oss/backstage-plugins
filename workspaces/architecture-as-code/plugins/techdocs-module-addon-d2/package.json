@@ -45,6 +45,8 @@
     "lint": "backstage-cli package lint",
     "test": "backstage-cli package test",
     "clean": "backstage-cli package clean",
+    "generate:d2-theme": "node tools/generate-d2-theme.mjs",
+    "generate:d2-fixtures": "node tools/generate-fixtures.mjs",
     "prepack": "backstage-cli package prepack",
     "postpack": "backstage-cli package postpack"
   },
@@ -63,6 +65,7 @@
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
     "@types/react": "^18",
+    "dompurify": "^3.4.12",
     "react": "^18.0.2",
     "react-dom": "^18.0.2",
     "react-router-dom": "^6.30.2",
