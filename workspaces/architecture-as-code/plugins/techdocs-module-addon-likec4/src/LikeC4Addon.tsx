@@ -14,10 +14,91 @@
  * limitations under the License.
  */
 
+import { useEffect } from 'react';
+import { configApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  techdocsStorageApiRef,
+  toLowercaseEntityRefMaybe,
+  useShadowRootElements,
+  useTechDocsReaderPage,
+} from '@backstage/plugin-techdocs-react';
+import {
+  buildScriptUrl,
+  failureMessage,
+  fitToView,
+  groupViewElements,
+  loadScript,
+  probeStatus,
+} from './lib/views';
+
 /**
- * TechDocs addon that renders LikeC4 in the reader.
+ * TechDocs addon that renders the LikeC4 views built by `mkdocs-likec4`.
  *
- * @remarks Stub: the rendering logic is added by the LikeC4 integration task.
+ * It loads the web component script of the current site once, sizes the views,
+ * and shows a message in place of the views when the script cannot be loaded.
+ * It makes no request on a page without views.
+ *
  * @public
  */
-export const LikeC4AddonContent = (): null => null;
+export const LikeC4AddonContent = (): null => {
+  const elements = useShadowRootElements(['[view-id]']);
+  const { entityRef } = useTechDocsReaderPage();
+  const storageApi = useApi(techdocsStorageApiRef);
+  const fetchApi = useApi(fetchApiRef);
+  const configApi = useApi(configApiRef);
+
+  useEffect(() => {
+    const groups = groupViewElements(elements);
+    if (!groups.length) return undefined;
+
+    let cancelled = false;
+    const cancelFits: Array<() => void> = [];
+
+    const show = async () => {
+      const storageUrl = await storageApi.getStorageUrl();
+      const ref = toLowercaseEntityRefMaybe(entityRef, configApi);
+      await Promise.all(
+        groups.map(async ({ project, elements: views }) => {
+          const url = buildScriptUrl(storageUrl, ref, project);
+          try {
+            await loadScript(url);
+            if (cancelled) return;
+            views.forEach(view => {
+              view.style.display = 'block';
+              view.style.width = '100%';
+              cancelFits.push(fitToView(view));
+            });
+          } catch (error) {
+            const status = await probeStatus(url, input =>
+              fetchApi.fetch(input),
+            );
+            // eslint-disable-next-line no-console
+            console.error(
+              `LikeC4 script request failed (${
+                status ?? 'network error'
+              }): ${url}`,
+              error,
+            );
+            if (cancelled) return;
+            views.forEach(view => {
+              view.textContent = failureMessage(status);
+            });
+          }
+        }),
+      );
+    };
+
+    // A failure here must never break the rest of the page.
+    show().catch(error => {
+      // eslint-disable-next-line no-console
+      console.error('LikeC4 addon failed', error);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelFits.forEach(cancel => cancel());
+    };
+  }, [elements, entityRef, storageApi, fetchApi, configApi]);
+
+  return null;
+};

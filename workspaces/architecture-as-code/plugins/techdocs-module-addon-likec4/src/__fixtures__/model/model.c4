@@ -1,0 +1,19 @@
+specification {
+  element system
+  element component
+}
+model {
+  shop = system 'Shop' {
+    web = component 'Web'
+    api = component 'API'
+    web -> api 'calls'
+  }
+}
+views {
+  view index {
+    include *
+  }
+  view detail of shop {
+    include *
+  }
+}
