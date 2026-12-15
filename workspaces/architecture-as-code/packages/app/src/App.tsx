@@ -15,6 +15,7 @@
  */
 import { createApp } from '@backstage/frontend-defaults';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
+import searchPlugin from '@backstage/plugin-search/alpha';
 import techdocsPlugin from '@backstage/plugin-techdocs/alpha';
 import { techDocsD2AddonModule } from '@alithya-oss/backstage-plugin-techdocs-module-addon-d2';
 import { techDocsLikeC4AddonModule } from '@alithya-oss/backstage-plugin-techdocs-module-addon-likec4';
@@ -22,6 +23,7 @@ import { techDocsLikeC4AddonModule } from '@alithya-oss/backstage-plugin-techdoc
 export default createApp({
   features: [
     catalogPlugin,
+    searchPlugin,
     techdocsPlugin,
     techDocsD2AddonModule,
     techDocsLikeC4AddonModule,

@@ -4,4 +4,4 @@
 
 | Name                           | Location          | Severity |
 | :----------------------------- | :---------------- | :------- |
-| @backstage/frontend-test-utils | package.json:61:6 | error    |
+| @backstage/frontend-test-utils | package.json:63:6 | error    |
