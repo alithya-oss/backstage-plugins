@@ -6,7 +6,15 @@ app:
 organization:
   name: My Company
 
+# Development only: guest sign-in and no auth policy on the backend.
+auth:
+  environment: development
+  providers:
+    guest: {}
+
 backend:
+  auth:
+    dangerouslyDisableDefaultAuthPolicy: true
   baseUrl: http://localhost:7007
   listen:
     port: 7007

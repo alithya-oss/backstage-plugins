@@ -27,6 +27,16 @@ describe('D2 addon', () => {
   it('is a frontend module for the techdocs plugin', () => {
     expect(techDocsD2AddonModule.$$type).toBe('@backstage/FrontendModule');
     expect(techDocsD2AddonModule.pluginId).toBe('techdocs');
+
+    const { extensions } = techDocsD2AddonModule as unknown as {
+      extensions: Array<{ id: string; attachTo: unknown }>;
+    };
+    expect(extensions).toHaveLength(1);
+    expect(extensions[0].id).toBe('addon:techdocs/d2');
+    expect(extensions[0].attachTo).toEqual({
+      id: 'api:techdocs/addons',
+      input: 'addons',
+    });
   });
 
   it('leaves the page content unchanged in the classic reader', async () => {
