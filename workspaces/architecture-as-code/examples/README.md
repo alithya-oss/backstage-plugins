@@ -7,16 +7,17 @@ the dev app.
 
 ## Layout
 
-| Path                 | Purpose                                                           |
-| -------------------- | ----------------------------------------------------------------- |
-| `mkdocs.yml`         | MkDocs config with `techdocs-core`, `d2` and `likec4`             |
-| `catalog-info.yaml`  | Catalog entity with the `backstage.io/techdocs-ref` annotation    |
-| `docs/`              | Pages: `index.md`, `d2.md` (D2 fence and `.d2` file), `likec4.md` |
-| `likec4.config.json` | LikeC4 project config (project name `techdocs-example`)           |
-| `model/`             | LikeC4 model: `spec.c4`, `model.c4`, `views.c4`                   |
+| Path                    | Purpose                                                         |
+| ----------------------- | --------------------------------------------------------------- |
+| `mkdocs.yml`            | MkDocs config with `techdocs-core`, `d2` and `likec4`           |
+| `catalog-info.yaml`     | Catalog entity with the `backstage.io/techdocs-ref` annotation  |
+| `docs/index.md`         | Home page                                                       |
+| `docs/architecture/d2/` | D2 page (`index.md`, a fence and an image) and `build-flow.d2`  |
+| `docs/architecture/c4/` | LikeC4 page (`index.md`), `likec4.config.json` and `*.c4` model |
 
-The `likec4.config.json` sits above `docs/`, so `mkdocs-likec4` finds the
-project without a `project=` option on the fence.
+The `likec4.config.json` sits next to the LikeC4 page, so `mkdocs-likec4`
+finds the project (`techdocs-example`) without a `project=` option on the
+fence.
 
 ## LikeC4 views
 
@@ -31,20 +32,20 @@ project without a `project=` option on the fence.
 Needs Node 22.12 or later. Run from this directory:
 
 ```bash
-npx likec4@1.53.0 validate --json .
+npx likec4@1.53.0 validate --json docs/architecture/c4
 ```
 
 The command exits 0 and prints `"valid": true` when the model is correct. To
 also check that every view lays out, build it:
 
 ```bash
-npx likec4@1.53.0 build -o /tmp/likec4-example-site .
+npx likec4@1.53.0 build -o /tmp/likec4-example-site docs/architecture/c4
 ```
 
 ## Validate the D2 sources
 
 ```bash
-d2 fmt --check docs/build-flow.d2
+d2 fmt --check docs/architecture/d2/build-flow.d2
 ```
 
 ## Build the site

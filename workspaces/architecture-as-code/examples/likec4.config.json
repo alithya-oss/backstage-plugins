@@ -1,8 +1,0 @@
-{
-  "$schema": "https://likec4.dev/schemas/config.json",
-  "name": "techdocs-example",
-  "title": "TechDocs architecture-as-code example",
-  "include": {
-    "paths": ["model"]
-  }
-}

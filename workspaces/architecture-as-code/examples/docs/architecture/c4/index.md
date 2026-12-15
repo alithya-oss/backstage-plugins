@@ -1,6 +1,6 @@
 # LikeC4 views
 
-The views come from the model in `model/`. Each fence holds one view id.
+The views come from the model files next to this page. Each fence holds one view id.
 
 ## System context
 
