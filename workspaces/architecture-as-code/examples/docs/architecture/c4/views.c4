@@ -1,0 +1,23 @@
+// Views used by the example TechDocs site.
+views {
+  view index {
+    title 'System context'
+    description 'Who writes and reads the docs, and which systems are involved'
+
+    include *
+  }
+
+  view portal of portal {
+    title 'Developer portal containers'
+    description 'The TechDocs reader and backend, and the systems they depend on'
+
+    include *
+  }
+
+  view reader of portal.reader {
+    title 'TechDocs reader'
+    description 'How the LikeC4 addon and the sanitizer fit in the reader'
+
+    include *
+  }
+}

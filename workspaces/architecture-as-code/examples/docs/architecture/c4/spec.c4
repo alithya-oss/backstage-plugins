@@ -1,0 +1,33 @@
+// Vocabulary of the example model.
+specification {
+  element actor {
+    notation "Person"
+    style {
+      shape person
+      color green
+    }
+  }
+  element system {
+    notation "Software system"
+  }
+  element container {
+    notation "Container"
+    style {
+      color sky
+    }
+  }
+  element component {
+    notation "Component"
+    style {
+      color indigo
+    }
+  }
+  element external {
+    notation "External system"
+    style {
+      color gray
+    }
+  }
+
+  relationship uses
+}

@@ -1,0 +1,49 @@
+// Example model: a developer portal whose docs are built with MkDocs.
+model {
+  developer = actor 'Developer' {
+    description 'Writes docs and architecture models next to the code'
+  }
+  visitor = actor 'Reader' {
+    description 'Reads the docs in TechDocs'
+  }
+
+  portal = system 'Developer portal' {
+    description 'Backstage with TechDocs'
+
+    reader = container 'TechDocs reader' {
+      description 'Renders the built site and the diagram addons'
+      technology 'React'
+
+      sanitizer = component 'Sanitizer' {
+        description 'Removes unknown elements and attributes from the page'
+      }
+      addon = component 'LikeC4 addon' {
+        description 'Loads the view script and sizes each view element'
+      }
+    }
+    backend = container 'TechDocs backend' {
+      description 'Serves the built site files'
+      technology 'Node.js'
+    }
+  }
+
+  ci = system 'CI pipeline' {
+    description 'Builds the docs and publishes them'
+
+    generator = container 'Docs generator' {
+      description 'techdocs-cli generate with mkdocs-likec4'
+      technology 'MkDocs, Python'
+    }
+  }
+
+  storage = external 'Object storage' {
+    description 'Holds the built TechDocs sites'
+  }
+
+  developer -> ci.generator 'pushes docs and model'
+  ci.generator -> storage 'publishes the site'
+  portal.backend -> storage 'reads the site'
+  portal.reader -> portal.backend 'requests pages and scripts'
+  portal.reader.addon -> portal.reader.sanitizer 'relies on allowed tags'
+  visitor -> portal.reader 'opens a docs page'
+}
