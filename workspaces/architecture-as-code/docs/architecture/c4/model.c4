@@ -1,0 +1,56 @@
+// Model of the architecture-as-code workspace.
+model {
+  author = actor 'Documentation author' {
+    description 'Writes diagrams as code next to the docs'
+  }
+  reader = actor 'Reader' {
+    description 'Reads the docs in TechDocs'
+  }
+
+  build = system 'Docs build' {
+    description 'Builds a TechDocs site from the repository'
+
+    mkdocs = container 'MkDocs' {
+      description 'Builds the site with techdocs-core'
+      technology 'Python'
+    }
+    d2 = container 'mkdocs-d2-plugin' {
+      description 'Renders D2 fences and files to inline SVG with the d2 binary'
+      technology 'Python, d2'
+    }
+    likec4 = container 'mkdocs-likec4' {
+      description 'Emits likec4-view elements and a view script'
+      technology 'Python, Node.js, likec4'
+    }
+  }
+
+  techdocs = system 'TechDocs reader' {
+    description 'Renders the built site in Backstage'
+
+    sanitizer = container 'Sanitizer' {
+      description 'Removes unknown tags, attributes and style elements'
+      technology 'DOMPurify'
+    }
+    d2addon = container 'D2 addon' {
+      description 'Restores D2 theme colours and sizes diagrams'
+      technology 'React, TechDocs addon'
+    }
+    likec4addon = container 'LikeC4 addon' {
+      description 'Loads the view script and sizes views'
+      technology 'React, TechDocs addon'
+    }
+  }
+
+  storage = external 'TechDocs storage' {
+    description 'Holds the built sites and the LikeC4 view scripts'
+  }
+
+  author -> build.mkdocs 'pushes docs and diagrams'
+  build.mkdocs -> build.d2 'runs'
+  build.mkdocs -> build.likec4 'runs'
+  build.mkdocs -> storage 'publishes the site'
+  techdocs.likec4addon -> storage 'loads the view script'
+  techdocs.d2addon -> techdocs.sanitizer 'restores what it removed'
+  techdocs.likec4addon -> techdocs.sanitizer 'relies on allowed elements'
+  reader -> techdocs 'opens a docs page'
+}

@@ -1,0 +1,22 @@
+views {
+  view index {
+    title 'System context'
+    description 'Who writes and reads the docs, and the systems involved'
+
+    include *
+  }
+
+  view docsbuild of build {
+    title 'Docs build'
+    description 'The MkDocs build and its two diagram plugins'
+
+    include *
+  }
+
+  view reader of techdocs {
+    title 'TechDocs reader'
+    description 'The sanitizer and the two addons'
+
+    include *
+  }
+}

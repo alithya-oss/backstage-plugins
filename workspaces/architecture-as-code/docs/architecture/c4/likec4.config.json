@@ -1,0 +1,5 @@
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "architecture-as-code",
+  "title": "Architecture-as-code TechDocs plugins"
+}
