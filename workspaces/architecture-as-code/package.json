@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "yarn start",
     "start": "backstage-cli repo start",
+    "venv:setup": "python3 -m venv .venv && .venv/bin/pip install --upgrade mkdocs-techdocs-core mkdocs-d2-plugin mkdocs-likec4",
+    "start:techdocs": "PATH=\"$PWD/.venv/bin:$PATH\" yarn start",
     "build:all": "backstage-cli repo build --all",
     "build:api-reports": "yarn build:api-reports:only --tsc",
     "build:api-reports:only": "backstage-repo-tools api-reports -o ae-wrong-input-file-type,ae-undocumented,ae-forgotten-export --validate-release-tags",
