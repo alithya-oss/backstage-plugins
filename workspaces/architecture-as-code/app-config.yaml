@@ -39,12 +39,15 @@ techdocs:
       dangerouslyAllowAdditionalPlugins: ['d2', 'likec4']
   publisher:
     type: 'local'
-  # Reader side. Without these two keys the reader removes the `likec4-view`
+  # Reader side. Without these two keys the reader removes the `{project}-view`
   # elements before any addon runs. D2 needs no reader setting.
   sanitizer:
-    allowedCustomElementTagNameRegExp: '^likec4-view$'
+    allowedCustomElementTagNameRegExp: '^.*-view$'
     allowedCustomElementAttributeNameRegExp: '^(view-id|browser|dynamic-variant|color-scheme|data-likec4-auto-scheme)$'
 
 catalog:
   rules:
     - allow: [Component, System, API, Resource, Location]
+  locations:
+    - type: file
+      target: ../../examples/catalog-info.yaml
