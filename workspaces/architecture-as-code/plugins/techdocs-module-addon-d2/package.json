@@ -1,6 +1,6 @@
 {
   "name": "@alithya-oss/backstage-plugin-techdocs-module-addon-d2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "description": "TechDocs addon that renders D2 diagrams built by mkdocs-d2-plugin.",
   "main": "src/index.ts",
