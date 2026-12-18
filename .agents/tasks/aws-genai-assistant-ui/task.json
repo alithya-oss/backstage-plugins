@@ -1,0 +1,7 @@
+{
+  "task_id": "aws-genai-assistant-ui",
+  "task_description": "assistant-ui features (streaming, reasoning, tools, approval, sources, generative UI, suggestions, branching) for the AWS GenAI Assistant, five phases, one PR each",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

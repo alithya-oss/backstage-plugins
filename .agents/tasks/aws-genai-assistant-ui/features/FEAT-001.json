@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Streaming, tools, reasoning: follow plan.md section P1 and design.md sections 2,3. Branch feat/aws-genai-assistant-streaming-reasoning. Depends on the previous FEAT (stacked).",
+  "status": "completed",
+  "steps": [
+    "Implement every numbered item of plan.md section P1, including docs, config.d.ts, app-config.yaml example, READMEs, changesets and OpenSpec tasks.md ticks"
+  ],
+  "acceptance_criteria": [
+    "yarn tsc:full, yarn lint, yarn prettier:check pass",
+    "targeted CI=true yarn test paths pass",
+    "yarn build:api-reports:only --ci passes",
+    "changeset exists for each changed published package"
+  ],
+  "verification": [
+    "yarn tsc:full",
+    "yarn lint",
+    "CI=true yarn test <changed paths> --watchAll=false",
+    "yarn prettier:check",
+    "yarn build:api-reports:only --ci"
+  ],
+  "blocked_reason": null,
+  "findings": "Rebased onto origin/main 1bac0bf4 (#324) as the orchestrator asked; local branch backup/aws-genai-p1-pre-rebase keeps the pre-rebase head. Spike: on_chat_model_end output carries tool_calls with ids, so ToolEvent is emitted there with the model id; on_tool_end output is a ToolMessage with tool_call_id; a throwing tool emits on_tool_error and ToolNode turns it into a status=error ToolMessage, so the run continues (mapped to ToolResultEvent isError). Bedrock reasoning comes as reasoning_content blocks (standard 'reasoning' only when model_provider=bedrock_converse); extractBlocks handles reasoning, reasoning_content, thinking, OpenAI summary and additional_kwargs.reasoning_content, signatures dropped. Nova rejected at startup (only Claude on Bedrock). Router drops events not in features (ToolEvent id stripped without toolResults), cancels the run reader on request close so the in-flight guard is released even though the LangGraph stream never closes on Abort. Frontend: a missing DoneEvent marks the answer interrupted, so a new frontend against an old backend shows every answer interrupted (documented: deploy backend first). Legacy chatManager only got a no-op branch for the two new event types to keep its exhaustive match compiling. app-config.yaml reasoning example is commented out: enabling it would fail startup for a local override to a non-Claude model. aws-genai-node unchanged, no changeset. OpenSpec change folder copied into the worktree (it was untracked in the main checkout) so tasks.md ticks ship with the PR; also ticked at the main checkout path. build:api-reports reorders scaffolder-backend-module-aws-apps report (extractor type order, no API change); committed so --ci passes. One full parallel run of all four packages timed out several frontend tests under load; the frontend suite alone passed 73/73 on four runs.",
+  "commit": "eff61f74",
+  "verification_evidence": {
+    "yarn tsc:full": "pass",
+    "yarn lint": "pass",
+    "yarn prettier:check": "pass",
+    "yarn build:api-reports:only --ci (after fresh tsc)": "pass",
+    "CI=true yarn test plugins/aws-genai/src --watchAll=false": "21 suites, 73/73 pass",
+    "CI=true yarn test plugins/aws-genai-common plugins/aws-genai-agent-langgraph plugins/aws-genai-backend --watchAll=false": "164 pass, 9 fail: all DatabaseSessionStore on POSTGRES_17 because the local Postgres test container does not start (Log stream ended); SQLite variants pass"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Backend context pipeline (plan items 1-5): fast-forward worktree and install; add ChatContext to aws-genai-common; add runContext to aws-genai-node AgentType.stream and backend Agent.stream; minimal per-run injection in aws-genai-agent-langgraph createPromptModifier and stream() (the only allowed touch of that package, per approved design); backend validateChatContext, resolver using catalogServiceRef with caller credentials (2000-char cap, 3 s timeout, annotation allowlist), router validation, DefaultAgentService passing runContext without storing it, config reader, plugin.ts wiring. Independent of the frontend until FEAT-002 sends context.",
+  "status": "completed",
+  "steps": [
+    "Item 1: git -C <worktree> merge --ff-only origin/main, then yarn install --immutable at worktree root and in workspaces/aws.",
+    "Item 2: aws-genai-common/src/types.ts add ChatContext and ChatRequest.context.",
+    "Item 3: aws-genai-node/src/types.ts and aws-genai-backend/src/agent/Agent.ts add runContext; test in Agent.test.ts.",
+    "Item 4: aws-genai-agent-langgraph util/modifier.ts + LangGraphReactAgentType.ts + both tests (merge into first SystemMessage or prepend; build prompt when messagesMaxTokens or runContext).",
+    "Item 5: aws-genai-backend service/chatContext.ts (+test), config.ts reader (+test), router.ts, service/types.ts, DefaultAgentService.ts (optional trailing resolver param; fromConfig catalog option), plugin.ts (catalogServiceRef), router/service tests."
+  ],
+  "acceptance_criteria": [
+    "Invalid context returns 400 before credentials are used",
+    "Entity facts are read with the caller's credentials and capped at 2000 chars; denied or missing entity yields an 'could not be read' preamble",
+    "recordTurns and titles receive only the raw user message; runContext reaches agent.stream and the prompt function but never the checkpointed messages",
+    "Requests without context behave exactly as before",
+    "yarn test plugins/aws-genai-backend plugins/aws-genai-agent-langgraph plugins/aws-genai-common pass"
+  ],
+  "verification": [
+    "cd <worktree>/workspaces/aws && yarn tsc",
+    "yarn test plugins/aws-genai-common plugins/aws-genai-node plugins/aws-genai-backend plugins/aws-genai-agent-langgraph",
+    "yarn lint --fix"
+  ],
+  "blocked_reason": null,
+  "findings": "Worktree fast-forwarded to origin/main; yarn install --immutable OK at root and workspaces/aws. API: common exports `ChatContext` and `ChatRequest.context?`. The router validates `context` (InputError -> 400) before httpAuth.credentials and forwards it only when present (`...(context && {context})`), so requests without context are byte-identical to before. DefaultAgentService has a 6th optional ctor param `resolveContext` and a `fromConfig` option `catalog?: CatalogService`. plugin.ts passes catalogServiceRef (default factory; dev/index.ts unchanged). Backend config key read: `genai.chatModal.contextAnnotations` (string[], default []) via readChatContextAnnotations. FEAT-003 must declare it in aws-genai-backend/config.d.ts. Resolver text: entity -> 'The user opened the assistant from the entity page of <ref>.' + an <entity>...</entity> block marked as untrusted reference data, or '... The entity could not be read.' Search/catalog render the term and filters (k=v1|v2). Capped at 2000 chars. langgraph: createPromptModifier(maxTokens|undefined, runContext?) merges the context into the first SystemMessage or prepends one. The prompt is set when messagesMaxTokens or runContext is set. API reports were not regenerated (FEAT-003): new exports ChatContext (common) and AgentType.stream options.runContext (node). Tests: everything passes except aws-genai-backend/src/database/SessionsStore.test.ts POSTGRES_17, where the testcontainers Postgres does not start in this sandbox ('Log stream ended'). That failure is environmental and unrelated."
+}

@@ -1,0 +1,8 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    "Existing Assistant page test file workspaces/aws/plugins/aws-genai/src/components/AssistantPage/useAssistantThread.test.tsx is modified (ChatContext import, setup option, new 'sends the context' test), violating 'Assistant page tests are unmodified'. Restore it to origin/main and put the context-forwarding test in a new file.",
+    "Shared Assistant page test helper AssistantPage/__testUtils__/renderPage.tsx is modified (new initialUrl parameter). Restore it to origin/main and give AssistantPage.session.test.tsx its own router setup or a new helper file.",
+    "Verification evidence is stale: FEAT-003 records four aws-genai suites timing out in the combined run and predates the latest fix commit. After moving the tests, run plugins/aws-genai/src and the backend service tests serially and record the result."
+  ]
+}

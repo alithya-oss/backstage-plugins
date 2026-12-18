@@ -1,0 +1,7 @@
+{
+  "task_id": "aws-genai-chat-modal",
+  "task_description": "Add a chat modal for the AWS GenAI assistant, openable from the Search page, the Catalog index and catalog entity pages (floating button plus entity context-menu item), with reference-only page context resolved by the backend and injected per run.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

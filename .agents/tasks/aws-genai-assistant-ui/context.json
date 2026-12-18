@@ -1,0 +1,20 @@
+{
+  "project_type": "Backstage community plugins repo; independent Yarn workspace workspaces/aws (new frontend system + legacy)",
+  "language": "TypeScript",
+  "build_system": "yarn per workspace; Node 24 via export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\"; never run yarn build",
+  "test_framework": "Jest via backstage-cli, React Testing Library",
+  "build_command": "yarn tsc:full",
+  "test_command": "CI=true yarn test <paths> --watchAll=false",
+  "verification_instructions": "From <worktree>/workspaces/aws: yarn install --immutable; yarn tsc:full; yarn lint; targeted tests; yarn prettier:check (ignore gitignored app-config.local.yaml); yarn build:api-reports:only --ci after fresh tsc",
+  "snapshot_or_generated_files": "plugins/*/report.api.md via yarn build:api-reports; config.d.ts hand-edited",
+  "environment_constraints": "user's checkout on main runs yarn dev on 3000/7007: do not touch or stop; never touch app-config.local.yaml; worktrees under /home/fjudith/git/alithya-oss/backstage-plugins/.worktrees/; npm publish is CI only; no ESLint/Prettier/TS config edits",
+  "contribution_requirements": "AGENTS.md: changeset per changed published package for adopters; git commit -s plus trailer Co-authored-by: Kiro (Amazon) <kiro@amazon.com>; never --no-verify; PR template .github/PULL_REQUEST_TEMPLATE.md; Apache header with current year on new files; do not merge",
+  "key_patterns": "EventSchema strict discriminated union in aws-genai-common/src/events.ts; LangGraph transform util/transform.ts; recordTurns/SessionsStore in aws-genai-backend; useAssistantThread external store runtime; docs in workspaces/aws/docs/genai",
+  "relevant_files": [
+    "/home/fjudith/git/alithya-oss/backstage-plugins/.agents/tasks/aws-genai-assistant-ui/design.md",
+    "/home/fjudith/git/alithya-oss/backstage-plugins/.agents/tasks/aws-genai-assistant-ui/decisions.md",
+    "/home/fjudith/git/alithya-oss/backstage-plugins/.agents/tasks/aws-genai-assistant-ui/plan.md",
+    "/home/fjudith/git/alithya-oss/backstage-plugins/openspec/changes/add-aws-genai-assistant-ui-features/tasks.md"
+  ],
+  "directory_structure": "workspaces/aws/plugins/{aws-genai,aws-genai-backend,aws-genai-common,aws-genai-node,aws-genai-agent-langgraph}; workspaces/aws/docs/genai"
+}

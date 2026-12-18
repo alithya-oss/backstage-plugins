@@ -1,0 +1,30 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Frontend panel: New chat button, STATUS and HISTORY tabs, model status card with opt-in check, grouped expandable tools with n-of-m counts and per-tool toggles, history grouped by recency with rename/pin/delete; plus docs, changesets, API reports. Depends on FEAT-001 types and routes.",
+  "status": "completed",
+  "steps": [
+    "API: add getModelStatus, checkModel, renameConversation, setConversationPinned, deleteConversation to plugins/aws-genai/src/api/AgentApi.ts and AgentApiClient.ts (follow existing fetch/error pattern); extend AgentApiClient.test.ts and src/mocks.",
+    "Hooks: add useModelStatus (with check action) in components/AssistantPage/useAgentCatalogs.ts; keep useCatalog pattern, failures as state.",
+    "Components in components/AssistantPage/: groupConversations.ts (Pinned, Today, Yesterday, Previous 7 days, Earlier; unit-tested with a fixed clock), ModelStatusCard.tsx, ToolGroups.tsx (group by kind and action id prefix, expandable, count 'n tools', 'n of m enabled', Switch per tool keeping the disabledTools semantics), ConversationHistory.tsx (grouped list, row menu Rename/Pin/Delete with confirm, active row highlighted). Rewrite SidePanel.tsx to the tabs layout (BUI Tabs, Remix icons, active-group chips footer) and extend SidePanel.module.css with --bui-* tokens.",
+    "AssistantPage.tsx: wire handlers, refetch conversations after mutations, deleting the active conversation starts a new chat; keep existing behavior of disabledTools and indexes. Update AssistantPage.test.tsx and SidePanel.test.tsx with RTL (screen, findBy*).",
+    "Docs: update docs/genai/assistant-page.md, langgraph-agent.md, actions-and-tools.md as needed and READMEs of aws-genai, aws-genai-backend (routes, migration, hard-delete note, model check privacy).",
+    "Changesets in workspaces/aws/.changeset for aws-genai, aws-genai-backend, aws-genai-common, aws-genai-node, aws-genai-agent-langgraph (minor, adopter wording, mention new database migration, no internal names).",
+    "Run yarn prettier --write on changed files, yarn tsc, yarn lint, yarn build:api-reports and include report changes."
+  ],
+  "acceptance_criteria": [
+    "Panel shows New chat, STATUS and HISTORY tabs",
+    "STATUS shows provider, model ID, region or base URL, badge, and a Check connection button that calls the check only on click",
+    "Tools are grouped, expandable, counted, and toggles still limit the next run",
+    "History is grouped by recency, pinned first, and rename/pin/delete work and refresh the list",
+    "Docs, changesets and API reports updated"
+  ],
+  "verification": [
+    "From workspaces/aws: CI=true yarn test plugins/aws-genai --watchAll=false",
+    "yarn tsc",
+    "yarn lint",
+    "yarn build:api-reports then git status shows only intended report changes"
+  ],
+  "blocked_reason": null,
+  "findings": "Done. Frontend: AgentApi gains getModelStatus, checkModel, renameConversation, setConversationPinned, deleteConversation; useModelStatus in useAgentCatalogs.ts (check runs only on click). New components ModelStatusCard.tsx, ToolGroups.tsx (groupTools: peer agents in 'Agents' group, actions by id prefix before ':'/'.', else 'other'), ConversationHistory.tsx (BUI Menu Rename/Pin/Delete, inline confirm), groupConversations.ts (local calendar). SidePanel: New chat button + BUI Tabs (defaultSelectedKey 'status'); tests must click the History tab to see conversations. Backend: service/types.ts rename/pin/delete credentials typed as BackstageCredentials (like siblings) because yarn build:api-reports --tsc rejected the narrower type. API reports: committed aws-genai-backend, -common, -node; reverted ordering-only diffs in aws-genai and scaffolder-backend-module-aws-apps reports (generator nondeterminism, unrelated). Changesets: 5 minor files *-assistant-panel.md. OpenSpec tasks section 2 ticked, not archived. Known env failures: 8 POSTGRES_17 SessionsStore tests (no docker); langgraph tests need NODE_OPTIONS=--experimental-vm-modules (3/3 pass with it)."
+}

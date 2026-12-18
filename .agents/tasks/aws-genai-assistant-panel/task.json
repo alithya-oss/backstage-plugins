@@ -1,0 +1,7 @@
+{
+  "task_id": "task-aws-genai-assistant-panel",
+  "task_description": "Assistant panel for aws-genai: grouped expandable tools with per-chat toggles and peer agents, Gemini-style history (recency groups, rename, delete, pin), model status with opt-in connection check. See plan.md.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Sources and generative UI: follow plan.md section P3 and design.md sections 5,6. Branch feat/aws-genai-assistant-sources-tool-ui. Depends on the previous FEAT (stacked).",
+  "status": "completed",
+  "steps": [
+    "Implement every numbered item of plan.md section P3, including docs, config.d.ts, app-config.yaml example, READMEs, changesets and OpenSpec tasks.md ticks"
+  ],
+  "acceptance_criteria": [
+    "yarn tsc:full, yarn lint, yarn prettier:check pass",
+    "targeted CI=true yarn test paths pass",
+    "yarn build:api-reports:only --ci passes",
+    "changeset exists for each changed published package"
+  ],
+  "verification": [
+    "yarn tsc:full",
+    "yarn lint",
+    "CI=true yarn test <changed paths> --watchAll=false",
+    "yarn prettier:check",
+    "yarn build:api-reports:only --ci"
+  ],
+  "blocked_reason": null,
+  "findings": "Implemented P3 (sources + generative UI) on feat/aws-genai-assistant-sources-tool-ui, commit a776e47e.\n- Built-in extractor tool ids use the real action names (aws-genai:search-techdocs, read-techdocs, search-catalog; catalog:get-catalog-entity, query-catalog-entities).\n- ToolEvent carries only the action name, so the backend resolves name to action id through agent.listTools (lazy, once per run), falling back to name matching. Extraction runs before output truncation; a resumed run seeds known calls from the stored turn.\n- frontend-plugin-api 1.0.0 attachTo accepts a single parent, so AssistantToolUiBlueprint attaches to a new api extension (api:aws-genai/assistant-tool-uis) that page and modal both read, instead of inputs on each. Legacy system gets built-ins only.\n- zod added as aws-genai dependency (already in lockfile); yarn.lock updated.\n- TechDocs links use the app base path, not a techdocs route ref; catalog entities link via EntityRefLink in an error boundary.\n- Fixed DefaultAgentService.fromConfig not passing the auditor to the constructor (needed to pass the new extractors argument).\n- Local api-extractor orders zod union members differently from CI; kept the committed CI ordering in aws-genai-common/report.api.md and added only the new entries. The SourceEvent member order is the local one and may need the CI diff.\n- Pre-existing and untouched: scaffolder-backend-module-aws-apps report drifts locally; SessionsStore tests need Docker; ChatModalHost test times out at 5s only under full parallel load (passes alone).\n",
+  "verification_evidence": "yarn tsc:full pass; yarn lint pass (pre-existing warnings); yarn prettier:check pass; CI=true yarn test src: aws-genai-common 11, aws-genai-backend 146 (SessionsStore Docker suites excluded), aws-genai 95 pass; yarn build:api-reports:only --ci flags only the unrelated scaffolder-backend-module-aws-apps report."
+}

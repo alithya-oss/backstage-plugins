@@ -1,0 +1,30 @@
+{
+  "project_type": "Backstage community plugins workspace (workspaces/aws), new frontend system plugin + backend plugins, Yarn project with own yarn.lock",
+  "language": "TypeScript/React",
+  "build_system": "Yarn workspace at <worktree>/workspaces/aws; never run yarn build or changeset version/publish",
+  "test_framework": "Jest via backstage-cli; React Testing Library (prefer screen and findBy*)",
+  "build_command": "yarn tsc (from workspaces/aws)",
+  "test_command": "CI=true yarn test <path> --watchAll=false (from workspaces/aws; always give a path)",
+  "verification_instructions": "From workspaces/aws: targeted tests, yarn tsc, yarn lint, yarn prettier --write <paths>, yarn build:api-reports (commit resulting report changes).",
+  "snapshot_or_generated_files": "API reports (report.api.md) in changed plugins via yarn build:api-reports",
+  "environment_constraints": "Worktree /home/fjudith/git/alithya-oss/backstage-plugins/.worktrees/aws-genai-assistant-panel, branch feat/aws-genai-assistant-tools-history-status. Use git -C. Do not push. Commits need Signed-off-by (git commit -s). Do not edit ESLint/Prettier/TS config.",
+  "contribution_requirements": "Apache 2.0 header with current year on new ts/tsx/js files (keep existing years); changeset per changed published package, adopter wording, no internal names; update docs/genai and plugin READMEs; BUI components and Remix icons.",
+  "key_patterns": "Frontend: SidePanel.tsx presentational, state in AssistantPage.tsx, lists via useCatalog in useAgentCatalogs.ts, CSS modules with --bui-* tokens. Backend: createRouter in service/router.ts, httpAuth.credentials per route, DatabaseSessionStore in database/SessionsStore.ts with migrations/*.js (knex), agent.listTools/getGrantedActions in agent/Agent.ts. Model config only in aws-genai-agent-langgraph (LangGraphReactAgentType.ts).",
+  "relevant_files": [
+    "plugins/aws-genai-common/src/types.ts",
+    "plugins/aws-genai-node/src (AgentType interface)",
+    "plugins/aws-genai-agent-langgraph/src/LangGraphReactAgentType.ts",
+    "plugins/aws-genai-agent-langgraph/src/config/types.ts",
+    "plugins/aws-genai-backend/src/service/router.ts",
+    "plugins/aws-genai-backend/src/service/DefaultAgentService.ts",
+    "plugins/aws-genai-backend/src/agent/Agent.ts",
+    "plugins/aws-genai-backend/src/database/SessionsStore.ts",
+    "plugins/aws-genai-backend/migrations/20260901_conversation_history.js",
+    "plugins/aws-genai/src/api/AgentApi.ts",
+    "plugins/aws-genai/src/api/AgentApiClient.ts",
+    "plugins/aws-genai/src/components/AssistantPage/ (SidePanel.tsx, AssistantPage.tsx, useAgentCatalogs.ts, SidePanel.module.css, tests)",
+    "docs/genai/assistant-page.md",
+    "docs/genai/langgraph-agent.md"
+  ],
+  "directory_structure": "workspaces/aws/plugins/{aws-genai,aws-genai-backend,aws-genai-common,aws-genai-node,aws-genai-agent-langgraph}; packages/{app,backend}; docs/genai; .changeset. Full design in /home/fjudith/git/alithya-oss/backstage-plugins/.agents/tasks/aws-genai-assistant-panel/plan.md"
+}

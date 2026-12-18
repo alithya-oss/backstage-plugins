@@ -1,0 +1,15 @@
+# Decisions: LangChain / LangGraph 1.x upgrade
+
+Source: user instruction "perform the langchain upgrade", proceeding with the recommendations in design.md section 9.
+
+| #   | Decision              | Answer                                                                                                                                                                                                                                                                                                                         |
+| --- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Agent API             | **A.** Stay on `createReactAgent` from `@langchain/langgraph/prebuilt`. Agent creation lives in one private method so a later move to `createAgent` touches one place.                                                                                                                                                         |
+| 2   | Langfuse              | **A.** Keep `langfuse-langchain@^3.39.2`. No `langchain` dependency is added to silence the peer warning. Switching to `@langfuse/langchain` is a separate change.                                                                                                                                                             |
+| 3   | Adopter-facing config | **A.** No config key added, removed or renamed. Package-level breaking changes (core 1.x for custom tools, Node 22+ for OpenAI) ship as minor bumps on the 0.x packages with migration notes. The `config.d.ts` nesting and `baseUrl: number` typo, Postgres password encoding and SQLite file path go to a separate later PR. |
+| 4   | Strands agent         | **A.** Stays a separate spike, out of this change.                                                                                                                                                                                                                                                                             |
+| 5   | Old 0.x checkpoints   | Clearing stored checkpoints is acceptable only if the spike proves migration is not feasible. In that case stop and ask the user before applying it.                                                                                                                                                                           |
+
+## Base branch
+
+Base the work on `origin/main` (22232ac8). Checked: it includes #301 (`dfd421a2`) and still has `"better-sqlite3": "^12.0.0"` in `workspaces/aws/package.json` `resolutions`. The upgrade removes that entry. The PR description must say it supersedes the workaround from #301 and that Node 24 and 26 were verified without it (`yarn why better-sqlite3` shows only `^12.10.0`, and `require('better-sqlite3')` loads on both).

@@ -1,0 +1,6 @@
+{
+  "url": "https://github.com/alithya-oss/backstage-plugins/pull/322",
+  "number": 322,
+  "title": "feat(aws-genai): move the model selector into the composer",
+  "branch": "feat/aws-genai-composer-model-selector"
+}

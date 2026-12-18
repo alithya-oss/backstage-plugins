@@ -1,0 +1,32 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Backend side: common types, optional AgentType model description/check, LangGraph implementation, session store pin/rename/delete with new migration, peer agents in tool list, model status routes, conversation PATCH/DELETE routes. Independent of frontend; FEAT-002 depends on it.",
+  "status": "completed",
+  "steps": [
+    "Common (plugins/aws-genai-common/src/types.ts): add optional kind ('action'|'agent') to AgentToolDescriptor, optional pinned to ConversationSummary, new exported AgentModelStatus {provider, modelId?, region?, baseUrl?, status 'configured'|'connected'|'unreachable'|'unknown', checkedAt?, message?}. Add new-file headers if any.",
+    "Node (plugins/aws-genai-node): add optional describeModel() and checkModel(signal) to the AgentType interface (optional so third-party types compile).",
+    "LangGraph (plugins/aws-genai-agent-langgraph/src/LangGraphReactAgentType.ts): implement describeModel from parsed config (never apiKey/profile; strip userinfo and query from baseUrl). checkModel: ollama GET {baseUrl}/api/tags, openai GET {baseUrl or default}/models with the configured key, 5 s timeout, generic message; bedrock returns configured without calling AWS. Add tests.",
+    "Store: new migration plugins/aws-genai-backend/migrations/20260901_conversation_pinned.js adding chat_sessions.pinned boolean default false (with down). Extend SessionStore/DatabaseSessionStore with renameSession, setPinned, deleteSession scoped by agent+principal; getRecentConversations returns pinned and orders pinned first then newest. Extend SessionsStore.test.ts.",
+    "Agent.listTools: also return peer agents (kind 'agent') the agent is configured with; keep action entries kind 'action'. Update Agent.test.ts.",
+    "DefaultAgentService + service/types.ts: getModelStatus, checkModel (30 s cache, 404 NotFoundError for unknown agent), renameConversation, setConversationPinned, deleteConversation.",
+    "router.ts: GET /v1/agents/:agent/model, POST /v1/agents/:agent/model/check, PATCH /v1/conversations/:agent/:sessionId ({title?, pinned?}; title trimmed 1..MAX_TITLE_LENGTH else 400; 404 when not owned), DELETE same path. Tests in router.test.ts and conversationRoutes.test.ts."
+  ],
+  "acceptance_criteria": [
+    "Model status responses never contain apiKey, credentials, profile names, or URL userinfo",
+    "Foreign or unknown sessions return 404 on PATCH/DELETE",
+    "Deleting a session removes its messages",
+    "GET conversations returns pinned first then newest",
+    "Peer agents appear in GET /v1/agents/:agent/tools with kind 'agent'",
+    "Bedrock check makes no outbound call"
+  ],
+  "verification": [
+    "From workspaces/aws: CI=true yarn test plugins/aws-genai-agent-langgraph --watchAll=false",
+    "CI=true yarn test plugins/aws-genai-backend --watchAll=false",
+    "yarn tsc",
+    "yarn lint",
+    "yarn prettier --write on changed files"
+  ],
+  "blocked_reason": null,
+  "findings": "Done. OpenSpec change openspec/changes/add-aws-genai-assistant-tools-history-status (tasks section 1 ticked; FEAT-002 must tick section 2; do not archive). Rebased on origin/main a6d2f502. API for FEAT-002: GET /v1/agents/:agent/model -> {model: AgentModelStatus}; POST /v1/agents/:agent/model/check -> {model}; PATCH /v1/conversations/:agent/:sessionId {title?,pinned?} -> 204 (400 invalid, 404 not owned); DELETE same path -> 204 (hard delete). ConversationSummary.pinned always set; AgentToolDescriptor.kind 'action'|'agent' (peer entry: name 'query-agent-<name>', title = agent name). Running langgraph tests needs NODE_OPTIONS=--experimental-vm-modules. POSTGRES_17 DB tests fail locally (no docker); SQLITE pass. yarn build:api-reports not run here (FEAT-002 task 2.6 runs it for all packages). Changesets for the 5 packages are left to FEAT-002."
+}

@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Dev app config, docs, OpenSpec change and release artifacts (plan items 14-18): genai.chatModal block in workspaces/aws/app-config.yaml (App.tsx unchanged because app.packages is all), docs/genai/chat-modal.md plus index/assistant-page/langgraph updates and plugin READMEs, new openspec/changes/add-aws-genai-chat-modal (proposal, design, specs, tasks; not archived), five changesets, yarn build:api-reports, prettier, lint, tsc:full, full tests, final local signed commit. Depends on FEAT-001 and FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "Item 14: app-config.yaml genai.chatModal example (never app-config.local.yaml).",
+    "Item 15: docs/genai/chat-modal.md, docs/genai/index.md, assistant-page.md, langgraph-agent.md, plugin READMEs.",
+    "Item 16: openspec/changes/add-aws-genai-chat-modal/** modelled on add-aws-genai-assistant-tools-history-status; validate with openspec validate add-aws-genai-chat-modal --strict if the CLI exists, else record that it is missing.",
+    "Item 17: five changesets (aws-genai, -backend, -common, -node, -agent-langgraph), adopter language.",
+    "Item 18: yarn build:api-reports, prettier --write, lint --fix, tsc:full, full test run, git commit -s."
+  ],
+  "acceptance_criteria": [
+    "app-config.yaml documents the chatModal keys",
+    "Docs and READMEs describe surfaces, context, permissions and config",
+    "OpenSpec change exists with proposal, design, specs and tasks and is not archived",
+    "Every changed published package has a changeset",
+    "yarn build:api-reports leaves report.api.md files updated and committed"
+  ],
+  "verification": [
+    "cd <worktree>/workspaces/aws && yarn build:api-reports",
+    "yarn prettier --check on changed files",
+    "yarn tsc:full",
+    "yarn test plugins/aws-genai plugins/aws-genai-backend plugins/aws-genai-common plugins/aws-genai-node plugins/aws-genai-agent-langgraph packages/app",
+    "openspec validate add-aws-genai-chat-modal --strict (if CLI exists)"
+  ],
+  "blocked_reason": null,
+  "findings": "Done and committed locally. app-config.yaml has the genai.chatModal block (App.tsx unchanged, app.packages auto-discovers). Added docs/genai/chat-modal.md, updates to index, assistant-page, langgraph-agent, aws-genai and aws-genai-backend READMEs (common and node have no README listing request fields). OpenSpec change openspec/changes/add-aws-genai-chat-modal created, not archived; openspec CLI not installed so validate was not run, structure checked against the existing change by eye. Five changesets added. API reports regenerated for aws-genai, -backend, -common, -node; the unrelated scaffolder-backend-module-aws-apps report change was reverted. prettier, lint --fix, tsc:full pass. Tests: all pass except backend SessionsStore POSTGRES_17 (sandbox, no Postgres container) and four aws-genai frontend suites that timed out in the combined parallel run; plugins/aws-genai/src alone passes (19 suites, 64 tests). The combined run's packages/app and other packages showed no failures."
+}

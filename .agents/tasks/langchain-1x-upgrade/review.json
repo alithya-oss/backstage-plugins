@@ -1,0 +1,9 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    "Patch not shipped to adopters (confirmed): the @langchain/aws patch lives in workspace resolutions only; adopters with skipLibCheck false may hit the profile type clash. Note it in the changeset/README or track upstream.",
+    "Unverified model paths (confirmed): Bedrock SSO profile, OpenAI, Ollama and responseFormat in generate() were not run; run manually before release and state in the PR.",
+    "Bearer-token precedence over profile rests on code reading (likely): confirm with one Bedrock call or soften the wording."
+  ],
+  "reviewDoc": "/home/fjudith/git/alithya-oss/backstage-plugins/.agents/tasks/langchain-1x-upgrade/review.md"
+}

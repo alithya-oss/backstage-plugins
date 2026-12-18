@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Frontend chat modal in plugins/aws-genai (plan items 6-13): extract useAssistantChat from AssistantPageContent with no behaviour change, add ?session= handling, ChatModalApi, surface helpers, ChatModal/ChatModalHost components reusing Thread, Composer, ModelStatusCard, RunErrorBanner; extensions (ApiBlueprint, AppRootElementBlueprint, EntityContextMenuItemBlueprint), plugin.test, RTL tests, legacy AgentChatModal/useAgentChatModal exports, config.d.ts for both frontend and backend. Depends on FEAT-001 (ChatContext type, backend field).",
+  "status": "completed",
+  "steps": [
+    "Item 6: new useAssistantChat.ts; rewire AssistantPage.tsx; add context option to useAssistantThread.ts (+test); export from AssistantPage/index.ts. Existing Assistant tests must pass unmodified.",
+    "Item 7: ?session= on AssistantPage (+one new test, optional initial URL in renderPage.tsx).",
+    "Item 8: api/ChatModalApi.ts, components/ChatModal/surfaces.ts, starterPrompts.ts (+tests).",
+    "Item 9: ChatModal.tsx/.module.css, ContextChip, StarterPrompts, ChatModalHost; read installed @backstage/ui Dialog typings first.",
+    "Item 10: extensions/chat-modal.tsx, extensions/index.ts, package.json dep @backstage/plugin-catalog-react (yarn install, commit yarn.lock), plugin.test.tsx.",
+    "Item 11: ChatModal.test.tsx, ChatModalHost.test.tsx, extensions/chat-modal.test.tsx per plan.",
+    "Item 12: legacy exports AgentChatModal and useAgentChatModal + legacy chatModalApi factory + tests.",
+    "Item 13: config.d.ts in aws-genai (frontend visibility) and aws-genai-backend (contextAnnotations)."
+  ],
+  "acceptance_criteria": [
+    "A visible control opens the modal on /search, /catalog and /catalog/:ns/:kind/:name and no floating control elsewhere",
+    "Entity context is sent as {kind:'entity', entityRef} and removing the chip sends none",
+    "Streamed answer renders; no history column; Escape/Close closes; Open in Assistant disabled until a sessionId then navigates to /aws-genai-assistant/<agent>?session=<id>",
+    "genai.chatModal.enabled false mounts nothing",
+    "AssistantPage.test.tsx, Composer.test.tsx, HistorySidebar.test.tsx pass unmodified",
+    "No credential or AWS profile name is read or sent by the new code"
+  ],
+  "verification": [
+    "cd <worktree>/workspaces/aws && yarn tsc",
+    "yarn test plugins/aws-genai",
+    "yarn lint --fix"
+  ],
+  "blocked_reason": null,
+  "findings": "Frontend done in plugins/aws-genai. useAssistantChat(agentName,{context}) extracted; AssistantPage reads ?session= once. ChatModalApi (chatModalApiRef, DefaultChatModalApi with arrow-bound open/close/setRunning/getState/subscribe; state {isOpen, request, isRunning}; request kept while closed). ChatModal (BUI Dialog, hook lives above the Dialog so streams survive closing), ChatModalHost (FAB 'Ask the assistant', config via configApiRef, lazy modal with error boundary posting to alertApi), AgentChatModal/useAgentChatModal legacy exports, extensions api:aws-genai/chat-modal, app-root-element:aws-genai/chat-modal, entity-context-menu-item:aws-genai/chat-modal. Added deps @backstage/catalog-model and @backstage/plugin-catalog-react (yarn.lock committed). Config: genai.chatModal.{enabled,agent,surfaces.<s>.agent,routes} in aws-genai/config.d.ts; contextAnnotations in aws-genai-backend/config.d.ts. routes is a flat pattern list: pattern with ':name' = entity, under '/search' = search, else catalog. Open in Assistant uses react-router useNavigate + core-plugin-api useRouteRef(assistantRouteRef), not useAppNavigate (tests use renderInTestApp with mountedRoutes). FEAT-003 must: regenerate API reports (aws-genai report.api.md gains AgentChatModal, useAgentChatModal, AgentChatModalProps; common ChatContext; node runContext), add changesets for aws-genai, -backend, -common, -node, -agent-langgraph, add the genai.chatModal block to app-config.yaml, docs and OpenSpec. Tests: yarn test plugins/aws-genai/src = 19 suites / 64 tests pass (CI=true yarn test --watchAll=false <path>; without CI yarn test starts watch mode). The first lazy ChatModal import in a test is slow, so ChatModal.test.tsx uses a 30s timeout. Focus return to the trigger is asserted with waitFor."
+}
