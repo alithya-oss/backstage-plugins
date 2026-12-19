@@ -126,12 +126,12 @@ Covers _Tool approval parity_ and _Branching from a checkpoint_.
 
 Covers _Open Responses model provider_. Independent of groups 5, 7 and 8.
 
-- [ ] 6.1 Build `OpenAIModel` (`baseUrl`, `apiKey`, model id, inference parameters)
+- [x] 6.1 Build `OpenAIModel` (`baseUrl`, `apiKey`, model id, inference parameters)
       in `src/models/`. Verify with tests for the default OpenAI endpoint and a
       custom `baseUrl`.
-- [ ] 6.2 Verify the API key comes only from secret configuration and never appears in
+- [x] 6.2 Verify the API key comes only from secret configuration and never appears in
       errors, logs or `describeModel`. Verify with tests for each of the three.
-- [ ] 6.3 Extend `describeModel`, `checkModel` and the config validator for
+- [x] 6.3 Extend `describeModel`, `checkModel` and the config validator for
       `provider: open-responses`. Verify the scenarios in _Open Responses model
       provider_.
 

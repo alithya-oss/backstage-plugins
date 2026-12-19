@@ -87,4 +87,43 @@ describe('genAiPluginForBackstageModuleStrandsAgent', () => {
       status: 'configured',
     });
   });
+
+  it('creates an Open Responses agent whose description never carries the key', async () => {
+    const [factory] = await register();
+    const apiKey = 'sk-test-key-123';
+
+    const created = await factory.create(
+      agent('gateway', {
+        model: {
+          provider: 'open-responses',
+          openResponses: {
+            apiKey,
+            modelId: 'gpt-x',
+            baseUrl: 'https://gateway.example.com/v1',
+          },
+        },
+      }),
+      [],
+    );
+
+    expect(created.describeModel?.()).toEqual({
+      provider: 'open-responses',
+      modelId: 'gpt-x',
+      status: 'configured',
+    });
+    expect(JSON.stringify(created.describeModel?.())).not.toContain(apiKey);
+    await expect(
+      factory.create(
+        agent('nokey', {
+          model: {
+            provider: 'open-responses',
+            openResponses: { modelId: 'gpt-x' },
+          },
+        }),
+        [],
+      ),
+    ).rejects.toThrow(
+      /genai\.agents\.nokey\.strands\.model\.openResponses\.apiKey/,
+    );
+  });
 });
