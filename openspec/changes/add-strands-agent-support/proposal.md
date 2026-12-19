@@ -107,16 +107,20 @@ runtime abstraction (in-process, AgentCore Runtime) and tracing configuration.
 The work is large enough that Tasks should group it into independent PRs, with
 the in-process Bedrock agent on the database first.
 
+7. Open Responses endpoints: OpenAI plus any compatible gateway, with the API
+   key supplied through secret configuration only.
+8. AgentCore Runtime: the module only calls an agent the adopter has already
+   deployed. It does not deploy it. The documentation must give step-by-step
+   instructions to deploy a Strands agent to AgentCore Runtime, and the
+   configuration to point the module at it.
+9. Version: `0.1.0` with a `minor` changeset.
+
 ## Open Questions
 
-1. Open Responses: which endpoints must work in the first release (OpenAI,
-   a self-hosted gateway)? How is the API key supplied (`@visibility secret`
-   config only)?
-2. AgentCore Runtime: does the module deploy the agent, or only call an agent
-   already deployed by the adopter? Calling only is assumed.
-3. Tracing: which exporter is the default (OTLP to the Backstage backend's
-   OpenTelemetry setup)?
-4. Version: still `0.1.0` with a `minor` changeset?
+1. Tracing exporters: the answer "both" does not say which two. OTLP into the
+   Backstage OpenTelemetry setup is assumed as one. Which is the other (for
+   example, the AgentCore Runtime observability, or Langfuse like the LangGraph
+   module)?
 
 ## Impact
 
@@ -125,7 +129,7 @@ the in-process Bedrock agent on the database first.
   Possibly `aws-genai-node` if the design adds a neutral tool description.
 - Dev setup: `workspaces/aws/packages/backend/src/index.ts` and an example
   agent in `app-config.yaml`.
-- Docs: `workspaces/aws/docs/genai/` and the plugin README.
+- Docs: `workspaces/aws/docs/genai/` (including a step-by-step guide to deploy a Strands agent to AgentCore Runtime) and the plugin README.
 - Dependencies: `@strands-agents/sdk` and its Bedrock provider dependencies. A
   workspace `yarn.lock` update and `yarn dedupe`.
 - Changesets: `minor` for the new package.
