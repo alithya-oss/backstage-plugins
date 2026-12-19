@@ -9,7 +9,7 @@ An agent implementation needs to implement the [AgentType](https://github.com/al
 1. A `stream` function for chat, session-based use-cases
 2. A `generate` function for transactional use-cases
 
-The [LangGraph agent implementation](langgraph-agent.md) can be used as a reference.
+The [LangGraph agent implementation](langgraph-agent.md) can be used as a reference. The [Strands agent implementation](strands-agent.md) is a second one, based on the Strands Agents SDK, which can also call an agent deployed on Amazon Bedrock AgentCore Runtime.
 
 Agents are expected to:
 

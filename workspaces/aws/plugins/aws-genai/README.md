@@ -357,6 +357,7 @@ The full documentation for this plugin is published with TechDocs from
 1. Chat modal: ask the assistant from the Search page, the catalog and entity pages. [See here](../../docs/genai/chat-modal.md).
 1. Actions and tools: give agents access to Backstage data. [See here](../../docs/genai/actions-and-tools.md).
 1. LangGraph agent: full configuration reference for the provided agent implementation. [See here](../../docs/genai/langgraph-agent.md).
+1. Strands agent: the Strands based agent implementation, with Amazon Bedrock AgentCore Runtime support. [See here](../../docs/genai/strands-agent.md).
 1. Prompting tips: Various tips on how to configure the agent system prompt. [See here](../../docs/genai/prompting-tips.md).
 1. Agent implementation: Provide an implementation for how an agent responds to prompts. [See here](../../docs/genai/agent-types.md).
 1. Architecture: how the packages fit together, with LikeC4 diagrams. [See here](../../docs/architecture/index.md).
