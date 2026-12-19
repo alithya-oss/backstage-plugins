@@ -17,6 +17,7 @@
 import type { Model } from '@strands-agents/sdk';
 import { StrandsModelConfig } from '../config';
 import { createBedrockModel } from './bedrock';
+import { createOpenResponsesModel } from './openResponses';
 
 /**
  * Builds the SDK model for an agent's model configuration.
@@ -27,9 +28,13 @@ export function createModel(config: StrandsModelConfig): Model {
   switch (config.provider) {
     case 'bedrock':
       return createBedrockModel(config);
+    case 'open-responses':
+      return createOpenResponsesModel(config);
     default:
       throw new Error(
-        `The '${config.provider}' model provider is not supported yet`,
+        `The '${
+          (config as { provider: string }).provider
+        }' model provider is not supported`,
       );
   }
 }

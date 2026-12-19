@@ -49,7 +49,11 @@ import { StrandsEventMapper } from './events';
 import { createModel } from './models';
 import { RemoteStrandsAgentType } from './remote';
 import { setupStrandsTracing } from './tracing';
-import { assertStateCapabilities, createSessionManager } from './state';
+import {
+  assertStateCapabilities,
+  createSessionManager,
+  createSessionManagerStorage,
+} from './state';
 import {
   createActionTools,
   createPeerAgentTools,
@@ -148,11 +152,11 @@ export class StrandsAgentType implements AgentType {
       return RemoteStrandsAgentType.fromConfig(agentConfig, config, logger);
     }
     assertStateCapabilities(agentConfig.name, config.state);
-    if (config.state.type !== 'database') {
-      throw new Error(
-        `Agent '${agentConfig.name}': the session-manager state is not available yet`,
-      );
-    }
+    // Each agent keeps its state in the backend it selects.
+    const snapshotStorage =
+      config.state.type === 'database'
+        ? deps.snapshotStorage
+        : createSessionManagerStorage(config.state.storage);
     if (!config.model) {
       throw new Error(`Agent '${agentConfig.name}': a model is required`);
     }
@@ -173,7 +177,7 @@ export class StrandsAgentType implements AgentType {
       logger,
       actions: deps.actions,
       tools: deps.tools,
-      snapshotStorage: deps.snapshotStorage,
+      snapshotStorage,
     });
   }
 

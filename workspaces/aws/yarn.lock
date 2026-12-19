@@ -214,6 +214,7 @@ __metadata:
     "@alithya-oss/backstage-plugins-aws-genai-node": "workspace:^"
     "@aws-sdk/client-bedrock-agentcore": "npm:^3.1186.0"
     "@aws-sdk/client-bedrock-agentcore-control": "npm:^3.1186.0"
+    "@aws-sdk/client-s3": "npm:^3.1042.0"
     "@aws-sdk/credential-providers": "npm:^3.1042.0"
     "@backstage/backend-plugin-api": "backstage:^"
     "@backstage/backend-test-utils": "backstage:^"
@@ -232,6 +233,7 @@ __metadata:
     "@opentelemetry/sdk-trace-node": "npm:^2.12.0"
     "@strands-agents/sdk": "npm:~1.29.0"
     knex: "npm:^3.0.0"
+    openai: "npm:^6.45.0"
     zod: "npm:^4.5.4"
   peerDependencies:
     "@opentelemetry/exporter-metrics-otlp-http": ^0.219.0
@@ -30315,6 +30317,30 @@ __metadata:
     is-docker: "npm:^2.1.1"
     is-wsl: "npm:^2.2.0"
   checksum: 10/acd81a1d19879c818acb3af2d2e8e9d81d17b5367561e623248133deb7dd3aefaed527531df2677d3e6aaf0199f84df57b6b2262babff8bf46ea0029aac536c9
+  languageName: node
+  linkType: hard
+
+"openai@npm:^6.45.0":
+  version: 6.49.0
+  resolution: "openai@npm:6.49.0"
+  peerDependencies:
+    "@aws-sdk/credential-provider-node": ">=3.972.0 <4"
+    "@smithy/hash-node": ">=4.3.0 <5"
+    "@smithy/signature-v4": ">=5.4.0 <6"
+    ws: ^8.18.0
+    zod: ^3.25 || ^4.0
+  peerDependenciesMeta:
+    "@aws-sdk/credential-provider-node":
+      optional: true
+    "@smithy/hash-node":
+      optional: true
+    "@smithy/signature-v4":
+      optional: true
+    ws:
+      optional: true
+    zod:
+      optional: true
+  checksum: 10/d835e45c05469804a7ba45eb239a24b9a38626e47c81bdcfb96a0ede9eb05c6a1a6ff969eb76359c7a9966332f441277b20fef5203fe40de6632a996623bb586
   languageName: node
   linkType: hard
 
