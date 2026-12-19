@@ -152,16 +152,16 @@ Covers _Strands session manager state_. Independent of groups 6 and 8.
 Covers _Amazon Bedrock AgentCore Runtime_, _Remote runtime capabilities_ and
 _OpenTelemetry tracing over OTLP_. Independent of groups 6 and 7.
 
-- [ ] 8.1 Add the remote `AgentType` in `src/remote/` using
+- [x] 8.1 Add the remote `AgentType` in `src/remote/` using
       `InvokeAgentRuntimeCommand` with the Backstage session id, abort on signal, and
       a mapper to `ChunkEvent`, `ToolEvent`, `ToolResultEvent`, `ErrorEvent` and
       `DoneEvent` that ignores unknown event kinds. Verify with a mocked client.
-- [ ] 8.2 Enforce the remote limits at startup (`tools`, `peerAgents`, `state` refused
+- [x] 8.2 Enforce the remote limits at startup (`tools`, `peerAgents`, `state` refused
       for `agentcore`, naming the key) and omit the unsupported capabilities. Verify
       the _Remote runtime capabilities_ scenarios.
-- [ ] 8.3 Add remote `describeModel` and `checkModel` (read-only `GetAgentRuntime`).
+- [x] 8.3 Add remote `describeModel` and `checkModel` (read-only `GetAgentRuntime`).
       Verify that no create, update or delete command is ever sent.
-- [ ] 8.4 Add tracing setup: use an existing tracer provider if registered, otherwise
+- [x] 8.4 Add tracing setup: use an existing tracer provider if registered, otherwise
       `setupTracer({ exporters: { otlp: true } })`, nothing when disabled; OTel
       packages as optional peer dependencies. Verify the three cases in _OpenTelemetry
       tracing over OTLP_ and that an API key is absent from recorded spans.

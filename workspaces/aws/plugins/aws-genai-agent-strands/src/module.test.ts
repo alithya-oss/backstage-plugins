@@ -87,4 +87,23 @@ describe('genAiPluginForBackstageModuleStrandsAgent', () => {
       status: 'configured',
     });
   });
+
+  it('creates an AgentCore Runtime agent and refuses tools and peer agents on it', async () => {
+    const [factory] = await register();
+    const arn = 'arn:aws:bedrock-agentcore:eu-west-1:123456789012:runtime/a1';
+    const strands = {
+      runtime: { type: 'agentcore', agentcore: { runtimeArn: arn } },
+    };
+
+    const created = await factory.create(agent('remote', strands), []);
+
+    expect(created.describeModel?.()).toMatchObject({
+      provider: 'agentcore',
+      modelId: arn,
+    });
+    expect(created.getPendingApprovals).toBeUndefined();
+    await expect(
+      factory.create({ ...agent('remote', strands), peerAgents: ['x'] }, []),
+    ).rejects.toThrow(/genai\.agents\.remote\.peerAgents/);
+  });
 });
