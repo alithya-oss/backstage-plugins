@@ -1,16 +1,36 @@
 # D2 diagrams
 
+The diagrams show the same model as the [LikeC4 views](../c4/index.md).
+
+## System context
+
 A diagram written in a fence:
 
 ```d2
 direction: right
-author: Developer
-repo: Git repository
-site: TechDocs site
-author -> repo: pushes docs
-repo -> site: built by CI
+developer: Developer {
+  shape: person
+}
+visitor: Reader {
+  shape: person
+}
+ci: CI pipeline
+portal: Developer portal
+storage: Object storage {
+  shape: cylinder
+}
+developer -> ci: pushes docs and model
+ci -> storage: publishes the site
+portal -> storage: reads the site
+visitor -> portal: opens a docs page
 ```
+
+## Developer portal containers
 
 A diagram kept in its own file:
 
-![Docs build flow](build-flow.d2)
+![Developer portal containers](portal.d2)
+
+## TechDocs reader
+
+![TechDocs reader](reader.d2)

@@ -30,18 +30,22 @@ import {
   loadScript,
   probeStatus,
 } from './lib/views';
+import { buildSiteUrl, mountViewer } from './lib/viewer';
 
 /**
  * TechDocs addon that renders the LikeC4 views built by `mkdocs-likec4`.
  *
  * It loads the web component script of the current site once, sizes the views,
  * and shows a message in place of the views when the script cannot be loaded.
- * It makes no request on a page without views.
+ * It also replaces each `data-likec4-viewer` placeholder with a frame on the
+ * full LikeC4 viewer published in the site. It makes no request on a page
+ * without views or viewers.
  *
  * @public
  */
 export const LikeC4AddonContent = (): null => {
   const elements = useShadowRootElements(['[view-id]']);
+  const viewers = useShadowRootElements(['[data-likec4-viewer]']);
   const { entityRef } = useTechDocsReaderPage();
   const storageApi = useApi(techdocsStorageApiRef);
   const fetchApi = useApi(fetchApiRef);
@@ -99,6 +103,30 @@ export const LikeC4AddonContent = (): null => {
       cancelFits.forEach(cancel => cancel());
     };
   }, [elements, entityRef, storageApi, fetchApi, configApi]);
+
+  useEffect(() => {
+    if (!viewers.length) return;
+    const show = async () => {
+      const storageUrl = await storageApi.getStorageUrl();
+      const ref = toLowercaseEntityRefMaybe(entityRef, configApi);
+      const siteUrl = buildSiteUrl(storageUrl, ref);
+      await Promise.all(
+        viewers.map(viewer =>
+          mountViewer(viewer, siteUrl, input => fetchApi.fetch(input)).catch(
+            error => {
+              // eslint-disable-next-line no-console
+              console.error('LikeC4 viewer failed', error);
+            },
+          ),
+        ),
+      );
+    };
+    // A failure here must never break the rest of the page.
+    show().catch(error => {
+      // eslint-disable-next-line no-console
+      console.error('LikeC4 addon failed', error);
+    });
+  }, [viewers, entityRef, storageApi, fetchApi, configApi]);
 
   return null;
 };
