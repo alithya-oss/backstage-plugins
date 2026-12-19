@@ -97,8 +97,9 @@ need a decision), session persistence, and the config schema.
    Strands session manager, selected per agent in configuration.
 4. Hosting: both in-process and remote on Amazon Bedrock AgentCore Runtime,
    selected per agent in configuration.
-5. Observability: in scope. Strands OpenTelemetry tracing is wired in and
-   configurable, as the counterpart of the LangGraph Langfuse hook.
+5. Observability: in scope. Strands OpenTelemetry tracing is exported over
+   OTLP into the Backstage OpenTelemetry setup, and is configurable. It is the
+   counterpart of the LangGraph Langfuse hook, which is not carried over.
 6. Package name confirmed: `@alithya-oss/backstage-plugins-aws-genai-agent-strands`.
 
 These widen the scope: the package gains a model-provider abstraction (Bedrock,
@@ -106,6 +107,8 @@ Open Responses), a state backend abstraction (database, session manager), a
 runtime abstraction (in-process, AgentCore Runtime) and tracing configuration.
 The work is large enough that Tasks should group it into independent PRs, with
 the in-process Bedrock agent on the database first.
+
+Further decisions:
 
 7. Open Responses endpoints: OpenAI plus any compatible gateway, with the API
    key supplied through secret configuration only.
@@ -117,10 +120,7 @@ the in-process Bedrock agent on the database first.
 
 ## Open Questions
 
-1. Tracing exporters: the answer "both" does not say which two. OTLP into the
-   Backstage OpenTelemetry setup is assumed as one. Which is the other (for
-   example, the AgentCore Runtime observability, or Langfuse like the LangGraph
-   module)?
+None.
 
 ## Impact
 
