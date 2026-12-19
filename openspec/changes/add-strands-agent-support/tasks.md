@@ -139,13 +139,16 @@ Covers _Open Responses model provider_. Independent of groups 5, 7 and 8.
 
 Covers _Strands session manager state_. Independent of groups 6 and 8.
 
-- [ ] 7.1 Build S3 and file storages from `state.sessionManager` in `src/state/`
+- [x] 7.1 Build S3 and file storages from `state.sessionManager` in `src/state/`
       with the capability table. Verify with tests on the file storage and with a
       mocked S3 client.
-- [ ] 7.2 Fail startup naming the capability for any storage that cannot list or load
+- [x] 7.2 Fail startup naming the capability for any storage that cannot list or load
       snapshots, or that lacks `interrupts`. Verify with a test using a stub storage.
-- [ ] 7.3 Verify approval and branching on the file storage (reuse the group 5 tests
+- [x] 7.3 Verify approval and branching on the file storage (reuse the group 5 tests
       parameterised on storage).
+      Group 5 is not merged yet, so the interrupt and snapshot-branch behaviour
+      is verified at the SDK session manager level on the file storage
+      (`src/state/storage.test.ts`); rerun the group 5 tests on it once they land.
 
 ## 8. AgentCore Runtime and tracing
 

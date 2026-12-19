@@ -22,6 +22,13 @@ describe('assertStateCapabilities', () => {
       assertStateCapabilities('a', { type: 'database' }),
     ).not.toThrow();
 
+    expect(() =>
+      assertStateCapabilities('My Agent', {
+        type: 'session-manager',
+        storage: { type: 'file', directory: '/tmp/x' },
+      }),
+    ).toThrow(/Agent 'My Agent'.*'file'.*lowercase/);
+
     const original = STATE_CAPABILITIES.file;
     (STATE_CAPABILITIES as any).file = ['list', 'load'];
     try {

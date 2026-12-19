@@ -21,6 +21,7 @@ export {
   SNAPSHOTS_TABLE,
 } from './DatabaseSnapshotStorage';
 export { assertStateCapabilities, STATE_CAPABILITIES } from './capabilities';
+export { createSessionManagerStorage } from './storage';
 
 /**
  * Keeps the system prompt out of stored snapshots. The prompt of a run holds

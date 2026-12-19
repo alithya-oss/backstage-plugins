@@ -42,6 +42,12 @@ export function assertStateCapabilities(
   state: StrandsStateConfig,
 ): void {
   const storage = state.type === 'database' ? 'database' : state.storage.type;
+  // The SDK keys session manager storage on the agent id, and refuses others.
+  if (state.type === 'session-manager' && !/^[a-z0-9_-]+$/.test(agent)) {
+    throw new Error(
+      `Agent '${agent}': the '${storage}' state storage needs an agent name of lowercase letters, numbers, hyphens and underscores`,
+    );
+  }
   const declared = STATE_CAPABILITIES[storage];
   const missing = REQUIRED.find(capability => !declared?.includes(capability));
   if (missing) {
