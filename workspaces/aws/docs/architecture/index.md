@@ -22,7 +22,8 @@ modules are configured, a search API. Dashed boxes are optional.
 
 The frontend plugin talks to the backend plugin only. The backend plugin runs
 each chat through an agent type: the LangGraph module provides `langgraph-react`
-through the extension points of `aws-genai-node`. Agents reach Backstage data
+and the Strands module provides `strands`, both through the extension points of
+`aws-genai-node`. Agents reach Backstage data
 through the actions registry, where the backend plugin, the catalog and the web
 search modules register their actions. The `mcp-actions-backend` exposes the same
 registry to MCP clients. `aws-genai-common`, the types and event schema shared by
@@ -57,6 +58,18 @@ Backstage database with `memory: backstage`, which editing and regenerating olde
 messages need after a restart.
 
 ![LangGraph agent](images/agent.png)
+
+## Strands agent
+
+The `strands` agent type runs in process or on an AgentCore Runtime. In process,
+the agent is built for each call with the caller's credentials. A tool bridge
+turns registry actions, peer agents and toolkit tools into Strands tools, and an
+approval hook pauses gated calls. The session manager keeps state, pending
+approvals and branches in the Backstage database, S3 or local files. Tracing uses
+the registered OpenTelemetry provider or exports over OTLP. With
+`runtime.type: agentcore`, a deployed runtime owns its tools and state.
+
+![Strands agent](images/strandsAgent.png)
 
 ## A chat run
 
