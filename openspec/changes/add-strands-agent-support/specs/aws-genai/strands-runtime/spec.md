@@ -34,6 +34,25 @@ remote call when the caller aborts.
 - **WHEN** an agent starts with AgentCore Runtime selected
 - **THEN** the module issues no create, update or delete call against the runtime
 
+### Requirement: Remote runtime capabilities
+
+An agent that runs on AgentCore Runtime owns its state and tools, so the module
+SHALL refuse a configuration that sets `state`, `tools` or `peerAgents` for it,
+naming the key. The module SHALL omit `getPendingApprovals`, `getCheckpointId`,
+`hasCheckpoint` and `suggestFollowUps` for it. `describeModel` SHALL report the
+runtime from configuration, and `checkModel` SHALL read the runtime status with a
+read-only call.
+
+#### Scenario: Unsupported key on a remote agent
+
+- **WHEN** an agent selects AgentCore Runtime and also sets `state`
+- **THEN** startup fails for that agent and the message names the `state` key
+
+#### Scenario: Remote runtime status
+
+- **WHEN** `checkModel` runs for a remote agent
+- **THEN** it reads the runtime status without creating, updating or deleting anything, and returns unavailable with a reason when the runtime is not ready
+
 ### Requirement: AgentCore deployment guide
 
 The documentation SHALL give step-by-step instructions to deploy a Strands agent
