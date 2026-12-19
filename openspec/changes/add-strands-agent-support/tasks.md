@@ -54,23 +54,26 @@ Covers _Strands agent type registration_ and _Agent configuration schema_.
 Covers _Amazon Bedrock model provider_, _In-process runtime_, _Streaming chat
 events_ and _Non-streaming generation_.
 
-- [ ] 3.1 Build the Bedrock model once per agent in `src/models/` (region, model id,
+- [x] 3.1 Build the Bedrock model once per agent in `src/models/` (region, model id,
       inference parameters, credential chain or `profile`). Verify with tests that
       parameters and profile reach the SDK model.
-- [ ] 3.2 Add the event mapper in `src/events/` from the recorded fixtures (task 1.3):
+- [x] 3.2 Add the event mapper in `src/events/` from the recorded fixtures (task 1.3):
       `ResponseEvent` first, text, reasoning, tool and tool result, done, cancelled
       and error events, plus the `SourceEvent` rules copied from the LangGraph
       transform with one test per rule. Verify the _Streaming chat events_ scenarios.
-- [ ] 3.3 Add the error mapper that reduces provider errors to status and reason and
+      Note: the LangGraph transform emits no `SourceEvent`; the backend derives
+      sources from `ToolResultEvent` for every agent type
+      (`extractSources`), so the mapper has no source rules to copy.
+- [x] 3.3 Add the error mapper that reduces provider errors to status and reason and
       never includes credentials or headers. Verify with a test that a secret in the
       error is absent from the `ErrorEvent`.
-- [ ] 3.4 Add `StrandsAgentType.stream` and `generate` (in-process): an agent per call,
+- [x] 3.4 Add `StrandsAgentType.stream` and `generate` (in-process): an agent per call,
       abort signal wired to `agent.cancel()`, `responseFormat` through
       `structuredOutputSchema`. Verify the _Non-streaming generation_ and cancellation
       scenarios.
-- [ ] 3.5 Add `describeModel` and `checkModel` (never throws). Verify the available
+- [x] 3.5 Add `describeModel` and `checkModel` (never throws). Verify the available
       and unavailable scenarios in _Follow-ups and model status_.
-- [ ] 3.6 Add `suggestFollowUps` (one call, JSON parse, `[]` on failure, aborted by the
+- [x] 3.6 Add `suggestFollowUps` (one call, JSON parse, `[]` on failure, aborted by the
       signal). Verify the scenarios in _Follow-ups and model status_.
 
 ## 4. Database state and tools
@@ -106,7 +109,7 @@ Covers _Tool approval parity_ and _Branching from a checkpoint_.
       refusal when not interactive). Verify the pause scenarios in _Tool approval
       parity_.
 - [ ] 5.2 Map interrupts to `ApprovalRequestEvent` and `DoneEvent { finishReason:
-  'approval' }`, and save the snapshot explicitly when a run stops on an
+'approval' }`, and save the snapshot explicitly when a run stops on an
       interrupt (task 1.4). Verify with a test that restarts the agent between pause
       and resume.
 - [ ] 5.3 Implement resume: map `AgentApprovalDecision` to `InterruptResponseContent`,

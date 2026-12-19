@@ -34,7 +34,9 @@
   "dependencies": {
     "@alithya-oss/backstage-plugins-aws-genai-common": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-node": "workspace:^",
+    "@aws-sdk/credential-providers": "^3.1042.0",
     "@backstage/backend-plugin-api": "backstage:^",
+    "@backstage/catalog-model": "backstage:^",
     "@backstage/config": "backstage:^",
     "@backstage/types": "backstage:^",
     "@modelcontextprotocol/client": "^2.0.0",
