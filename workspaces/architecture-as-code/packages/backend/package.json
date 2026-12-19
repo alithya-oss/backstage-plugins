@@ -20,6 +20,7 @@
     "clean": "backstage-cli package clean"
   },
   "dependencies": {
+    "@alithya-oss/backstage-plugin-techdocs-backend-module-likec4-viewer": "workspace:^",
     "@backstage/backend-defaults": "backstage:^",
     "@backstage/plugin-auth-backend": "backstage:^",
     "@backstage/plugin-auth-backend-module-guest-provider": "backstage:^",
