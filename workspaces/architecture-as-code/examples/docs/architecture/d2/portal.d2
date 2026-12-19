@@ -1,0 +1,25 @@
+# Developer portal containers: same scope as the LikeC4 `portal` view.
+direction: right
+
+developer: Developer {
+  shape: person
+}
+visitor: Reader {
+  shape: person
+}
+ci: CI pipeline {
+  generator: Docs generator\n(MkDocs, Python)
+}
+storage: Object storage {
+  shape: cylinder
+}
+portal: Developer portal {
+  reader: TechDocs reader\n(React)
+  backend: TechDocs backend\n(Node.js)
+}
+
+developer -> ci.generator: pushes docs and model
+ci.generator -> storage: publishes the site
+portal.backend -> storage: reads the site
+portal.reader -> portal.backend: requests pages and scripts
+visitor -> portal.reader: opens a docs page

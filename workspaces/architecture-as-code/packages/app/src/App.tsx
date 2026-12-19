@@ -13,15 +13,36 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { Navigate } from 'react-router-dom';
 import { createApp } from '@backstage/frontend-defaults';
+import {
+  createFrontendModule,
+  PageBlueprint,
+} from '@backstage/frontend-plugin-api';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import searchPlugin from '@backstage/plugin-search/alpha';
 import techdocsPlugin from '@backstage/plugin-techdocs/alpha';
 import { techDocsD2AddonModule } from '@alithya-oss/backstage-plugin-techdocs-module-addon-d2';
 import { techDocsLikeC4AddonModule } from '@alithya-oss/backstage-plugin-techdocs-module-addon-likec4';
 
+// Sends the root URL to the catalog, as the dev app has no home page.
+const homeRedirectModule = createFrontendModule({
+  pluginId: 'app',
+  extensions: [
+    PageBlueprint.make({
+      name: 'home-redirect',
+      params: {
+        path: '/',
+        noHeader: true,
+        loader: async () => <Navigate to="/catalog" replace />,
+      },
+    }),
+  ],
+});
+
 export default createApp({
   features: [
+    homeRedirectModule,
     catalogPlugin,
     searchPlugin,
     techdocsPlugin,

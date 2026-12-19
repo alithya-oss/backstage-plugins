@@ -9029,6 +9029,7 @@ __metadata:
     "@alithya-oss/backstage-plugin-techdocs-module-addon-likec4": "workspace:^"
     "@backstage/cli": "backstage:^"
     "@backstage/frontend-defaults": "backstage:^"
+    "@backstage/frontend-plugin-api": "backstage:^"
     "@backstage/plugin-catalog": "backstage:^"
     "@backstage/plugin-search": "backstage:^"
     "@backstage/plugin-techdocs": "backstage:^"

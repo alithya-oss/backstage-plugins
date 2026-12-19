@@ -1,0 +1,15 @@
+# TechDocs reader: same scope as the LikeC4 `reader` view.
+direction: right
+
+visitor: Reader {
+  shape: person
+}
+backend: TechDocs backend\n(Node.js)
+reader: TechDocs reader\n(React) {
+  sanitizer: Sanitizer
+  addon: LikeC4 addon
+}
+
+visitor -> reader: opens a docs page
+reader -> backend: requests pages and scripts
+reader.addon -> reader.sanitizer: relies on allowed tags

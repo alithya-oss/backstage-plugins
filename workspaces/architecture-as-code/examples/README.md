@@ -7,13 +7,13 @@ the dev app.
 
 ## Layout
 
-| Path                    | Purpose                                                         |
-| ----------------------- | --------------------------------------------------------------- |
-| `mkdocs.yml`            | MkDocs config with `techdocs-core`, `d2` and `likec4`           |
-| `catalog-info.yaml`     | Catalog entity with the `backstage.io/techdocs-ref` annotation  |
-| `docs/index.md`         | Home page                                                       |
-| `docs/architecture/d2/` | D2 page (`index.md`, a fence and an image) and `build-flow.d2`  |
-| `docs/architecture/c4/` | LikeC4 page (`index.md`), `likec4.config.json` and `*.c4` model |
+| Path                    | Purpose                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `mkdocs.yml`            | MkDocs config with `techdocs-core`, `d2` and `likec4`                     |
+| `catalog-info.yaml`     | Catalog entity with the `backstage.io/techdocs-ref` annotation            |
+| `docs/index.md`         | Home page                                                                 |
+| `docs/architecture/d2/` | D2 page (`index.md`, a fence and two images), `portal.d2` and `reader.d2` |
+| `docs/architecture/c4/` | LikeC4 page (`index.md`), `likec4.config.json` and `*.c4` model           |
 
 The `likec4.config.json` sits next to the LikeC4 page, so `mkdocs-likec4`
 finds the project (`techdocs-example`) without a `project=` option on the
@@ -45,7 +45,7 @@ npx likec4@1.53.0 build -o /tmp/likec4-example-site docs/architecture/c4
 ## Validate the D2 sources
 
 ```bash
-d2 fmt --check docs/architecture/d2/build-flow.d2
+d2 fmt --check docs/architecture/d2/portal.d2 docs/architecture/d2/reader.d2
 ```
 
 ## Build the site
