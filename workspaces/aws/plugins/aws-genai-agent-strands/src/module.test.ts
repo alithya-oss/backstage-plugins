@@ -66,4 +66,25 @@ describe('genAiPluginForBackstageModuleStrandsAgent', () => {
       ),
     ).rejects.toThrow(/genai\.agents\.broken\.strands\.model\.provider/);
   });
+
+  it('creates an in-process Bedrock agent that describes its model', async () => {
+    const [factory] = await register();
+
+    const created = await factory.create(
+      agent('support', {
+        model: {
+          provider: 'bedrock',
+          bedrock: { region: 'eu-west-1', modelId: 'm1' },
+        },
+      }),
+      [],
+    );
+
+    expect(created.describeModel?.()).toEqual({
+      provider: 'bedrock',
+      modelId: 'm1',
+      region: 'eu-west-1',
+      status: 'configured',
+    });
+  });
 });
