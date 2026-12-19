@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 The Alithya Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { createBackendPlugin } from '@backstage/backend-plugin-api';
+import { startTestBackend } from '@backstage/backend-test-utils';
+import { ConfigReader } from '@backstage/config';
+import { JsonValue } from '@backstage/types';
+import {
+  AgentTypeExtensionPoint,
+  AgentTypeFactory,
+  agentTypeExtensionPoint,
+} from '@alithya-oss/backstage-plugins-aws-genai-node';
+import strandsModule from './index';
+
+async function register(): Promise<AgentTypeFactory[]> {
+  const factories: AgentTypeFactory[] = [];
+  const point: AgentTypeExtensionPoint = {
+    addAgentType: factory => factories.push(factory),
+  };
+  const host = createBackendPlugin({
+    pluginId: 'aws-genai',
+    register(reg) {
+      reg.registerExtensionPoint(agentTypeExtensionPoint, point);
+      reg.registerInit({ deps: {}, async init() {} });
+    },
+  });
+  const backend = await startTestBackend({ features: [host, strandsModule] });
+  await backend.stop();
+  return factories;
+}
+
+const agent = (name: string, strands: unknown) => ({
+  name,
+  description: '',
+  prompt: '',
+  type: 'strands',
+  tools: [],
+  actions: [],
+  peerAgents: [],
+  config: new ConfigReader({ strands: strands as JsonValue }),
+});
+
+describe('genAiPluginForBackstageModuleStrandsAgent', () => {
+  it('registers the strands type and rejects an invalid agent naming it', async () => {
+    const factories = await register();
+
+    expect(factories).toHaveLength(1);
+    expect(factories[0].getTypeName()).toBe('strands');
+    await expect(
+      factories[0].create(
+        agent('broken', { model: { provider: 'ollama' } }),
+        [],
+      ),
+    ).rejects.toThrow(/genai\.agents\.broken\.strands\.model\.provider/);
+  });
+});

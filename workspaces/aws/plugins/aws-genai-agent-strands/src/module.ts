@@ -15,6 +15,12 @@
  */
 
 import { createBackendModule } from '@backstage/backend-plugin-api';
+import {
+  AgentConfig,
+  AgentType,
+  agentTypeExtensionPoint,
+} from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { readStrandsAgentConfig } from './config';
 
 /**
  * Backend module that registers the `strands` agent type.
@@ -24,7 +30,25 @@ import { createBackendModule } from '@backstage/backend-plugin-api';
 export const genAiPluginForBackstageModuleStrandsAgent = createBackendModule({
   pluginId: 'aws-genai',
   moduleId: 'agent-strands',
-  register() {
-    // Wiring is added with the configuration and module tasks.
+  register(reg) {
+    reg.registerInit({
+      deps: {
+        agentType: agentTypeExtensionPoint,
+      },
+      async init({ agentType }) {
+        agentType.addAgentType({
+          create: async (agentConfig: AgentConfig): Promise<AgentType> => {
+            // Fails startup for this agent, naming the agent and the key.
+            readStrandsAgentConfig(agentConfig.name, agentConfig.config);
+            // The runtimes are added by the following tasks.
+            throw new Error(
+              `Agent '${agentConfig.name}': the strands agent type has no runtime yet`,
+            );
+          },
+
+          getTypeName: () => 'strands',
+        });
+      },
+    });
   },
 });
