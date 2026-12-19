@@ -60,10 +60,8 @@ let scriptUrls: string[];
 let consoleError: jest.SpyInstance;
 let scriptOutcome: 'load' | 'error';
 
-const render = (...views: Array<[string, string]>) => {
-  const html = `<html><body><p>PAGE_TEXT</p>${views
-    .map(([tag, id]) => `<${tag} view-id="${id}"></${tag}>`)
-    .join('')}</body></html>`;
+const renderBody = (body: string) => {
+  const html = `<html><body><p>PAGE_TEXT</p>${body}</body></html>`;
   // Replaces the tester's storage API, so it must implement what the reader
   // uses, including the page HTML.
   const storageApi = {
@@ -82,6 +80,16 @@ const render = (...views: Array<[string, string]>) => {
     .withDom(<body />)
     .renderWithEffects();
 };
+
+const render = (...views: Array<[string, string]>) =>
+  renderBody(
+    views.map(([tag, id]) => `<${tag} view-id="${id}"></${tag}>`).join(''),
+  );
+
+const shadowQuery = <T extends Element>(selector: string) =>
+  Array.from(document.querySelectorAll('*')).flatMap(host =>
+    Array.from(host.shadowRoot?.querySelectorAll<T>(selector) ?? []),
+  );
 
 const shadowViews = () =>
   Array.from(document.querySelectorAll('*')).flatMap(host =>
@@ -203,5 +211,56 @@ describe('LikeC4 addon', () => {
     expect(
       await screen.findByShadowText('LikeC4 views could not be loaded.'),
     ).toBeInTheDocument();
+  });
+
+  it('frames the full viewer from the docs site and rejects unsafe paths', async () => {
+    const viewerUrl = `${STORAGE}/default/component/docs/architecture/viewer/index.html`;
+    fetchMock.mockImplementation(async (url: string) =>
+      url === viewerUrl
+        ? {
+            ok: true,
+            status: 200,
+            text: async () =>
+              '<script type="module" crossorigin src="./assets/index.js"></script>' +
+              '<link rel="stylesheet" href="./assets/style.css">',
+          }
+        : readerResponse,
+    );
+    await renderBody(
+      '<div data-likec4-viewer="architecture/viewer/index.html" data-likec4-title="Model viewer"></div>' +
+        '<div data-likec4-viewer="../secret/index.html"></div>' +
+        '<div data-likec4-viewer="https://evil.example.com/x.html"></div>',
+    );
+    expect(await screen.findByShadowTitle('Model viewer')).toBeInTheDocument();
+    const frames = shadowQuery<HTMLIFrameElement>('iframe');
+    expect(frames).toHaveLength(1);
+    const [frame] = frames;
+    expect(frame.getAttribute('sandbox')).toBe(
+      'allow-scripts allow-same-origin',
+    );
+    const dir = `${STORAGE}/default/component/docs/architecture/viewer/`;
+    expect(frame.srcdoc).toContain(`src="${dir}assets/index.js"`);
+    expect(frame.srcdoc).toContain(`href="${dir}assets/style.css"`);
+    expect(frame.srcdoc).toContain('crossorigin="use-credentials"');
+    const viewerCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('.html'),
+    );
+    expect(viewerCalls).toEqual([[viewerUrl]]);
+    expect(scriptUrls).toEqual([]);
+  });
+
+  it('shows a message when the viewer is missing', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).endsWith('viewer/index.html')
+        ? { ok: false, status: 404, text: async () => '' }
+        : readerResponse,
+    );
+    await renderBody(
+      '<div data-likec4-viewer="architecture/viewer/index.html"></div>',
+    );
+    expect(
+      await screen.findByShadowText('LikeC4 viewer could not be loaded (404).'),
+    ).toBeInTheDocument();
+    expect(screen.getByShadowText('PAGE_TEXT')).toBeInTheDocument();
   });
 });

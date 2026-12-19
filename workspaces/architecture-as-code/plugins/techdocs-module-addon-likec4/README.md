@@ -9,6 +9,9 @@ script from the TechDocs storage of the current entity (once per page), sizes
 the views, and shows a message in place of the views if the script cannot be
 loaded. It makes no request on a page without views.
 
+The addon can also embed the full LikeC4 viewer built by `likec4 build` (see
+[Full viewer](#full-viewer)).
+
 The addon does not install or run `mkdocs-likec4`. Your TechDocs build does (see
 [Prerequisites](#prerequisites)).
 
@@ -105,6 +108,43 @@ TechDocs source is trusted. When the build runs outside Backstage
 (`techdocs.builder: external`), pass the same plugin through the CLI
 (`--defaultPlugin`).
 
+## Full viewer
+
+The full LikeC4 viewer lists every view, navigates between them, and has search,
+element details, zoom and pan. The
+[`techdocs-backend-module-likec4-viewer`](../techdocs-backend-module-likec4-viewer/README.md)
+backend module builds it in each site that has a LikeC4 project. Otherwise,
+build it into a folder of the docs site, with a relative base and hash history
+so it works under any TechDocs path:
+
+```sh
+likec4 build --base ./ --use-hash-history -o docs/architecture/viewer docs/architecture/c4
+```
+
+Then put a placeholder on any page. The path is relative to the root of the docs
+site:
+
+```html
+<div
+  data-likec4-viewer="architecture/viewer/index.html"
+  data-likec4-title="LikeC4 viewer"
+></div>
+```
+
+The addon replaces the placeholder with a frame on that viewer. The reader keeps
+`data-*` attributes, so no sanitizer setting is needed for the placeholder.
+
+- The path must be lowercase, relative, without `..`, and end in `.html`. Other
+  values are ignored, so page content cannot frame a page outside the docs site.
+- TechDocs serves HTML files as `text/plain` and removes frames on hosts that
+  are not allow-listed, so the viewer cannot be framed by URL. The addon fetches
+  the viewer page from the TechDocs storage of the current entity, points its
+  `./` asset URLs at the docs site, and renders it with `srcdoc` in a frame
+  sandboxed with `allow-scripts allow-same-origin`. The assets are loaded with
+  the TechDocs cookie.
+- If the page cannot be fetched, a message replaces the placeholder ("could not
+  be loaded", or "access was refused" for 401 and 403).
+
 ## How it works
 
 - Elements `likec4-view` (root project) and `{project}-view` that carry a
@@ -126,14 +166,14 @@ TechDocs source is trusted. When the build runs outside Backstage
 
 ### Limits
 
-- The script is code from the documentation site. It runs with the page's
-  privileges, like any other content published by the team that owns the entity.
-  Only enable the addon for TechDocs sources you trust.
+- The script and the viewer are code from the documentation site. They run with
+  the page's privileges (the viewer frame has the same origin as the page), like
+  any other content published by the team that owns the entity. Only enable the
+  addon for TechDocs sources you trust.
 - A custom element can be defined once per browser page. When you open another
   entity that has a LikeC4 project of the same name without reloading, the first
   definition stays. Reload the page to see the views of the second entity.
-- The full LikeC4 viewer (`likec4 build`) is not supported. The views support the
-  `browser=true` option of `mkdocs-likec4`.
+- The views support the `browser=true` option of `mkdocs-likec4`.
 - Colour scheme: the addon does not change the `color-scheme` attribute that
   `mkdocs-likec4` sets (`auto` follows the MkDocs palette, `color_scheme:
 light|dark` pins it). Whether `auto` follows the Backstage theme inside the
