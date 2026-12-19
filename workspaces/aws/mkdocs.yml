@@ -9,6 +9,7 @@ nav:
       - Chat modal: genai/chat-modal.md
       - Actions and tools: genai/actions-and-tools.md
       - LangGraph agent: genai/langgraph-agent.md
+      - Strands agent: genai/strands-agent.md
       - Agent implementation: genai/agent-types.md
       - Prompting tips: genai/prompting-tips.md
       - Architecture: architecture/index.md

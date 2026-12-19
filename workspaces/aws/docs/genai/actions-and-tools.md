@@ -156,8 +156,9 @@ The tool for invoking agents simply accepts a parameter called `query` which is 
 An agent can ask the user before it runs a tool. A call that needs approval
 stops the run before anything happens. The Assistant page and the chat modal
 show the call with its arguments and **Approve** and **Deny**, and the run
-continues once every pending call is answered. Only the LangGraph agent type
-supports it.
+continues once every pending call is answered. The LangGraph and Strands agent
+types support it. For the Strands agent, the `approval` block goes under
+`strands` (see [Strands agent](strands-agent.md#approval-and-branches)).
 
 ```yaml
 genai:

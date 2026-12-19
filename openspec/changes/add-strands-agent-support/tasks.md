@@ -175,12 +175,12 @@ _OpenTelemetry tracing over OTLP_. Independent of groups 6 and 7.
 
 Covers _Packaging and documentation_ and _AgentCore deployment guide_.
 
-- [ ] 9.1 Add `workspaces/aws/docs/genai/strands-agent.md` (configuration reference,
+- [x] 9.1 Add `workspaces/aws/docs/genai/strands-agent.md` (configuration reference,
       models, state, runtimes, tracing, IAM permissions, the tracing data warning)
       and update `agent-types.md` and the plugin README.
-- [ ] 9.2 Add the step-by-step AgentCore Runtime deployment guide with the reference
+- [x] 9.2 Add the step-by-step AgentCore Runtime deployment guide with the reference
       Strands agent whose wire format the module maps (task 8.1).
-- [ ] 9.3 Add the package README and a `minor` changeset for
+- [x] 9.3 Add the package README and a `minor` changeset for
       `@alithya-oss/backstage-plugins-aws-genai-agent-strands`.
 - [ ] 9.4 Run `yarn fix --publish`, `yarn dedupe`, `yarn tsc`,
       `yarn build:api-reports:only --ci`, `yarn lint`, `yarn prettier --check` and

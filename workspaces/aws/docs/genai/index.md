@@ -53,6 +53,7 @@ To explore support for other models/providers please raise a GitHub issue.
 | `@alithya-oss/backstage-plugins-aws-genai-node`                                | Node library with the extension points and agent types      |
 | `@alithya-oss/backstage-plugins-aws-genai-common`                              | Types shared between the frontend and the backend           |
 | `@alithya-oss/backstage-plugins-aws-genai-agent-langgraph`                     | LangGraph based agent implementation used by this guide     |
+| `@alithya-oss/backstage-plugins-aws-genai-agent-strands`                       | Strands Agents SDK based agent implementation               |
 | `@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search`         | Web search action backed by the Brave Search API            |
 | `@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search` | Web search action backed by Amazon Bedrock AgentCore        |
 
@@ -64,6 +65,7 @@ To explore support for other models/providers please raise a GitHub issue.
 1. [Actions and tools](actions-and-tools.md): give agents access to Backstage data and let agents talk to each other.
 1. [Architecture](../architecture/index.md): how the packages fit together, with LikeC4 diagrams.
 1. [LangGraph agent](langgraph-agent.md): full configuration reference for the provided agent implementation.
+1. [Strands agent](strands-agent.md): the Strands based agent implementation, with Amazon Bedrock AgentCore Runtime support.
 1. [Prompting tips](prompting-tips.md): various tips on how to configure the agent system prompt.
 1. [Agent implementation](agent-types.md): provide an implementation for how an agent responds to prompts.
 
