@@ -1,6 +1,6 @@
 {
   "name": "@alithya-oss/backstage-plugin-techdocs-module-addon-likec4",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "description": "TechDocs addon that renders LikeC4 views built by mkdocs-likec4.",
   "main": "src/index.ts",
