@@ -47,6 +47,8 @@ import { readStrandsAgentConfig, StrandsAgentConfig } from './config';
 import { describeProviderError } from './errors';
 import { StrandsEventMapper } from './events';
 import { createModel } from './models';
+import { RemoteStrandsAgentType } from './remote';
+import { setupStrandsTracing } from './tracing';
 import {
   assertStateCapabilities,
   createSessionManager,
@@ -142,19 +144,21 @@ export class StrandsAgentType implements AgentType {
       /** The database storage, used by the default state backend. */
       snapshotStorage: SnapshotStorage;
     },
-  ): Promise<StrandsAgentType> {
+  ): Promise<AgentType> {
     const { logger } = deps;
     const config = readStrandsAgentConfig(agentConfig.name, agentConfig.config);
+    await setupStrandsTracing(config.tracing.enabled, logger);
+    if (config.runtime.type === 'agentcore') {
+      return RemoteStrandsAgentType.fromConfig(agentConfig, config, logger);
+    }
     assertStateCapabilities(agentConfig.name, config.state);
     // Each agent keeps its state in the backend it selects.
     const snapshotStorage =
       config.state.type === 'database'
         ? deps.snapshotStorage
         : createSessionManagerStorage(config.state.storage);
-    if (config.runtime.type !== 'in-process' || !config.model) {
-      throw new Error(
-        `Agent '${agentConfig.name}': the ${config.runtime.type} runtime is not available yet`,
-      );
+    if (!config.model) {
+      throw new Error(`Agent '${agentConfig.name}': a model is required`);
     }
     let model: Model;
     try {

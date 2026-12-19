@@ -287,7 +287,7 @@ describe('StrandsAgentType.fromConfig', () => {
           snapshotStorage: database,
         },
       );
-    const storageOf = (agent: StrandsAgentType) =>
+    const storageOf = (agent: unknown) =>
       (agent as any).options.snapshotStorage;
 
     const byDefault = await create('plain', { type: 'database' });
