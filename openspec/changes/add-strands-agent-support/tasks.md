@@ -33,20 +33,20 @@ Covers the risks in `design.md`. Nothing else starts until the spikes settle.
 
 Covers _Strands agent type registration_ and _Agent configuration schema_.
 
-- [ ] 2.1 Add `config.d.ts` for `genai.agents.<name>.strands` (`model`, `state`,
+- [x] 2.1 Add `config.d.ts` for `genai.agents.<name>.strands` (`model`, `state`,
       `runtime`, `approval`, `tracing`), with `apiKey` marked `@visibility secret`,
       and list it in `package.json` `configSchema`. Verify with a test that the schema
       file is exported.
-- [ ] 2.2 Add the hand-written validator in `src/config/`: discriminated choices,
+- [x] 2.2 Add the hand-written validator in `src/config/`: discriminated choices,
       runtime/state combinations, and errors that name
       `genai.agents.<name>.strands.<key>`. Verify with tests for each invalid case in
       _Agent configuration schema_ (unknown provider, missing model id, incompatible
       combination).
-- [ ] 2.3 Add `src/module.ts` (`pluginId: 'aws-genai'`, `moduleId: 'agent-strands'`)
+- [x] 2.3 Add `src/module.ts` (`pluginId: 'aws-genai'`, `moduleId: 'agent-strands'`)
       registering the `strands` factory through `agentTypeExtensionPoint`, and
       `src/index.ts`. Verify with a test that the factory name is `strands` and that
       an invalid agent fails startup with the agent name.
-- [ ] 2.4 Add the approval glob matching copy (`requiresApproval`) in
+- [x] 2.4 Add the approval glob matching copy (`requiresApproval`) in
       `src/approval/`. Verify with tests mirroring the LangGraph cases.
 
 ## 3. In-process Bedrock agent, streaming and generation
@@ -106,7 +106,7 @@ Covers _Tool approval parity_ and _Branching from a checkpoint_.
       refusal when not interactive). Verify the pause scenarios in _Tool approval
       parity_.
 - [ ] 5.2 Map interrupts to `ApprovalRequestEvent` and `DoneEvent { finishReason:
-    'approval' }`, and save the snapshot explicitly when a run stops on an
+  'approval' }`, and save the snapshot explicitly when a run stops on an
       interrupt (task 1.4). Verify with a test that restarts the agent between pause
       and resume.
 - [ ] 5.3 Implement resume: map `AgentApprovalDecision` to `InterruptResponseContent`,
