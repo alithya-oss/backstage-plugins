@@ -893,21 +893,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/backend-app-api@npm:^1.9.0":
-  version: 1.9.0
-  resolution: "@backstage/backend-app-api@npm:1.9.0"
-  dependencies:
-    "@backstage/backend-plugin-api": "npm:^1.12.0"
-    "@backstage/config": "npm:^1.3.11"
-    "@backstage/connections": "npm:^0.4.2"
-    "@backstage/errors": "npm:^1.4.0"
-    "@backstage/types": "npm:^1.2.2"
-    zod: "npm:^3.25.76 || ^4.0.0"
-  checksum: 10/fc79fafb5b9a9fe9fb202bae7f19b010a36108bcc882baa5eceb9674bfeee9545606ab1e870b2f8b8ba1bcd3df8b79d95f2fdfae97615838f86af529ef49b626
-  languageName: node
-  linkType: hard
-
-"@backstage/backend-app-api@npm:^1.9.1":
+"@backstage/backend-app-api@npm:^1.9.0, @backstage/backend-app-api@npm:^1.9.1":
   version: 1.9.1
   resolution: "@backstage/backend-app-api@npm:1.9.1"
   dependencies:
@@ -1096,14 +1082,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/backend-dev-utils@npm:^0.1.7":
-  version: 0.1.7
-  resolution: "@backstage/backend-dev-utils@npm:0.1.7"
-  checksum: 10/c10ca3636d48dc5963f269f3b5c504bb48956ca5d90b54895b4e5c76e05c5813f1f498e58f0020f99d073abedc2b31c76083e720e01252a1726940249663d09b
-  languageName: node
-  linkType: hard
-
-"@backstage/backend-dev-utils@npm:^0.1.8":
+"@backstage/backend-dev-utils@npm:^0.1.7, @backstage/backend-dev-utils@npm:^0.1.8":
   version: 0.1.8
   resolution: "@backstage/backend-dev-utils@npm:0.1.8"
   checksum: 10/f261f13ee959bfc950692c41b273aaeb7a7a9b700c00bfb5cf7fa411f75752ad3541dd20cfa7d10abdb75ed38f647cdafe29650b0b72d16dc3d4f0e892cb9ac3
@@ -1755,30 +1734,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/config-loader@npm:^1.11.5":
-  version: 1.11.5
-  resolution: "@backstage/config-loader@npm:1.11.5"
-  dependencies:
-    "@backstage/cli-common": "npm:^0.3.3"
-    "@backstage/config": "npm:^1.3.11"
-    "@backstage/errors": "npm:^1.4.0"
-    "@backstage/types": "npm:^1.2.2"
-    "@types/json-schema": "npm:^7.0.6"
-    ajv: "npm:^8.10.0"
-    chokidar: "npm:^3.5.2"
-    fs-extra: "npm:^11.2.0"
-    json-schema-merge-allof: "npm:^0.8.1"
-    json-schema-traverse: "npm:^1.0.0"
-    lodash: "npm:^4.17.21"
-    minimist: "npm:^1.2.5"
-    ts-json-schema-generator: "npm:^2.9.0"
-    typescript: "npm:^5.9.3"
-    yaml: "npm:^2.0.0"
-  checksum: 10/9addaf9f605aa92a67d05dabafc6b9ad4f4285cfbe0cac69d914a246bfccd49d3992945b56a71043dbebf75ce1531a05f9d8c16bfb00ca890cc604f3293fef87
-  languageName: node
-  linkType: hard
-
-"@backstage/config-loader@npm:^1.11.6":
+"@backstage/config-loader@npm:^1.11.5, @backstage/config-loader@npm:^1.11.6":
   version: 1.11.6
   resolution: "@backstage/config-loader@npm:1.11.6"
   dependencies:
@@ -2594,24 +2550,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/plugin-events-node@npm:^0.5.0":
-  version: 0.5.0
-  resolution: "@backstage/plugin-events-node@npm:0.5.0"
-  dependencies:
-    "@backstage/backend-plugin-api": "npm:^1.12.0"
-    "@backstage/errors": "npm:^1.4.0"
-    "@backstage/types": "npm:^1.2.2"
-    "@types/content-type": "npm:^1.1.8"
-    "@types/express": "npm:^4.17.6"
-    content-type: "npm:^1.0.5"
-    cross-fetch: "npm:^4.0.0"
-    express: "npm:^4.22.0"
-    uri-template: "npm:^2.0.0"
-  checksum: 10/2292d3eb7474f570aae48f6e68fbe89dff61d0f2354302f39e00b5207d239caf157e4488421ccc2a81a57047f44e653fb1fc18cf371ad1b0c80a1c1c5f819fd4
-  languageName: node
-  linkType: hard
-
-"@backstage/plugin-events-node@npm:^0.5.1":
+"@backstage/plugin-events-node@npm:^0.5.0, @backstage/plugin-events-node@npm:^0.5.1":
   version: 0.5.1
   resolution: "@backstage/plugin-events-node@npm:0.5.1"
   dependencies:
@@ -18471,23 +18410,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mysql2@npm:^3.0.0":
-  version: 3.26.6
-  resolution: "mysql2@npm:3.26.6"
-  dependencies:
-    aws-ssl-profiles: "npm:^1.1.2"
-    generate-function: "npm:^2.3.1"
-    iconv-lite: "npm:^0.7.3"
-    long: "npm:^5.3.2"
-    lru.min: "npm:^1.1.5"
-    sql-escaper: "npm:^1.10.0"
-  peerDependencies:
-    "@types/node": ">= 8"
-  checksum: 10/9b7e032fb9a312eb96101f7b514a57c9039182ecd0aaa285fe3335537adb0d80f7903b430542eafbcfac13ef7d1baa4f1d6a5359fb2d92693db3c512dddc4412
-  languageName: node
-  linkType: hard
-
-"mysql2@npm:^3.26.0":
+"mysql2@npm:^3.0.0, mysql2@npm:^3.26.0":
   version: 3.27.0
   resolution: "mysql2@npm:3.27.0"
   dependencies:
