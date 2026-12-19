@@ -1,0 +1,82 @@
+[
+  {
+    "type": "beforeInvocationEvent"
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "text": "hi"
+        }
+      ],
+      "trackingId": "a0564c82-b012-452f-88ce-5880fc4e75ab"
+    }
+  },
+  {
+    "type": "beforeModelCallEvent",
+    "projectedInputTokens": 1
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStartEvent",
+      "role": "assistant"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStartEvent"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockDeltaEvent",
+      "delta": {
+        "type": "textDelta",
+        "text": "a"
+      }
+    }
+  },
+  {
+    "type": "afterModelCallEvent",
+    "attemptCount": 1,
+    "error": {
+      "message": "Agent invocation cancelled"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "text": "Cancelled by user"
+        }
+      ],
+      "trackingId": "74825295-c5a9-4546-a034-f57d9ce800d2"
+    }
+  },
+  {
+    "type": "afterInvocationEvent"
+  },
+  {
+    "type": "agentResultEvent",
+    "result": {
+      "type": "agentResult",
+      "stopReason": "cancelled",
+      "lastMessage": {
+        "role": "assistant",
+        "content": [
+          {
+            "text": "Cancelled by user"
+          }
+        ],
+        "trackingId": "74825295-c5a9-4546-a034-f57d9ce800d2"
+      }
+    }
+  }
+]

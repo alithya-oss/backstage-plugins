@@ -1,0 +1,342 @@
+[
+  {
+    "type": "beforeInvocationEvent"
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "text": "use tool"
+        }
+      ],
+      "trackingId": "f0b188ac-7bca-41de-9311-9eb6288809ec"
+    }
+  },
+  {
+    "type": "beforeModelCallEvent",
+    "projectedInputTokens": 55
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStartEvent",
+      "role": "assistant"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStartEvent",
+      "start": {
+        "type": "toolUseStart",
+        "name": "echo",
+        "toolUseId": "t1"
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockDeltaEvent",
+      "delta": {
+        "type": "toolUseInputDelta",
+        "input": "{\"q\":\"x\"}"
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStopEvent"
+    }
+  },
+  {
+    "type": "contentBlockEvent",
+    "contentBlock": {
+      "toolUse": {
+        "name": "echo",
+        "toolUseId": "t1",
+        "input": {
+          "q": "x"
+        }
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStopEvent",
+      "stopReason": "toolUse"
+    }
+  },
+  {
+    "type": "modelMessageEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "d908ae97-f4dc-4812-9486-6a44efb7133e"
+    },
+    "stopReason": "toolUse"
+  },
+  {
+    "type": "afterModelCallEvent",
+    "attemptCount": 1,
+    "stopData": {
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "toolUse": {
+              "name": "echo",
+              "toolUseId": "t1",
+              "input": {
+                "q": "x"
+              }
+            }
+          }
+        ],
+        "trackingId": "d908ae97-f4dc-4812-9486-6a44efb7133e"
+      },
+      "stopReason": "toolUse"
+    }
+  },
+  {
+    "type": "beforeToolsEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "d908ae97-f4dc-4812-9486-6a44efb7133e"
+    }
+  },
+  {
+    "type": "beforeToolCallEvent",
+    "toolUse": {
+      "name": "echo",
+      "toolUseId": "t1",
+      "input": {
+        "q": "x"
+      }
+    }
+  },
+  {
+    "type": "afterToolCallEvent",
+    "toolUse": {
+      "name": "echo",
+      "toolUseId": "t1",
+      "input": {
+        "q": "x"
+      }
+    },
+    "result": {
+      "toolResult": {
+        "toolUseId": "t1",
+        "status": "success",
+        "content": [
+          {
+            "text": "echo:x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "toolResultEvent",
+    "result": {
+      "toolResult": {
+        "toolUseId": "t1",
+        "status": "success",
+        "content": [
+          {
+            "text": "echo:x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "afterToolsEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "toolResult": {
+            "toolUseId": "t1",
+            "status": "success",
+            "content": [
+              {
+                "text": "echo:x"
+              }
+            ]
+          }
+        }
+      ],
+      "trackingId": "e345aa5d-436f-40cb-bade-b550734403a4"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "d908ae97-f4dc-4812-9486-6a44efb7133e"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "toolResult": {
+            "toolUseId": "t1",
+            "status": "success",
+            "content": [
+              {
+                "text": "echo:x"
+              }
+            ]
+          }
+        }
+      ],
+      "trackingId": "e345aa5d-436f-40cb-bade-b550734403a4"
+    }
+  },
+  {
+    "type": "beforeModelCallEvent",
+    "projectedInputTokens": 63
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStartEvent",
+      "role": "assistant"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStartEvent"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockDeltaEvent",
+      "delta": {
+        "type": "textDelta",
+        "text": "done"
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStopEvent"
+    }
+  },
+  {
+    "type": "contentBlockEvent",
+    "contentBlock": {
+      "text": "done"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStopEvent",
+      "stopReason": "endTurn"
+    }
+  },
+  {
+    "type": "modelMessageEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "text": "done"
+        }
+      ],
+      "trackingId": "e09cb487-4a0c-4a6d-a34d-114227ec4a8e"
+    },
+    "stopReason": "endTurn"
+  },
+  {
+    "type": "afterModelCallEvent",
+    "attemptCount": 1,
+    "stopData": {
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "text": "done"
+          }
+        ],
+        "trackingId": "e09cb487-4a0c-4a6d-a34d-114227ec4a8e"
+      },
+      "stopReason": "endTurn"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "text": "done"
+        }
+      ],
+      "trackingId": "e09cb487-4a0c-4a6d-a34d-114227ec4a8e"
+    }
+  },
+  {
+    "type": "afterInvocationEvent"
+  },
+  {
+    "type": "agentResultEvent",
+    "result": {
+      "type": "agentResult",
+      "stopReason": "endTurn",
+      "lastMessage": {
+        "role": "assistant",
+        "content": [
+          {
+            "text": "done"
+          }
+        ],
+        "trackingId": "e09cb487-4a0c-4a6d-a34d-114227ec4a8e"
+      }
+    }
+  }
+]

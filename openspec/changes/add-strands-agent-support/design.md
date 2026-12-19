@@ -11,13 +11,13 @@ credentials, and keeps conversation state in a LangGraph checkpointer.
 The Strands TypeScript SDK (`@strands-agents/sdk`, inspected at 1.29.0) offers
 most of what the LangGraph module takes from LangGraph:
 
-| Need | LangGraph | Strands SDK |
-| --- | --- | --- |
-| Pause for approval | `interrupt()` in a tool | `BeforeToolCallEvent.interrupt()`; run ends with `stopReason: 'interrupt'`; resume by passing `InterruptResponseContent[]` to `stream` |
-| Conversation state | checkpointer (Postgres, SQLite) | `SessionManager` over a `SnapshotStorage` (S3, file, or custom) |
-| Branching | `checkpoint_id` | immutable snapshots with ids, `SessionManager.restoreSnapshot({ snapshotId })` |
-| Cancellation | `AbortSignal` | `agent.cancel()`, result `stopReason: 'cancelled'` |
-| Tracing | Langfuse callback | OpenTelemetry through `@opentelemetry/api` |
+| Need               | LangGraph                       | Strands SDK                                                                                                                            |
+| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause for approval | `interrupt()` in a tool         | `BeforeToolCallEvent.interrupt()`; run ends with `stopReason: 'interrupt'`; resume by passing `InterruptResponseContent[]` to `stream` |
+| Conversation state | checkpointer (Postgres, SQLite) | `SessionManager` over a `SnapshotStorage` (S3, file, or custom)                                                                        |
+| Branching          | `checkpoint_id`                 | immutable snapshots with ids, `SessionManager.restoreSnapshot({ snapshotId })`                                                         |
+| Cancellation       | `AbortSignal`                   | `agent.cancel()`, result `stopReason: 'cancelled'`                                                                                     |
+| Tracing            | Langfuse callback               | OpenTelemetry through `@opentelemetry/api`                                                                                             |
 
 Constraints: the backend package must not depend on the Strands SDK; existing
 agent types, routes and the frontend stay unchanged; the requester's decisions in
@@ -118,16 +118,16 @@ a single `query` string input, exactly as in LangGraph (`PeerAgentToolInstance`)
 `agent.stream(input, { signal })` is consumed in a `ReadableStream<ChatEvent>`.
 Mapping from SDK events:
 
-| SDK event | `ChatEvent` |
-| --- | --- |
-| model text delta | `ChunkEvent { token }` |
-| model reasoning delta (when enabled) | `ReasoningEvent { token }` |
-| tool use start (`BeforeToolCallEvent`) | `ToolEvent { name, input, id }` |
-| `ToolResultEvent` | `ToolResultEvent { id, output, isError }` |
-| interrupt of kind `approval` | `ApprovalRequestEvent`, then `DoneEvent { finishReason: 'approval' }` |
-| `AgentResultEvent` with end of turn | `DoneEvent { finishReason: 'stop' }` |
-| `stopReason: 'cancelled'` | `DoneEvent { finishReason: 'cancelled' }` |
-| thrown error | `ErrorEvent { message }`, then close |
+| SDK event                              | `ChatEvent`                                                           |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| model text delta                       | `ChunkEvent { token }`                                                |
+| model reasoning delta (when enabled)   | `ReasoningEvent { token }`                                            |
+| tool use start (`BeforeToolCallEvent`) | `ToolEvent { name, input, id }`                                       |
+| `ToolResultEvent`                      | `ToolResultEvent { id, output, isError }`                             |
+| interrupt of kind `approval`           | `ApprovalRequestEvent`, then `DoneEvent { finishReason: 'approval' }` |
+| `AgentResultEvent` with end of turn    | `DoneEvent { finishReason: 'stop' }`                                  |
+| `stopReason: 'cancelled'`              | `DoneEvent { finishReason: 'cancelled' }`                             |
+| thrown error                           | `ErrorEvent { message }`, then close                                  |
 
 `ResponseEvent { sessionId }` is emitted first, as the LangGraph transform does.
 `SourceEvent` is produced by the same rules as the LangGraph transform: the
@@ -303,14 +303,28 @@ genai:
       type: strands
       strands:
         model:
-          provider: bedrock            # or open-responses
-          bedrock: { region, modelId, profile?, maxTokens?, temperature?, topP? }
-          openResponses: { apiKey (secret), modelId, baseUrl?, maxTokens?, temperature?, topP? }
+          provider: bedrock # or open-responses
+          bedrock:
+            { region, modelId, profile?, maxTokens?, temperature?, topP? }
+          openResponses:
+            {
+              apiKey (secret),
+              modelId,
+              baseUrl?,
+              maxTokens?,
+              temperature?,
+              topP?,
+            }
         state:
-          type: database               # or session-manager
-          sessionManager: { storage: s3 | file, s3: { bucket, prefix?, region?, profile? }, file: { directory } }
+          type: database # or session-manager
+          sessionManager:
+            {
+              storage: s3 | file,
+              s3: { bucket, prefix?, region?, profile? },
+              file: { directory },
+            }
         runtime:
-          type: in-process             # or agentcore
+          type: in-process # or agentcore
           agentcore: { runtimeArn, region?, profile? }
         approval: { required: [], destructive: require, timeoutMinutes: 30 }
         tracing: { enabled: false }
@@ -357,6 +371,45 @@ chain or profile), as in LangGraph. The documentation lists the IAM permissions:
   Backstage actions. Documented, and enforced at startup.
 - **LangChain dependency.** The tool bridge needs `@langchain/core` in a module
   that is otherwise Strands-only. Accepted for now (Decision 3).
+
+## Spike outcomes (tasks 1.2 to 1.4)
+
+Recorded against `@strands-agents/sdk` 1.29.0 (pinned `~1.29.0`).
+
+- **Zod and `openai`.** The workspace already resolves `zod@4.6.7` for other
+  packages, so the Strands package declares `zod ^4.5.4` and the LangGraph
+  package keeps `zod ^3.25`. `yarn dedupe --check`, `yarn tsc:full` and the tests
+  pass with both majors. No fallback is needed. The SDK peers `openai ^6`, the
+  workspace resolves `openai@7` for LangGraph; the Strands package will declare
+  its own `openai ^6` when the Open Responses provider is added (group 6), which
+  adds a second `openai` major to the lockfile and nothing else.
+- **Required peers.** Importing the SDK root needs `@modelcontextprotocol/client`
+  and `@opentelemetry/api`, so the package lists both as dependencies, not
+  optional peers. `@strands-agents/sdk/telemetry` additionally needs the OpenTelemetry
+  SDK packages (`@opentelemetry/resources`, `sdk-trace-base`, `sdk-trace-node`,
+  exporters). Those stay optional and are added with the tracing task (8.4).
+  `S3Storage` is exported from `@strands-agents/sdk/session/s3-storage`, not the root.
+- **Event sequences.** Recorded in `src/events/__fixtures__/` (text, tool,
+  interrupt, resume, cancel). Text arrives as `modelStreamUpdateEvent` with a
+  `modelContentBlockDeltaEvent` and `textDelta`; reasoning as `reasoningContentDelta`.
+  A paused run has no `beforeToolCallEvent` in the stream: it emits
+  `interruptEvent { interrupt }` then `afterInvocationEvent` and an
+  `agentResultEvent` with `stopReason: 'interrupt'`. Tool announcements
+  (`ToolEvent`) must therefore come from the `contentBlockEvent` that holds the
+  `toolUse`, and results from `toolResultEvent`. A cancel ends with
+  `stopReason: 'cancelled'` and a last message `Cancelled by user`.
+- **Interrupt persistence.** The session manager saves the pending interrupt in
+  `snapshot.data.interrupts` (with `pendingToolExecution`) on `AfterInvocationEvent`,
+  with both `saveLatestOn: 'message'` and `'invocation'`. An agent built later
+  over the same storage resumes from it. No explicit save is needed; task 5.2
+  keeps a restart test as the guard.
+- **Snapshot ids and branching.** The session manager writes only the `latest`
+  pointer unless `snapshotTrigger` returns true; immutable snapshots then get
+  UUIDv7 ids, listed in ascending order by `listSnapshotIds` (which excludes
+  `latest`). Branching therefore needs `snapshotTrigger: () => true`, and
+  `getCheckpointId('latest')` is the last listed id. The snapshot location is
+  `{ sessionId, scope: 'agent', scopeId: agent.id }`, so the agent `id` must be
+  set to a stable value (the Backstage agent name) or sessions will not restore.
 
 ## Migration Plan
 
