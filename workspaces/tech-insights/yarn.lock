@@ -1805,21 +1805,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage-community/plugin-tech-insights-backend-module-jsonfc@npm:^0.5.1":
-  version: 0.5.1
-  resolution: "@backstage-community/plugin-tech-insights-backend-module-jsonfc@npm:0.5.1"
+"@backstage-community/plugin-tech-insights-backend-module-jsonfc@npm:^0.12.0":
+  version: 0.12.1
+  resolution: "@backstage-community/plugin-tech-insights-backend-module-jsonfc@npm:0.12.1"
   dependencies:
-    "@backstage-community/plugin-tech-insights-common": "npm:^0.6.0"
-    "@backstage-community/plugin-tech-insights-node": "npm:^2.4.0"
-    "@backstage/backend-plugin-api": "npm:^1.1.1"
-    "@backstage/config": "npm:^1.3.2"
-    "@backstage/errors": "npm:^1.2.7"
-    "@backstage/types": "npm:^1.2.1"
+    "@backstage-community/plugin-tech-insights-common": "npm:^0.13.0"
+    "@backstage-community/plugin-tech-insights-node": "npm:^2.12.0"
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@backstage/config": "npm:^1.3.11"
+    "@backstage/errors": "npm:^1.4.0"
+    "@backstage/plugin-catalog-node": "npm:^3.0.0"
+    "@backstage/types": "npm:^1.2.2"
     ajv: "npm:^8.10.0"
     json-rules-engine: "npm:^7.0.0"
     lodash: "npm:^4.17.21"
     luxon: "npm:^3.0.0"
-  checksum: 10/f55fd6cf4a991721526bc94cb57029537f1c00568faef7b7f935d6c371cbf9a1670eab6dfca21d6163b8e9247bb8a8e42ec275cb273df02873123549fd4ed15d
+  checksum: 10/8c7880fadb6b5d9e127bbd45ce874dcd1c35d3d10a5a7cf5949c43c1372394346b10c50b8d396d552354032379fee742be4b9b60f66aa785c11ee63f83d2e17a
   languageName: node
   linkType: hard
 
@@ -1850,6 +1852,24 @@ __metadata:
     uuid: "npm:^9.0.0"
     yn: "npm:^4.0.0"
   checksum: 10/9525eb2d8ee60edde879e14547060dc7c791c903c1760af5ee1edc68a6c08a29c730d8bf7a6aa382d58648c83808ab4022ee0f13a0d9e59ddcf2ef3ad7887d6a
+  languageName: node
+  linkType: hard
+
+"@backstage-community/plugin-tech-insights-common@npm:^0.13.0":
+  version: 0.13.0
+  resolution: "@backstage-community/plugin-tech-insights-common@npm:0.13.0"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@backstage/core-plugin-api": "npm:^1.13.0"
+    "@backstage/errors": "npm:^1.4.0"
+    "@backstage/plugin-permission-common": "npm:^0.9.13"
+    "@backstage/types": "npm:^1.2.2"
+    "@types/luxon": "npm:^3.0.0"
+    fast-json-stable-stringify: "npm:^2.1.0"
+    luxon: "npm:^3.0.0"
+    qs: "npm:^6.12.3"
+  checksum: 10/6d2ba7a8a8418f70ae75d293fee7ee3ad099d3db0feaefa54797132adb00ee6f7316e001e1e1cacdc740b7c9423617ddd4d53793d6563847d23c0137c72e496c
   languageName: node
   linkType: hard
 
@@ -1915,18 +1935,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage-community/plugin-tech-insights-node@npm:^2.4.0":
-  version: 2.4.0
-  resolution: "@backstage-community/plugin-tech-insights-node@npm:2.4.0"
+"@backstage-community/plugin-tech-insights-node@npm:^2.12.0, @backstage-community/plugin-tech-insights-node@npm:^2.4.0":
+  version: 2.12.0
+  resolution: "@backstage-community/plugin-tech-insights-node@npm:2.12.0"
   dependencies:
-    "@backstage-community/plugin-tech-insights-common": "npm:^0.6.0"
-    "@backstage/backend-plugin-api": "npm:^1.1.1"
-    "@backstage/catalog-model": "npm:^1.7.3"
-    "@backstage/config": "npm:^1.3.2"
-    "@backstage/types": "npm:^1.2.1"
+    "@backstage-community/plugin-tech-insights-common": "npm:^0.13.0"
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@backstage/config": "npm:^1.3.11"
+    "@backstage/types": "npm:^1.2.2"
     "@types/luxon": "npm:^3.0.0"
     luxon: "npm:^3.0.0"
-  checksum: 10/3b8029eea298773bcd8931f84d3becedddabe027fc5eaab762a08204bc0fa22961a16de98638d596552a079263917e83310529eb2e7a2497ddabe3c1de7d7923
+  checksum: 10/086f69c4fc7756cbe26170f417ab66cf57a115bd45dac55a56f841c83a622ef154fe9565b58002470c9ccaaac5b048569a609401da7c2c6b8012d08e23a5c253
   languageName: node
   linkType: hard
 
@@ -15071,7 +15091,7 @@ __metadata:
   dependencies:
     "@alithya-oss/backstage-plugin-tech-insights-backend-module-catalog-entities": "workspace:^"
     "@backstage-community/plugin-tech-insights-backend": "npm:^2.3.0"
-    "@backstage-community/plugin-tech-insights-backend-module-jsonfc": "npm:^0.5.1"
+    "@backstage-community/plugin-tech-insights-backend-module-jsonfc": "npm:^0.12.0"
     "@backstage/backend-defaults": "backstage:^"
     "@backstage/cli": "backstage:^"
     "@backstage/config": "backstage:^"
