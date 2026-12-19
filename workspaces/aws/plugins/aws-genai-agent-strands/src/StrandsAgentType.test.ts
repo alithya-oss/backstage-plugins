@@ -25,6 +25,7 @@ import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { StrandsAgentConfig } from './config';
 import { StrandsAgentType } from './StrandsAgentType';
+import { memorySnapshotStorage } from './__testUtils__';
 
 type Script = (
   messages: Message[],
@@ -76,6 +77,9 @@ function createAgent(
   extra: Partial<ConstructorParameters<typeof StrandsAgentType>[0]> = {},
 ) {
   return new StrandsAgentType({
+    actions: {} as any,
+    tools: [],
+    snapshotStorage: memorySnapshotStorage(),
     name: 'support',
     prompt: 'You help {username}.',
     config,
@@ -272,5 +276,85 @@ describe('StrandsAgentType', () => {
     await expect(
       followUp('["a"]').suggestFollowUps(input, options(AbortSignal.abort())),
     ).rejects.toThrow();
+  });
+
+  it('keeps the conversation of a session between calls, and only that session', async () => {
+    const model = new ScriptedModel(() => reply('ok'));
+    const agent = createAgent(model);
+    const ask = (session: string) =>
+      agent.stream(
+        'hi',
+        session,
+        true,
+        [],
+        [],
+        mockServices.logger.mock(),
+        callOptions(),
+      );
+
+    await collect(await ask('s1'));
+    await collect(await ask('s1'));
+    await collect(await ask('s2'));
+
+    expect(model.calls.map(c => c.messages.length)).toEqual([1, 3, 1]);
+  });
+
+  it('lets the model call a bridged registry action as the caller', async () => {
+    let turn = 0;
+    const model = new ScriptedModel(async function* toolThenAnswer() {
+      turn += 1;
+      if (turn === 1) {
+        yield { type: 'modelMessageStartEvent', role: 'assistant' };
+        yield {
+          type: 'modelContentBlockStartEvent',
+          start: { type: 'toolUseStart', name: 'get', toolUseId: 't1' },
+        } as any;
+        yield {
+          type: 'modelContentBlockDeltaEvent',
+          delta: { type: 'toolUseInputDelta', input: '{"q":"x"}' },
+        } as any;
+        yield { type: 'modelContentBlockStopEvent' };
+        yield { type: 'modelMessageStopEvent', stopReason: 'toolUse' };
+        return;
+      }
+      yield* reply('done');
+    });
+    const invoke = jest.fn(async () => ({ output: { hit: true } }));
+    const agent = createAgent(model, { actions: { invoke } as any });
+
+    const events = await collect(
+      await agent.stream(
+        'find',
+        's1',
+        true,
+        [
+          {
+            id: 'catalog:get',
+            pluginId: 'catalog',
+            name: 'get',
+            title: 'Get',
+            description: 'Gets',
+            schema: { input: { type: 'object' }, output: {} },
+            attributes: {
+              readOnly: true,
+              destructive: false,
+              idempotent: true,
+            },
+          },
+        ],
+        [],
+        mockServices.logger.mock(),
+        callOptions(),
+      ),
+    );
+
+    expect(invoke).toHaveBeenCalledWith({
+      id: 'catalog:get',
+      input: { q: 'x' },
+      credentials,
+    });
+    expect(events.map(e => e.type)).toEqual(
+      expect.arrayContaining(['ToolEvent', 'ToolResultEvent', 'ChunkEvent']),
+    );
   });
 });

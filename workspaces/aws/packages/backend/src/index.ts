@@ -85,6 +85,7 @@ backend.add(
 // genai
 backend.add(import('@alithya-oss/backstage-plugins-aws-genai-backend'));
 backend.add(import('@alithya-oss/backstage-plugins-aws-genai-agent-langgraph'));
+backend.add(import('@alithya-oss/backstage-plugins-aws-genai-agent-strands'));
 // MCP server exposing the actions registry (/api/mcp-actions/v1)
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 

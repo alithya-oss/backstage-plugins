@@ -206,7 +206,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@alithya-oss/backstage-plugins-aws-genai-agent-strands@workspace:plugins/aws-genai-agent-strands":
+"@alithya-oss/backstage-plugins-aws-genai-agent-strands@workspace:^, @alithya-oss/backstage-plugins-aws-genai-agent-strands@workspace:plugins/aws-genai-agent-strands":
   version: 0.0.0-use.local
   resolution: "@alithya-oss/backstage-plugins-aws-genai-agent-strands@workspace:plugins/aws-genai-agent-strands"
   dependencies:
@@ -219,9 +219,11 @@ __metadata:
     "@backstage/cli": "backstage:^"
     "@backstage/config": "backstage:^"
     "@backstage/types": "backstage:^"
+    "@langchain/core": "npm:^1.5.2"
     "@modelcontextprotocol/client": "npm:^2.0.0"
     "@opentelemetry/api": "npm:^1.9.0"
     "@strands-agents/sdk": "npm:~1.29.0"
+    knex: "npm:^3.0.0"
     zod: "npm:^4.5.4"
   languageName: unknown
   linkType: soft
@@ -17651,6 +17653,7 @@ __metadata:
     "@alithya-oss/backstage-plugin-catalog-backend-module-aws-apps-entities-processor": "workspace:^"
     "@alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^"
+    "@alithya-oss/backstage-plugins-aws-genai-agent-strands": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search": "workspace:^"

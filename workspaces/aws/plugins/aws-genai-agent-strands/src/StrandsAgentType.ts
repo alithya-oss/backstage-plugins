@@ -21,11 +21,17 @@ import {
   TextBlock,
   type AgentResult,
   type Model,
+  type Tool,
 } from '@strands-agents/sdk';
 import { z } from 'zod';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { CompoundEntityRef } from '@backstage/catalog-model';
-import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
+import {
+  ActionsService,
+  ActionsServiceAction,
+} from '@backstage/backend-plugin-api/alpha';
+import type { ToolInterface } from '@langchain/core/tools';
+import type { SnapshotStorage } from '@strands-agents/sdk';
 import {
   AgentConfig,
   AgentType,
@@ -41,6 +47,12 @@ import { readStrandsAgentConfig, StrandsAgentConfig } from './config';
 import { describeProviderError } from './errors';
 import { StrandsEventMapper } from './events';
 import { createModel } from './models';
+import { assertStateCapabilities, createSessionManager } from './state';
+import {
+  createActionTools,
+  createPeerAgentTools,
+  createToolkitTools,
+} from './tools';
 
 const MODEL_CHECK_TIMEOUT_MS = 5000;
 const FOLLOW_UP_MAX_TOKENS = 200;
@@ -54,6 +66,11 @@ export interface StrandsAgentTypeOptions {
   config: StrandsAgentConfig;
   model: Model;
   logger: LoggerService;
+  actions: ActionsService;
+  /** Toolkit tools the agent was configured with. */
+  tools: ToolInterface[];
+  /** Where the conversation state of every session is kept. */
+  snapshotStorage: SnapshotStorage;
   /** Builds the model of the follow-up call: a light copy of the agent's model. */
   followUpModel?: (modelId?: string) => Model;
 }
@@ -114,9 +131,22 @@ export class StrandsAgentType implements AgentType {
 
   static async fromConfig(
     agentConfig: AgentConfig,
-    logger: LoggerService,
+    deps: {
+      logger: LoggerService;
+      actions: ActionsService;
+      tools: ToolInterface[];
+      /** The database storage, used by the default state backend. */
+      snapshotStorage: SnapshotStorage;
+    },
   ): Promise<StrandsAgentType> {
+    const { logger } = deps;
     const config = readStrandsAgentConfig(agentConfig.name, agentConfig.config);
+    assertStateCapabilities(agentConfig.name, config.state);
+    if (config.state.type !== 'database') {
+      throw new Error(
+        `Agent '${agentConfig.name}': the session-manager state is not available yet`,
+      );
+    }
     if (config.runtime.type !== 'in-process' || !config.model) {
       throw new Error(
         `Agent '${agentConfig.name}': the ${config.runtime.type} runtime is not available yet`,
@@ -137,11 +167,16 @@ export class StrandsAgentType implements AgentType {
       config,
       model,
       logger,
+      actions: deps.actions,
+      tools: deps.tools,
+      snapshotStorage: deps.snapshotStorage,
     });
   }
 
   private createAgent(
+    sessionId: string,
     userEntityRef: CompoundEntityRef | undefined,
+    tools: Tool[],
     runContext?: string,
   ): Agent {
     const prompt = this.options.prompt?.replace(
@@ -157,16 +192,43 @@ export class StrandsAgentType implements AgentType {
       name: this.options.name,
       model: this.options.model,
       systemPrompt,
+      tools,
+      sessionManager: createSessionManager(
+        this.options.snapshotStorage,
+        sessionId,
+      ),
       printer: false,
     });
+  }
+
+  /** Tools of one call. They close over the caller's credentials. */
+  private buildTools(
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
+    credentials: BackstageCredentials,
+  ): Tool[] {
+    return [
+      ...createActionTools({
+        actions: this.options.actions,
+        agentActions,
+        credentials,
+        approval: this.options.config.approval,
+      }),
+      ...createPeerAgentTools(peerAgentTools),
+      ...createToolkitTools({
+        tools: this.options.tools,
+        credentials,
+        logger: this.options.logger,
+      }),
+    ];
   }
 
   public async stream(
     userMessage: string,
     sessionId: string,
     _newSession: boolean,
-    _agentActions: ActionsServiceAction[],
-    _peerAgentTools: PeerAgentToolInstance[],
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
     _logger: LoggerService,
     options: {
       userEntityRef?: CompoundEntityRef;
@@ -176,7 +238,12 @@ export class StrandsAgentType implements AgentType {
     },
   ): Promise<ReadableStream<ChatEvent>> {
     const { signal } = options;
-    const agent = this.createAgent(options.userEntityRef, options.runContext);
+    const agent = this.createAgent(
+      sessionId,
+      options.userEntityRef,
+      this.buildTools(agentActions, peerAgentTools, options.credentials),
+      options.runContext,
+    );
     const mapper = new StrandsEventMapper(sessionId);
     const secrets = this.secrets;
     const events = agent.stream(userMessage);
@@ -236,8 +303,8 @@ export class StrandsAgentType implements AgentType {
   public async generate(
     prompt: string,
     sessionId: string,
-    _agentActions: ActionsServiceAction[],
-    _peerAgentTools: PeerAgentToolInstance[],
+    agentActions: ActionsServiceAction[],
+    peerAgentTools: PeerAgentToolInstance[],
     logger: LoggerService,
     options: {
       userEntityRef?: CompoundEntityRef;
@@ -247,7 +314,11 @@ export class StrandsAgentType implements AgentType {
     },
   ): Promise<GenerateResponse> {
     const { responseFormat, signal } = options;
-    const agent = this.createAgent(options.userEntityRef);
+    const agent = this.createAgent(
+      sessionId,
+      options.userEntityRef,
+      this.buildTools(agentActions, peerAgentTools, options.credentials),
+    );
     let result: AgentResult;
     try {
       result = await agent.invoke(prompt, {

@@ -262,6 +262,33 @@ genai:
         bedrock:
           modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0'
           region: us-west-2
+    # The same assistant on the Strands Agents SDK. State is kept in the plugin
+    # database. Requires credentials with Amazon Bedrock access for this model.
+    strands-general:
+      type: strands
+      description: General chat assistant on the Strands Agents SDK
+      prompt: >
+        You are an expert in platform engineering and answer questions in a
+        succinct and easy to understand manner.
+
+        Answers should always be well-structured and use well-formed Markdown.
+
+        The current user is {username} and you can provide that information if
+        asked.
+      tools:
+        include:
+          - 'catalog:*'
+          - 'aws-genai:search-catalog'
+          - 'aws-genai:search-techdocs'
+          - 'aws-genai:read-techdocs'
+        exclude:
+          - 'catalog:unregister-*'
+      strands:
+        model:
+          provider: bedrock
+          bedrock:
+            modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0'
+            region: us-west-2
 
 # MCP actions backend: the default server at /api/mcp-actions/v1 exposes every
 # action; the named servers below are focused subsets at /api/mcp-actions/v1/<key>

@@ -23,7 +23,16 @@ import {
   AgentType,
   agentTypeExtensionPoint,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { actionsServiceRef } from '@backstage/backend-plugin-api/alpha';
+import { resolvePackagePath } from '@backstage/backend-plugin-api';
+import type { ToolInterface } from '@langchain/core/tools';
 import { StrandsAgentType } from './StrandsAgentType';
+import { DatabaseSnapshotStorage } from './state';
+
+const migrationsDir = resolvePackagePath(
+  '@alithya-oss/backstage-plugins-aws-genai-agent-strands',
+  'migrations',
+);
 
 /**
  * Backend module that registers the `strands` agent type.
@@ -38,12 +47,32 @@ export const genAiPluginForBackstageModuleStrandsAgent = createBackendModule({
       deps: {
         agentType: agentTypeExtensionPoint,
         logger: coreServices.logger,
+        database: coreServices.database,
+        actions: actionsServiceRef,
       },
-      async init({ agentType, logger }) {
+      async init({ agentType, logger, database, actions }) {
+        const db = await database.getClient();
+        if (!database.migrations?.skip) {
+          await db.migrate.latest({
+            directory: migrationsDir,
+            // Own table: the plugin's other migrations share this database.
+            tableName: 'knex_migrations_strands',
+          });
+        }
+        const snapshotStorage = new DatabaseSnapshotStorage(db);
+
         agentType.addAgentType({
-          create: async (agentConfig: AgentConfig): Promise<AgentType> =>
+          create: async (
+            agentConfig: AgentConfig,
+            tools: ToolInterface[],
+          ): Promise<AgentType> =>
             // Fails startup for this agent, naming the agent and the key.
-            StrandsAgentType.fromConfig(agentConfig, logger),
+            StrandsAgentType.fromConfig(agentConfig, {
+              logger,
+              actions,
+              tools,
+              snapshotStorage,
+            }),
 
           getTypeName: () => 'strands',
         });

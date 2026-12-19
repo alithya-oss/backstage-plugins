@@ -82,22 +82,22 @@ Covers _Conversation state in the plugin database_ and _Tool bridging under the
 caller's credentials_. After this group a Bedrock agent can chat, use tools and keep
 history.
 
-- [ ] 4.1 Add the knex migration for `aws_genai_strands_snapshots` and
+- [x] 4.1 Add the knex migration for `aws_genai_strands_snapshots` and
       `DatabaseSnapshotStorage` implementing the SDK `SnapshotStorage` (list, load,
       save, latest pointer, session-scoped queries). Verify on SQLite with tests
       for isolation between sessions and persistence across a new storage instance.
-- [ ] 4.2 Wire `SessionManager` over the database storage as the default state, with
+- [x] 4.2 Wire `SessionManager` over the database storage as the default state, with
       the startup capability check table. Verify that a second `stream` call with the
       same session id sees the first turn.
-- [ ] 4.3 Bridge registry actions to Strands tools under the caller's credentials and
+- [x] 4.3 Bridge registry actions to Strands tools under the caller's credentials and
       signal. Verify with a test that two concurrent callers get their own
       credentials.
-- [ ] 4.4 Bridge peer agents as `query-agent-<name>` tools. Verify the tool name and
+- [x] 4.4 Bridge peer agents as `query-agent-<name>` tools. Verify the tool name and
       single `query` input.
-- [ ] 4.5 Convert LangChain `ToolInterface` toolkit tools (name, description, schema,
+- [x] 4.5 Convert LangChain `ToolInterface` toolkit tools (name, description, schema,
       `invoke` with `configurable.credentials`). Verify that an unconvertible schema
       is skipped and logged with name and reason.
-- [ ] 4.6 Add the example agent to `app-config.yaml` and the module to
+- [x] 4.6 Add the example agent to `app-config.yaml` and the module to
       `packages/backend/src/index.ts`. Verify the backend starts with
       `yarn start` in dev (manual) and `yarn tsc:full` passes.
 
