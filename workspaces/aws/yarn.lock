@@ -212,6 +212,7 @@ __metadata:
   dependencies:
     "@alithya-oss/backstage-plugins-aws-genai-common": "workspace:^"
     "@alithya-oss/backstage-plugins-aws-genai-node": "workspace:^"
+    "@aws-sdk/client-s3": "npm:^3.1042.0"
     "@aws-sdk/credential-providers": "npm:^3.1042.0"
     "@backstage/backend-plugin-api": "backstage:^"
     "@backstage/backend-test-utils": "backstage:^"

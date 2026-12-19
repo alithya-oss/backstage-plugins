@@ -47,7 +47,11 @@ import { readStrandsAgentConfig, StrandsAgentConfig } from './config';
 import { describeProviderError } from './errors';
 import { StrandsEventMapper } from './events';
 import { createModel } from './models';
-import { assertStateCapabilities, createSessionManager } from './state';
+import {
+  assertStateCapabilities,
+  createSessionManager,
+  createSessionManagerStorage,
+} from './state';
 import {
   createActionTools,
   createPeerAgentTools,
@@ -142,11 +146,11 @@ export class StrandsAgentType implements AgentType {
     const { logger } = deps;
     const config = readStrandsAgentConfig(agentConfig.name, agentConfig.config);
     assertStateCapabilities(agentConfig.name, config.state);
-    if (config.state.type !== 'database') {
-      throw new Error(
-        `Agent '${agentConfig.name}': the session-manager state is not available yet`,
-      );
-    }
+    // Each agent keeps its state in the backend it selects.
+    const snapshotStorage =
+      config.state.type === 'database'
+        ? deps.snapshotStorage
+        : createSessionManagerStorage(config.state.storage);
     if (config.runtime.type !== 'in-process' || !config.model) {
       throw new Error(
         `Agent '${agentConfig.name}': the ${config.runtime.type} runtime is not available yet`,
@@ -169,7 +173,7 @@ export class StrandsAgentType implements AgentType {
       logger,
       actions: deps.actions,
       tools: deps.tools,
-      snapshotStorage: deps.snapshotStorage,
+      snapshotStorage,
     });
   }
 
