@@ -1,0 +1,115 @@
+## Why
+
+The `aws-genai` plugin runs agents through the `AgentType` interface of
+`aws-genai-node`. The only implementation today is `aws-genai-agent-langgraph`
+(`langgraph-react`), so an adopter who builds on the Strands Agents SDK, the
+agent framework AWS promotes for Amazon Bedrock and AgentCore, cannot use the
+Assistant page, conversation history, tool approval or the other features
+without writing their own agent type. The plugin already says it takes no stance
+on how agents are implemented and offers `agentTypeExtensionPoint` for this
+purpose. A Strands agent type is the next implementation to ship.
+
+The Strands Agents TypeScript SDK (`@strands-agents/sdk`) reached 1.0 on
+2026-04-30 and runs on Node.js, so the backend can host it without a Python
+sidecar.
+
+## What Changes
+
+- Add a backend module package, `@alithya-oss/backstage-plugins-aws-genai-agent-strands`,
+  next to `aws-genai-agent-langgraph`. It is a `createBackendModule` for
+  `pluginId: 'aws-genai'`, `moduleId: 'agent-strands'`, which registers an
+  `AgentTypeFactory` named `strands` through `agentTypeExtensionPoint`.
+- The `strands` agent type implements `AgentType`: `stream` (chat events mapped
+  to `ChatEvent`), `generate`, and the optional capabilities where the SDK
+  allows them (`describeModel`, `checkModel`, `suggestFollowUps`, approval and
+  checkpoint support). Capabilities the SDK cannot support are omitted, as the
+  interface permits, and documented.
+- Read per-agent configuration under `genai.agents.<name>.strands`, with a
+  `config.d.ts` schema (model provider, model parameters, secrets marked
+  `@visibility secret`). The first release targets Amazon Bedrock, matching the
+  plugin's AWS focus. Other providers are a follow-up.
+- Bridge Backstage actions and peer agents to Strands tools, so an agent can
+  call the same registry actions and peers as a LangGraph agent, under the
+  caller's credentials.
+- Persist conversation state in the plugin's database so history survives
+  restarts, as the LangGraph module does.
+- Add the new module to the workspace dev backend, docs
+  (`workspaces/aws/docs/genai/`, with a Strands agent page like
+  `langgraph-agent.md` and an update to `agent-types.md`) and the README.
+- No change to existing agent types, routes, configuration or the frontend.
+
+### Package shape
+
+A new package, not a change inside `aws-genai-agent-langgraph` or the backend.
+The backend package must not depend on the Strands SDK, so adopters who do not
+use it do not install it. This follows the existing split (`agent-langgraph`,
+`backend-module-brave-search`). It is a backend-only module.
+
+### Interface constraint
+
+`AgentTypeFactory.create(agentConfig, tools: ToolInterface[])` in
+`aws-genai-node` passes tools as LangChain `ToolInterface`. Strands tools have a
+different shape. The proposal assumes the Strands module converts the LangChain
+tools it receives into Strands tools, which needs no change to `aws-genai-node`.
+If the design shows that conversion loses information (schemas, approval
+metadata, action IDs), a framework-neutral tool description would be added to
+`aws-genai-node` as a separate, additive change. Design decides this.
+
+## Capabilities
+
+### New Capabilities
+
+- `aws-genai/strands-agent`: the `strands` agent type, its configuration, tool
+  bridging, streaming, persistence and the optional capabilities it supports.
+
+### Modified Capabilities
+
+None expected. If the design adds a neutral tool description to
+`aws-genai-node`, the affected specs are named then.
+
+## Design
+
+A design document is needed. The change involves the Strands SDK to
+`ChatEvent` stream mapping, tool conversion, tool approval and checkpoint
+semantics (Strands has no LangGraph-style checkpointer, so branching and resume
+need a decision), session persistence, and the config schema.
+
+## Assumptions
+
+- TypeScript SDK `@strands-agents/sdk` >= 1.0, pinned in the module, Node.js
+  runtime only.
+- Amazon Bedrock is the first model provider, using the AWS SDK default
+  credential chain plus an optional `profile`, as in the LangGraph module.
+- Agents select it with `type: strands`. With one agent type installed, the
+  default selection in `DefaultAgentService` keeps working. With two, `type`
+  is required, as today.
+- New package versions start at `0.1.0`, with a `minor` changeset.
+
+## Open Questions
+
+1. Which model providers must the first release support: Bedrock only, or also
+   OpenAI and Ollama like the LangGraph module?
+2. Is feature parity with LangGraph required (tool approval, branching from a
+   checkpoint, follow-up suggestions), or may the first release omit what the
+   SDK does not support natively?
+3. Where should conversation state live: the plugin database (as LangGraph) or
+   a Strands session manager (S3, file) configured per agent?
+4. Should Strands agents run in-process, or may they be hosted on Amazon Bedrock
+   AgentCore Runtime and called remotely? In-process is assumed.
+5. Is Strands observability (OpenTelemetry) in scope, to replace the Langfuse
+   hook of the LangGraph module?
+6. Package name: `aws-genai-agent-strands` is assumed. Confirm, and confirm the
+   `0.1.0` start.
+
+## Impact
+
+- Code: new package `workspaces/aws/plugins/aws-genai-agent-strands`
+  (module, agent type, config schema, tests, `report.api.md`, README).
+  Possibly `aws-genai-node` if the design adds a neutral tool description.
+- Dev setup: `workspaces/aws/packages/backend/src/index.ts` and an example
+  agent in `app-config.yaml`.
+- Docs: `workspaces/aws/docs/genai/` and the plugin README.
+- Dependencies: `@strands-agents/sdk` and its Bedrock provider dependencies. A
+  workspace `yarn.lock` update and `yarn dedupe`.
+- Changesets: `minor` for the new package.
+- No breaking change. No change to frontend or existing public API reports.
