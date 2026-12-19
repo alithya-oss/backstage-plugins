@@ -44,8 +44,6 @@ const action = (
   },
 });
 
-const approval = { required: [], destructive: 'require', timeoutMinutes: 30 };
-
 describe('tools', () => {
   it('runs registry actions under the credentials of each caller', async () => {
     const invoke = jest.fn(async ({ credentials }: any) => ({
@@ -57,7 +55,6 @@ describe('tools', () => {
         actions,
         agentActions: [action('catalog:get')],
         credentials: mockCredentials.user(user),
-        approval: approval as any,
       })[0] as any;
 
     const [a, b] = [build('user:default/ada'), build('user:default/bob')];
@@ -73,19 +70,6 @@ describe('tools', () => {
     expect(invoke).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'catalog:get', input: { q: 'x' } }),
     );
-  });
-
-  it('refuses an action that needs approval without running it', async () => {
-    const invoke = jest.fn();
-    const [tool] = createActionTools({
-      actions: { invoke } as any,
-      agentActions: [action('catalog:delete', { destructive: true })],
-      credentials: mockCredentials.user(),
-      approval: approval as any,
-    }) as any[];
-
-    await expect(tool.invoke({})).rejects.toThrow(/Approval is required/);
-    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('exposes a peer agent as a tool with a single query input', async () => {

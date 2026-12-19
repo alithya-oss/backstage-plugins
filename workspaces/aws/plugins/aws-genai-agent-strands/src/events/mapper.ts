@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentStreamEvent } from '@strands-agents/sdk';
 import { ChatEvent } from '@alithya-oss/backstage-plugins-aws-genai-common';
+import { approvalReasonOf } from '../approval';
 
 function resultText(content: ReadonlyArray<any>): string {
   return content
@@ -32,6 +33,17 @@ function resultText(content: ReadonlyArray<any>): string {
       }
     })
     .join('');
+}
+
+function finishReasonOf(stopReason: string): 'stop' | 'approval' | 'cancelled' {
+  switch (stopReason) {
+    case 'cancelled':
+      return 'cancelled';
+    case 'interrupt':
+      return 'approval';
+    default:
+      return 'stop';
+  }
 }
 
 /**
@@ -108,12 +120,28 @@ export class StrandsEventMapper {
             isError: event.result.status === 'error',
           },
         ];
+      case 'interruptEvent': {
+        const { id } = event.interrupt;
+        const reason = approvalReasonOf(event.interrupt);
+        if (!reason) {
+          return [];
+        }
+        return [
+          {
+            type: 'ApprovalRequestEvent',
+            approvalId: id,
+            toolCallId: reason.toolCallId,
+            name: reason.name,
+            input: JSON.stringify(reason.input ?? {}),
+            expiresAt: reason.expiresAt,
+          },
+        ];
+      }
       case 'agentResultEvent':
         return [
           {
             type: 'DoneEvent',
-            finishReason:
-              event.result.stopReason === 'cancelled' ? 'cancelled' : 'stop',
+            finishReason: finishReasonOf(event.result.stopReason),
             messageId: this.messageId,
           },
         ];

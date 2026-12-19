@@ -132,4 +132,47 @@ describe('StrandsEventMapper', () => {
       },
     ]);
   });
+
+  it('maps an approval interrupt to a request and a paused run to an approval stop', () => {
+    const mapper = new StrandsEventMapper('s1', 'm1');
+    const reason = {
+      kind: 'approval',
+      toolCallId: 't1',
+      action: 'scaffolder:run',
+      name: 'run',
+      input: { q: 'x' },
+      expiresAt: '2030-01-01T00:00:00.000Z',
+    };
+
+    expect(
+      mapper.map({
+        type: 'interruptEvent',
+        interrupt: { id: 'i1', name: 'approval', reason },
+      } as any),
+    ).toEqual([
+      {
+        type: 'ApprovalRequestEvent',
+        approvalId: 'i1',
+        toolCallId: 't1',
+        name: 'run',
+        input: '{"q":"x"}',
+        expiresAt: '2030-01-01T00:00:00.000Z',
+      },
+    ]);
+    // An interrupt of another kind is not shown to the user.
+    expect(
+      mapper.map({
+        type: 'interruptEvent',
+        interrupt: { id: 'i2', name: 'other', reason: { kind: 'other' } },
+      } as any),
+    ).toEqual([]);
+    expect(
+      mapper.map({
+        type: 'agentResultEvent',
+        result: { stopReason: 'interrupt' },
+      } as any),
+    ).toEqual([
+      { type: 'DoneEvent', finishReason: 'approval', messageId: 'm1' },
+    ]);
+  });
 });

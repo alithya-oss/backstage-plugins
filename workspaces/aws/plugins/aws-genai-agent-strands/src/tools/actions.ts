@@ -21,8 +21,6 @@ import {
 } from '@backstage/backend-plugin-api/alpha';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { JsonObject } from '@backstage/types';
-import { requiresApproval } from '../approval';
-import { StrandsApprovalConfig } from '../config';
 
 /**
  * Bridges registry actions to Strands tools.
@@ -30,8 +28,8 @@ import { StrandsApprovalConfig } from '../config';
  * The tools close over this call's `credentials`, so every action runs as the
  * caller and two concurrent callers never share credentials.
  *
- * An action that needs approval is refused until the approval hook is added:
- * it never runs unattended.
+ * Actions that need approval are gated by the approval hook of the agent, not
+ * here: this callback runs only after the hook let the call through.
  *
  * @internal
  */
@@ -39,9 +37,8 @@ export function createActionTools(options: {
   actions: ActionsService;
   agentActions: ActionsServiceAction[];
   credentials: BackstageCredentials;
-  approval: StrandsApprovalConfig;
 }): Tool[] {
-  const { actions, agentActions, credentials, approval } = options;
+  const { actions, agentActions, credentials } = options;
   return agentActions.map(
     action =>
       new FunctionTool({
@@ -49,11 +46,6 @@ export function createActionTools(options: {
         description: action.description,
         inputSchema: action.schema.input as any,
         callback: async input => {
-          if (requiresApproval(action, approval)) {
-            throw new Error(
-              `Approval is required to run ${action.id} and is not available for this agent`,
-            );
-          }
           const result = await actions.invoke({
             id: action.id,
             input: input as JsonObject,
