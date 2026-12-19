@@ -105,19 +105,21 @@ history.
 
 Covers _Tool approval parity_ and _Branching from a checkpoint_.
 
-- [ ] 5.1 Add the `BeforeToolCallEvent` approval hook (interrupt with `expiresAt`;
+- [x] 5.1 Add the `BeforeToolCallEvent` approval hook (interrupt with `expiresAt`;
       refusal when not interactive). Verify the pause scenarios in _Tool approval
       parity_.
-- [ ] 5.2 Map interrupts to `ApprovalRequestEvent` and `DoneEvent { finishReason:
+- [x] 5.2 Map interrupts to `ApprovalRequestEvent` and `DoneEvent { finishReason:
 'approval' }`, and save the snapshot explicitly when a run stops on an
       interrupt (task 1.4). Verify with a test that restarts the agent between pause
-      and resume.
-- [ ] 5.3 Implement resume: map `AgentApprovalDecision` to `InterruptResponseContent`,
+      and resume. (No explicit save was added: the session manager already saves
+      the interrupt on `AfterInvocationEvent`, as the spike in 1.4 found, and the
+      restart test is the guard.)
+- [x] 5.3 Implement resume: map `AgentApprovalDecision` to `InterruptResponseContent`,
       denial texts as LangGraph, expiry. Verify the approve, reject, expired and
       superseded scenarios.
-- [ ] 5.4 Implement `getPendingApprovals` from the latest snapshot without building an
+- [x] 5.4 Implement `getPendingApprovals` from the latest snapshot without building an
       agent. Verify that no model call happens.
-- [ ] 5.5 Implement `getCheckpointId`, `hasCheckpoint` and `stream` with
+- [x] 5.5 Implement `getCheckpointId`, `hasCheckpoint` and `stream` with
       `checkpointId` (restore snapshot, save as new latest, refuse unknown ids before
       any model call). Verify the _Branching from a checkpoint_ scenarios, including
       that the original branch stays addressable.

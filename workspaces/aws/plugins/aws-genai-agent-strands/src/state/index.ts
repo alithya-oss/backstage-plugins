@@ -15,6 +15,8 @@
  */
 
 import { SessionManager, type SnapshotStorage } from '@strands-agents/sdk';
+import { AgentPendingApproval } from '@alithya-oss/backstage-plugins-aws-genai-node';
+import { approvalReasonOf } from '../approval';
 
 export {
   DatabaseSnapshotStorage,
@@ -59,5 +61,94 @@ export function createSessionManager(
     sessionId,
     storage: { snapshot: withoutSystemPrompt(storage) },
     saveLatestOn: 'message',
+    // Every run also leaves an immutable snapshot: its id is a checkpoint a
+    // later run can branch from.
+    snapshotTrigger: () => true,
+  });
+}
+
+/** Where the snapshots of an agent's session are kept. */
+function locationOf(sessionId: string, agentName: string) {
+  return { sessionId, scope: 'agent' as const, scopeId: agentName };
+}
+
+/**
+ * The id of a checkpoint of a session: the last immutable snapshot, or the
+ * first one, which is the empty conversation before any message.
+ *
+ * @internal
+ */
+export async function getCheckpointId(
+  storage: SnapshotStorage,
+  sessionId: string,
+  agentName: string,
+  position: 'latest' | 'first',
+): Promise<string | undefined> {
+  const ids = await storage.listSnapshotIds({
+    location: locationOf(sessionId, agentName),
+    ...(position === 'first' && { limit: 1 }),
+  });
+  return position === 'first' ? ids[0] : ids[ids.length - 1];
+}
+
+/** @internal */
+export async function hasCheckpoint(
+  storage: SnapshotStorage,
+  sessionId: string,
+  agentName: string,
+  checkpointId: string,
+): Promise<boolean> {
+  // `latest` is a pointer, not a checkpoint.
+  if (checkpointId === 'latest') {
+    return false;
+  }
+  const snapshot = await storage.loadSnapshot({
+    location: locationOf(sessionId, agentName),
+    snapshotId: checkpointId,
+  });
+  return snapshot?.data !== undefined;
+}
+
+/**
+ * The approvals the latest snapshot of a session waits for. Reads the stored
+ * state only: no agent is built and no model is called.
+ *
+ * @internal
+ */
+export async function readPendingApprovals(
+  storage: SnapshotStorage,
+  sessionId: string,
+  agentName: string,
+): Promise<AgentPendingApproval[]> {
+  const snapshot = await storage.loadSnapshot({
+    location: locationOf(sessionId, agentName),
+  });
+  const state = snapshot?.data?.interrupts as
+    | {
+        activated?: boolean;
+        interrupts?: Record<
+          string,
+          { id: string; name: string; reason?: unknown; response?: unknown }
+        >;
+      }
+    | null
+    | undefined;
+  if (!state?.activated) {
+    return [];
+  }
+  return Object.values(state.interrupts ?? {}).flatMap(interrupt => {
+    const reason = approvalReasonOf(interrupt);
+    return reason && interrupt.response === undefined
+      ? [
+          {
+            approvalId: interrupt.id,
+            toolCallId: reason.toolCallId,
+            name: reason.name,
+            action: reason.action,
+            input: JSON.stringify(reason.input ?? {}),
+            expiresAt: reason.expiresAt,
+          },
+        ]
+      : [];
   });
 }

@@ -17,9 +17,11 @@
 import {
   Agent,
   Message,
+  SessionManager,
   StructuredOutputError,
   TextBlock,
   type AgentResult,
+  type InvokeArgs,
   type Model,
   type Tool,
 } from '@strands-agents/sdk';
@@ -33,7 +35,9 @@ import {
 import type { ToolInterface } from '@langchain/core/tools';
 import type { SnapshotStorage } from '@strands-agents/sdk';
 import {
+  AgentApprovalDecision,
   AgentConfig,
+  AgentPendingApproval,
   AgentType,
   PeerAgentToolInstance,
 } from '@alithya-oss/backstage-plugins-aws-genai-node';
@@ -44,6 +48,11 @@ import {
 } from '@alithya-oss/backstage-plugins-aws-genai-common';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { readStrandsAgentConfig, StrandsAgentConfig } from './config';
+import {
+  addApprovalHook,
+  requiresApproval,
+  toInterruptResponses,
+} from './approval';
 import { describeProviderError } from './errors';
 import { StrandsEventMapper } from './events';
 import { createModel } from './models';
@@ -53,6 +62,9 @@ import {
   assertStateCapabilities,
   createSessionManager,
   createSessionManagerStorage,
+  getCheckpointId,
+  hasCheckpoint,
+  readPendingApprovals,
 } from './state';
 import {
   createActionTools,
@@ -185,8 +197,14 @@ export class StrandsAgentType implements AgentType {
     sessionId: string,
     userEntityRef: CompoundEntityRef | undefined,
     tools: Tool[],
-    runContext?: string,
-  ): Agent {
+    options: {
+      runContext?: string;
+      agentActions: ActionsServiceAction[];
+      /** Whether a user can answer an approval request in this run. */
+      interactive: boolean;
+    },
+  ): { agent: Agent; sessionManager: SessionManager } {
+    const { runContext, agentActions, interactive } = options;
     const prompt = this.options.prompt?.replace(
       '{username}',
       userEntityRef?.name ?? 'unknown',
@@ -195,18 +213,30 @@ export class StrandsAgentType implements AgentType {
     // the system prompt of this agent, which is never stored.
     const systemPrompt =
       [prompt, runContext].filter(Boolean).join('\n\n') || undefined;
-    return new Agent({
+    const sessionManager = createSessionManager(
+      this.options.snapshotStorage,
+      sessionId,
+    );
+    const agent = new Agent({
       id: this.options.name,
       name: this.options.name,
       model: this.options.model,
       systemPrompt,
       tools,
-      sessionManager: createSessionManager(
-        this.options.snapshotStorage,
-        sessionId,
-      ),
+      sessionManager,
       printer: false,
     });
+    const { approval } = this.options.config;
+    addApprovalHook(agent, {
+      gated: new Map(
+        agentActions
+          .filter(action => requiresApproval(action, approval))
+          .map(action => [action.name, action]),
+      ),
+      interactive,
+      timeoutMinutes: approval.timeoutMinutes,
+    });
+    return { agent, sessionManager };
   }
 
   /** Tools of one call. They close over the caller's credentials. */
@@ -220,7 +250,6 @@ export class StrandsAgentType implements AgentType {
         actions: this.options.actions,
         agentActions,
         credentials,
-        approval: this.options.config.approval,
       }),
       ...createPeerAgentTools(peerAgentTools),
       ...createToolkitTools({
@@ -243,18 +272,69 @@ export class StrandsAgentType implements AgentType {
       credentials: BackstageCredentials;
       signal?: AbortSignal;
       runContext?: string;
+      resume?: AgentApprovalDecision[];
+      approval?: { interactive: boolean };
+      checkpointId?: string;
     },
   ): Promise<ReadableStream<ChatEvent>> {
-    const { signal } = options;
-    const agent = this.createAgent(
+    const { signal, checkpointId, resume } = options;
+    const name = this.options.name;
+    // An unknown checkpoint is refused before any model call.
+    if (
+      checkpointId !== undefined &&
+      !(await this.hasCheckpoint(sessionId, checkpointId))
+    ) {
+      throw new Error(
+        `Checkpoint ${checkpointId} does not exist in session ${sessionId}`,
+      );
+    }
+    const { agent, sessionManager } = this.createAgent(
       sessionId,
       options.userEntityRef,
       this.buildTools(agentActions, peerAgentTools, options.credentials),
-      options.runContext,
+      {
+        runContext: options.runContext,
+        agentActions,
+        interactive: options.approval?.interactive === true,
+      },
     );
+    // Restores the latest snapshot of the session.
+    await agent.initialize();
+    let input: InvokeArgs = userMessage;
+    if (checkpointId !== undefined) {
+      // The run starts from the checkpoint and saves its result as the new
+      // latest snapshot. The snapshots of the original branch are not touched.
+      await sessionManager.restoreSnapshot({
+        target: agent,
+        snapshotId: checkpointId,
+      });
+    } else if (resume) {
+      const responses = toInterruptResponses(
+        resume,
+        await readPendingApprovals(
+          this.options.snapshotStorage,
+          sessionId,
+          name,
+        ),
+      );
+      if (responses.length === 0) {
+        throw new Error(
+          `Session ${sessionId} has no pending approval to answer`,
+        );
+      }
+      input = responses;
+    } else if (
+      agent.messages.length === 0 &&
+      (await sessionManager.listSnapshotIds({ target: agent, limit: 1 }))
+        .length === 0
+    ) {
+      // The empty conversation is the first checkpoint, so that the first
+      // message can be edited and answered again.
+      await sessionManager.saveSnapshot({ target: agent, isLatest: false });
+    }
     const mapper = new StrandsEventMapper(sessionId);
     const secrets = this.secrets;
-    const events = agent.stream(userMessage);
+    const events = agent.stream(input);
     const abort = () => agent.cancel();
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) {
@@ -322,10 +402,11 @@ export class StrandsAgentType implements AgentType {
     },
   ): Promise<GenerateResponse> {
     const { responseFormat, signal } = options;
-    const agent = this.createAgent(
+    const { agent } = this.createAgent(
       sessionId,
       options.userEntityRef,
       this.buildTools(agentActions, peerAgentTools, options.credentials),
+      { agentActions, interactive: false },
     );
     let result: AgentResult;
     try {
@@ -361,6 +442,43 @@ export class StrandsAgentType implements AgentType {
       throw new Error(message);
     }
     return { output };
+  }
+
+  public async getPendingApprovals(
+    sessionId: string,
+    _agentActions: ActionsServiceAction[],
+    _peerAgentTools: PeerAgentToolInstance[],
+    _options: { credentials: BackstageCredentials },
+  ): Promise<AgentPendingApproval[]> {
+    return readPendingApprovals(
+      this.options.snapshotStorage,
+      sessionId,
+      this.options.name,
+    );
+  }
+
+  public getCheckpointId(
+    sessionId: string,
+    position: 'latest' | 'first',
+  ): Promise<string | undefined> {
+    return getCheckpointId(
+      this.options.snapshotStorage,
+      sessionId,
+      this.options.name,
+      position,
+    );
+  }
+
+  public hasCheckpoint(
+    sessionId: string,
+    checkpointId: string,
+  ): Promise<boolean> {
+    return hasCheckpoint(
+      this.options.snapshotStorage,
+      sessionId,
+      this.options.name,
+      checkpointId,
+    );
   }
 
   public async suggestFollowUps(
