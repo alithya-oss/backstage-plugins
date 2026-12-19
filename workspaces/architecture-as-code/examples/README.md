@@ -21,11 +21,12 @@ fence.
 
 ## LikeC4 views
 
-| View id  | Scope           | Shows                                       |
-| -------- | --------------- | ------------------------------------------- |
-| `index`  | whole model     | People, the portal, CI and object storage   |
-| `portal` | `portal`        | TechDocs reader and backend, and neighbours |
-| `reader` | `portal.reader` | The LikeC4 addon and the sanitizer          |
+| View id       | Scope           | Shows                                               |
+| ------------- | --------------- | --------------------------------------------------- |
+| `index`       | whole model     | People, the portal, CI and object storage           |
+| `portal`      | `portal`        | TechDocs reader and backend, and neighbours         |
+| `reader`      | `portal.reader` | The LikeC4 addon and the sanitizer                  |
+| `global-view` | whole model     | Every element at every level, and all relationships |
 
 ## Validate the model
 
@@ -41,6 +42,14 @@ also check that every view lays out, build it:
 ```bash
 npx likec4@1.53.0 build -o /tmp/likec4-example-site docs/architecture/c4
 ```
+
+## Full viewer
+
+The LikeC4 page embeds the full LikeC4 viewer. The dev app backend runs the
+`techdocs-backend-module-likec4-viewer` module: after each docs build it runs
+`likec4 build` for the project in `docs/architecture/c4` and publishes the
+viewer in `architecture/c4/viewer/` of the built site. Nothing is committed and
+the example needs no MkDocs hook.
 
 ## Validate the D2 sources
 
