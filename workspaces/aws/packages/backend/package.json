@@ -26,6 +26,7 @@
     "@alithya-oss/backstage-plugin-catalog-backend-module-aws-apps-entities-processor": "workspace:^",
     "@alithya-oss/backstage-plugin-scaffolder-backend-module-aws-apps": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-agent-langgraph": "workspace:^",
+    "@alithya-oss/backstage-plugins-aws-genai-agent-strands": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-agentcore-web-search": "workspace:^",
     "@alithya-oss/backstage-plugins-aws-genai-backend-module-brave-search": "workspace:^",

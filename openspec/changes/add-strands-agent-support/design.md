@@ -184,8 +184,13 @@ the Backstage session id. What changes is its storage:
 - `state.type: database` (default): `DatabaseSnapshotStorage`, an implementation
   of the SDK `SnapshotStorage` over the plugin database (knex through
   `coreServices.database`). Table `aws_genai_strands_snapshots` (session id,
-  scope, scope id, snapshot id, is_latest, created_at, JSON payload), created by
-  a migration in the package. It works on SQLite (development) and PostgreSQL
+  scope, scope id, snapshot id, is_latest, kind, created_at, JSON payload), created by
+  a migration in the package that uses its own knex migrations table
+  (`knex_migrations_strands`) because the plugin's other migrations share the
+  database. `kind` is `latest`, `immutable` or `manifest`. The session manager
+  gets the storage through a wrapper that drops `systemPrompt` from saved
+  snapshots: the prompt of a run holds the run context, which is never stored,
+  and a restored prompt would override the configured one. It works on SQLite (development) and PostgreSQL
   (production), so state survives restarts and several instances, and every query
   filters on session id, so sessions are isolated.
 - `state.type: session-manager`: a named SDK storage, `s3` (bucket, prefix,
