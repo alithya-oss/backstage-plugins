@@ -6,6 +6,7 @@ views {
 
     include user, mcpClient, backstage
     include bedrock, openai, ollama, langfuse, braveApi, agentcoreApi
+    include agentcoreRuntime, s3, otel
     style element.tag = #optional {
       border dashed
     }
@@ -20,6 +21,7 @@ views {
     exclude backstage.server.common
     include user, mcpClient
     include bedrock, openai, ollama, langfuse, braveApi, agentcoreApi
+    include agentcoreRuntime, s3, otel
     style element.tag = #optional {
       border dashed
     }
@@ -58,6 +60,19 @@ views {
     include backstage.server.actionsRegistry, backstage.server.node, backstage.db
     include backstage.server.genaiBackend.run.agentStart
     include bedrock, openai, ollama, langfuse
+    style element.tag = #optional {
+      border dashed
+    }
+  }
+
+  view strandsAgent of backstage.server.strands {
+    title "Strands agent"
+    description "The strands agent type: tools, approvals, state, models, AgentCore Runtime and tracing"
+
+    include *
+    include backstage.server.actionsRegistry, backstage.server.node, backstage.db
+    include backstage.server.genaiBackend.run.agentStart
+    include bedrock, openai, agentcoreRuntime, s3, otel
     style element.tag = #optional {
       border dashed
     }

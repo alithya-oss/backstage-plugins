@@ -105,6 +105,34 @@ model {
         }
       }
 
+      strands = module "aws-genai-agent-strands" {
+        description "Strands agent type `strands`, in process or on AgentCore Runtime"
+        technology "Strands Agents SDK (TypeScript)"
+
+        strandsAgent = component "Strands agent" {
+          description "In-process agent, built for each call with the caller's credentials"
+        }
+        remoteAgent = component "AgentCore Runtime agent" {
+          description "Calls a deployed runtime; owns its own tools and state (`runtime.type: agentcore`)"
+        }
+        toolBridge = component "Tool bridge" {
+          description "Turns registry actions, peer agents and toolkit tools into Strands tools"
+        }
+        approvalHook = component "Approval hook" {
+          description "Pauses gated tool calls with an interrupt; resumes on the user's decision"
+        }
+        eventMapper = component "Event mapper" {
+          description "Maps Strands SDK events to chat events"
+        }
+        snapshotStorage = component "Snapshot storage" {
+          description "Session manager storage: Backstage database (default), S3 or local files. Keeps conversation state, pending approvals and branches"
+        }
+        tracing = component "Tracing setup" {
+          #optional
+          description "Uses the registered OpenTelemetry provider, or exports over OTLP"
+        }
+      }
+
       braveModule = module "brave-search module" {
         #optional
         description "Registers `aws-genai:brave-web-search` when `genai.braveSearch.apiKey` is set"
@@ -141,7 +169,7 @@ model {
 
     db = database "Backstage database" {
       technology "PostgreSQL or SQLite"
-      description "Conversations and turns; LangGraph checkpoints with `memory: backstage`"
+      description "Conversations and turns; LangGraph checkpoints with `memory: backstage`; Strands snapshots"
     }
   }
 
@@ -157,6 +185,19 @@ model {
   langfuse = external "Langfuse" {
     #optional
     description "Traces of agent runs"
+  }
+  agentcoreRuntime = external "AgentCore Runtime" {
+    #optional
+    description "A deployed Strands agent that runs its own tools"
+    technology "InvokeAgentRuntime, GetAgentRuntime, IAM"
+  }
+  s3 = external "Amazon S3" {
+    #optional
+    description "Strands session state with `state.type: session-manager`"
+  }
+  otel = external "OpenTelemetry collector" {
+    #optional
+    description "Receives Strands traces over OTLP"
   }
   braveApi = external "Brave Search API" {
     #optional
@@ -219,6 +260,36 @@ model {
   backstage.server.langgraph.reactAgent -> openai "calls the model"
   backstage.server.langgraph.reactAgent -> ollama "calls the model"
   backstage.server.langgraph.reactAgent -> langfuse "sends traces"
+
+  // Strands agent
+  backstage.server.genaiBackend.run.agentStart -[streams]-> backstage.server.strands.strandsAgent "streams a run" {
+    technology "agent type extension point"
+  }
+  backstage.server.genaiBackend.run.agentStart -[streams]-> backstage.server.strands.remoteAgent "streams a run" {
+    technology "agent type extension point"
+  }
+  backstage.server.strands -[registers]-> backstage.server.node "contributes the agent type through"
+  backstage.server.strands.strandsAgent -> backstage.server.strands.toolBridge "gets tools from"
+  backstage.server.strands.strandsAgent -> backstage.server.strands.approvalHook "gates tool calls with"
+  backstage.server.strands.strandsAgent -> backstage.server.strands.eventMapper "maps events with"
+  backstage.server.strands.strandsAgent -> backstage.server.strands.snapshotStorage "keeps state in"
+  backstage.server.strands.strandsAgent -> backstage.server.strands.tracing "traces with"
+  backstage.server.strands.approvalHook -> backstage.server.strands.snapshotStorage "saves pending approvals in"
+  backstage.server.strands.toolBridge -> backstage.server.actionsRegistry "invokes tools" {
+    technology "actions service"
+  }
+  backstage.server.strands.snapshotStorage -> backstage.db "reads and writes snapshots" {
+    technology "Knex"
+  }
+  backstage.server.strands.snapshotStorage -> s3 "reads and writes snapshots"
+  backstage.server.strands.strandsAgent -> bedrock "calls the model"
+  backstage.server.strands.strandsAgent -> openai "calls the model" {
+    technology "Responses API"
+  }
+  backstage.server.strands.remoteAgent -> agentcoreRuntime "invokes the runtime"
+  backstage.server.strands.tracing -> otel "exports spans" {
+    technology "OTLP"
+  }
 
   // Web search and other actions
   backstage.server.braveModule -[registers]-> backstage.server.actionsRegistry "registers brave-web-search"
