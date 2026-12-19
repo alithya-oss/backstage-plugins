@@ -1,0 +1,301 @@
+[
+  {
+    "type": "beforeInvocationEvent"
+  },
+  {
+    "type": "beforeToolsEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "e3643a0e-b4bd-4a15-a6c9-01ebfe7c8631"
+    }
+  },
+  {
+    "type": "beforeToolCallEvent",
+    "toolUse": {
+      "name": "echo",
+      "toolUseId": "t1",
+      "input": {
+        "q": "x"
+      }
+    }
+  },
+  {
+    "type": "afterToolCallEvent",
+    "toolUse": {
+      "name": "echo",
+      "toolUseId": "t1",
+      "input": {
+        "q": "x"
+      }
+    },
+    "result": {
+      "toolResult": {
+        "toolUseId": "t1",
+        "status": "success",
+        "content": [
+          {
+            "text": "echo:x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "toolResultEvent",
+    "result": {
+      "toolResult": {
+        "toolUseId": "t1",
+        "status": "success",
+        "content": [
+          {
+            "text": "echo:x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "afterToolsEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "toolResult": {
+            "toolUseId": "t1",
+            "status": "success",
+            "content": [
+              {
+                "text": "echo:x"
+              }
+            ]
+          }
+        }
+      ],
+      "trackingId": "d6c924ab-6790-4f3b-8400-788d52149657"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "e3643a0e-b4bd-4a15-a6c9-01ebfe7c8631"
+    }
+  },
+  {
+    "type": "messageAddedEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "toolResult": {
+            "toolUseId": "t1",
+            "status": "success",
+            "content": [
+              {
+                "text": "echo:x"
+              }
+            ]
+          }
+        }
+      ],
+      "trackingId": "d6c924ab-6790-4f3b-8400-788d52149657"
+    }
+  },
+  {
+    "type": "beforeModelCallEvent",
+    "projectedInputTokens": 63
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStartEvent",
+      "role": "assistant"
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStartEvent",
+      "start": {
+        "type": "toolUseStart",
+        "name": "echo",
+        "toolUseId": "t1"
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockDeltaEvent",
+      "delta": {
+        "type": "toolUseInputDelta",
+        "input": "{\"q\":\"x\"}"
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelContentBlockStopEvent"
+    }
+  },
+  {
+    "type": "contentBlockEvent",
+    "contentBlock": {
+      "toolUse": {
+        "name": "echo",
+        "toolUseId": "t1",
+        "input": {
+          "q": "x"
+        }
+      }
+    }
+  },
+  {
+    "type": "modelStreamUpdateEvent",
+    "event": {
+      "type": "modelMessageStopEvent",
+      "stopReason": "toolUse"
+    }
+  },
+  {
+    "type": "modelMessageEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "9329276b-cf0a-45f5-afaa-308f419674b4"
+    },
+    "stopReason": "toolUse"
+  },
+  {
+    "type": "afterModelCallEvent",
+    "attemptCount": 1,
+    "stopData": {
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "toolUse": {
+              "name": "echo",
+              "toolUseId": "t1",
+              "input": {
+                "q": "x"
+              }
+            }
+          }
+        ],
+        "trackingId": "9329276b-cf0a-45f5-afaa-308f419674b4"
+      },
+      "stopReason": "toolUse"
+    }
+  },
+  {
+    "type": "beforeToolsEvent",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "toolUse": {
+            "name": "echo",
+            "toolUseId": "t1",
+            "input": {
+              "q": "x"
+            }
+          }
+        }
+      ],
+      "trackingId": "9329276b-cf0a-45f5-afaa-308f419674b4"
+    }
+  },
+  {
+    "type": "afterToolsEvent",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "toolResult": {
+            "toolUseId": "t1",
+            "status": "error",
+            "content": [
+              {
+                "text": "Tool execution interrupted"
+              }
+            ]
+          }
+        }
+      ],
+      "trackingId": "d2a767f8-6fe1-4d1a-8ab4-c11aed0bc1d5"
+    }
+  },
+  {
+    "type": "interruptEvent",
+    "interrupt": {
+      "id": "hook:beforeToolCall:t1:approval",
+      "name": "approval",
+      "reason": {
+        "kind": "approval",
+        "toolCallId": "t1"
+      },
+      "source": "hook"
+    }
+  },
+  {
+    "type": "afterInvocationEvent"
+  },
+  {
+    "type": "agentResultEvent",
+    "result": {
+      "type": "agentResult",
+      "stopReason": "interrupt",
+      "lastMessage": {
+        "role": "user",
+        "content": [
+          {
+            "toolResult": {
+              "toolUseId": "t1",
+              "status": "success",
+              "content": [
+                {
+                  "text": "echo:x"
+                }
+              ]
+            }
+          }
+        ],
+        "trackingId": "d6c924ab-6790-4f3b-8400-788d52149657"
+      }
+    }
+  }
+]
