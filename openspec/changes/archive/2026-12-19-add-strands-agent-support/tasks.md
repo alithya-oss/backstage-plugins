@@ -182,6 +182,6 @@ Covers _Packaging and documentation_ and _AgentCore deployment guide_.
       Strands agent whose wire format the module maps (task 8.1).
 - [x] 9.3 Add the package README and a `minor` changeset for
       `@alithya-oss/backstage-plugins-aws-genai-agent-strands`.
-- [ ] 9.4 Run `yarn fix --publish`, `yarn dedupe`, `yarn tsc`,
+- [x] 9.4 Run `yarn fix --publish`, `yarn dedupe`, `yarn tsc`,
       `yarn build:api-reports:only --ci`, `yarn lint`, `yarn prettier --check` and
       `CI=true yarn test` for the workspace, and fix findings. Commit `report.api.md`.
