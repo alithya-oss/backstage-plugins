@@ -26,13 +26,13 @@ sidecar.
   interface permits, and documented.
 - Read per-agent configuration under `genai.agents.<name>.strands`, with a
   `config.d.ts` schema (model provider, model parameters, secrets marked
-  `@visibility secret`). The first release targets Amazon Bedrock, matching the
-  plugin's AWS focus. Other providers are a follow-up.
+  `@visibility secret`). Model providers are Amazon Bedrock and Open Responses.
 - Bridge Backstage actions and peer agents to Strands tools, so an agent can
   call the same registry actions and peers as a LangGraph agent, under the
   caller's credentials.
-- Persist conversation state in the plugin's database so history survives
-  restarts, as the LangGraph module does.
+- Persist conversation state in the plugin database (default) or in a Strands
+  session manager, per agent. Agents run in-process or on Amazon Bedrock
+  AgentCore Runtime, per agent. Strands OpenTelemetry tracing is configurable.
 - Add the new module to the workspace dev backend, docs
   (`workspaces/aws/docs/genai/`, with a Strands agent page like
   `langgraph-agent.md` and an update to `agent-types.md`) and the README.
@@ -78,28 +78,45 @@ need a decision), session persistence, and the config schema.
 
 - TypeScript SDK `@strands-agents/sdk` >= 1.0, pinned in the module, Node.js
   runtime only.
-- Amazon Bedrock is the first model provider, using the AWS SDK default
-  credential chain plus an optional `profile`, as in the LangGraph module.
+- Bedrock uses the AWS SDK default credential chain plus an optional
+  `profile`, as in the LangGraph module.
 - Agents select it with `type: strands`. With one agent type installed, the
   default selection in `DefaultAgentService` keeps working. With two, `type`
   is required, as today.
 - New package versions start at `0.1.0`, with a `minor` changeset.
 
+## Decisions From The Requester
+
+1. Model providers: Amazon Bedrock and Open Responses (the open specification
+   of the OpenAI Responses API, so any compatible endpoint). Ollama is out of
+   scope for the first release.
+2. Feature parity with LangGraph is required: tool approval, branching from a
+   checkpoint, follow-up suggestions, model status. Where the SDK has no native
+   support, the module implements it itself. Design must show how.
+3. Conversation state: both the plugin database (default, as LangGraph) and a
+   Strands session manager, selected per agent in configuration.
+4. Hosting: both in-process and remote on Amazon Bedrock AgentCore Runtime,
+   selected per agent in configuration.
+5. Observability: in scope. Strands OpenTelemetry tracing is wired in and
+   configurable, as the counterpart of the LangGraph Langfuse hook.
+6. Package name confirmed: `@alithya-oss/backstage-plugins-aws-genai-agent-strands`.
+
+These widen the scope: the package gains a model-provider abstraction (Bedrock,
+Open Responses), a state backend abstraction (database, session manager), a
+runtime abstraction (in-process, AgentCore Runtime) and tracing configuration.
+The work is large enough that Tasks should group it into independent PRs, with
+the in-process Bedrock agent on the database first.
+
 ## Open Questions
 
-1. Which model providers must the first release support: Bedrock only, or also
-   OpenAI and Ollama like the LangGraph module?
-2. Is feature parity with LangGraph required (tool approval, branching from a
-   checkpoint, follow-up suggestions), or may the first release omit what the
-   SDK does not support natively?
-3. Where should conversation state live: the plugin database (as LangGraph) or
-   a Strands session manager (S3, file) configured per agent?
-4. Should Strands agents run in-process, or may they be hosted on Amazon Bedrock
-   AgentCore Runtime and called remotely? In-process is assumed.
-5. Is Strands observability (OpenTelemetry) in scope, to replace the Langfuse
-   hook of the LangGraph module?
-6. Package name: `aws-genai-agent-strands` is assumed. Confirm, and confirm the
-   `0.1.0` start.
+1. Open Responses: which endpoints must work in the first release (OpenAI,
+   a self-hosted gateway)? How is the API key supplied (`@visibility secret`
+   config only)?
+2. AgentCore Runtime: does the module deploy the agent, or only call an agent
+   already deployed by the adopter? Calling only is assumed.
+3. Tracing: which exporter is the default (OTLP to the Backstage backend's
+   OpenTelemetry setup)?
+4. Version: still `0.1.0` with a `minor` changeset?
 
 ## Impact
 
